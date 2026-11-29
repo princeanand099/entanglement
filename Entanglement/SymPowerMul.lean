@@ -119,7 +119,7 @@ def wbComputeLabel {n : ℕ} (dual : Fin n → Bool) (π σ : Equiv.Perm (Fin n)
         if dual outV.2 then ⟨outV.2.1, by omega⟩ else ⟨(bwd outV.2).1, by omega⟩
     | Sum.inr minM =>
       let idx := listFinIdx loops minM
-      if h : idx < loops.length then ⟨n + idx, by omega⟩ else ⟨0, by omega⟩
+      if h : idx < loops.length then ⟨n + idx, by omega⟩ else ⟨0, by have := minM.2; omega⟩
 
 /-! ### 3. Block-Matching Double-Coset Canonicalizer -/
 
@@ -146,6 +146,7 @@ def computeDoubleCosetH (k : ℕ) (πc τ : Equiv.Perm (Fin (2 * k + 2))) :
     ((Fin k → Fin k) × (Fin k → Fin k)) ×
     ((Fin k → Fin k) × (Fin k → Fin k)) ×
     ((Fin k → Fin k) × (Fin k → Fin k)) :=
+  -- Right permutations `q0, q1` align `symBlock k (τ i)` with `symBlock k (πc (q i))`
   let q0 := matchBlockPerm k (fun i => symBlock k (τ ⟨i.1, by omega⟩))
                              (fun i => symBlock k (πc ⟨i.1, by omega⟩))
   let q1 := matchBlockPerm k (fun i => symBlock k (τ ⟨k + i.1, by omega⟩))
@@ -154,6 +155,7 @@ def computeDoubleCosetH (k : ℕ) (πc τ : Equiv.Perm (Fin (2 * k + 2))) :
     if h0 : m.1 < k then ⟨(q0.1 ⟨m.1, h0⟩).1, by omega⟩
     else if h1 : m.1 < 2 * k then ⟨k + (q1.1 ⟨m.1 - k, by omega⟩).1, by omega⟩
     else m
+  -- Now `σ := πc ∘ qH` has the same target block as `τ` on every `m`; align within target blocks 0 and 1!
   let findImg (base : ℕ) (hbase : base + k ≤ 2 * k + 2) (targetFn : Fin (2 * k + 2) → Fin (2 * k + 2))
       (srcFn : Fin (2 * k + 2) → Fin (2 * k + 2)) (i : Fin k) : Fin k :=
     match (List.finRange (2 * k + 2)).find? (fun m => (srcFn m).1 == base + i.1) with
@@ -230,7 +232,7 @@ lemma symProj_wbOp_mul_of_verifySingleHStep {k d N : ℕ}
   unfold verifySingleHStep at h
   dsimp only at h
   split_ifs at h with hperm hL hchk hp0 hp1 hq0 hq1
-  have hmul := wbOp_mul_of_checkWBMul (d := d) _ _ _ _ _ _ hchk
+  have hmul := wbOp_mul_of_checkWBMul (d := d) _ _ _ _ _ _ _ hchk
   rw [hmul, Matrix.mul_smul, Matrix.smul_mul]
   congr 1
   simp only [List.all_eq_true, List.mem_finRange, true_implies, beq_iff_eq] at h
@@ -386,25 +388,6 @@ lemma symProj_wbOp_mul_orbit_eq {k d : ℕ} (πa πb : Equiv.Perm (Fin (2 * k + 
     _ = symProj k d * (wbOp (d := d) (symDual k) πa *
         (wbOp (d := d) (symDual k) (embedH k h0 h1) * wbOp (d := d) (symDual k) πb)) * symProj k d := by
           simp only [Matrix.mul_assoc]
-
-/-! ### 5. Fast On-the-Fly Contingency-Key Lookup (`contKey`) -/
-
-/-- Pack the 4×4 block contingency matrix of `f : Fin (2 * k + 2) → Fin (2 * k + 2)` into a `Nat`.
-For `k ≤ 3`, each entry is at most `3`, so base-4 encoding is injective on `(S_k × S_k)` double cosets. -/
-def contKey (k : ℕ) (f : Fin (2 * k + 2) → Fin (2 * k + 2)) : ℕ :=
-  (List.finRange (2 * k + 2)).foldl (fun acc m =>
-    let r := (symBlock k m).1
-    let c := (symBlock k (f m)).1
-    acc + 4 ^ (4 * r + c)) 0
-
-/-- Find the first index `i < N` in `keys` matching `target`, defaulting to `0`. -/
-def findContKey {N : ℕ} (hN : 0 < N) (keys : Array ℕ) (target : ℕ) : Fin N :=
-  let rec go (i : ℕ) : Fin N :=
-    if h : i < N then
-      if keys.getD i 0 == target then ⟨i, h⟩ else go (i + 1)
-    else ⟨0, hN⟩
-  termination_by N - i
-  go 0
 
 end SymPower
 
