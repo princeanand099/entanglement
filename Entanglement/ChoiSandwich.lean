@@ -1,17 +1,4 @@
-/-
-Copyright (c) 2026 Prince Anand. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Prince Anand
--/
 import Entanglement.Amplification
-
-/-!
-# Section 3.2: Generalized Choi-Sandwich Undistillability Criterion (Proposition 3.4)
-
-This module proves Proposition 3.4 (`proposition_3_4_choi_sandwich`), combining
-`lemma_3_3_amplification`, local unitary absorption, AM-GM, Cauchy–Schwarz, and the
-quadratic SOS bound to establish the universal Bell-fidelity ceiling `(1 + √2) / 4`.
--/
 
 noncomputable section
 
@@ -58,7 +45,7 @@ theorem proposition_3_4_choi_sandwich {D d : ℕ}
   have hU1_eq : applySeparableOp E (tensorPower n ρ) = U1 * τ * U1ᴴ := by
     simp only [applySeparableOp, τ, U1, A', B', Matrix.mul_sum, Matrix.sum_mul]
     refine Finset.sum_congr rfl fun r _ => ?_
-    rw [kronMat_conjTranspose, kronMat_conjTranspose, Matrix.conjTranspose_one]
+    simp only [kronMat_conjTranspose, Matrix.conjTranspose_one]
     simp only [kronMat_mul, Matrix.mul_assoc, Matrix.conjTranspose_mul,
       Matrix.conjTranspose_conjTranspose, Matrix.one_mul, Matrix.mul_one]
     have h1 : U * (Uᴴ * E.A r) = E.A r := by rw [← Matrix.mul_assoc, hUUh, Matrix.one_mul]
@@ -106,6 +93,8 @@ theorem proposition_3_4_choi_sandwich {D d : ℕ}
     kronMat (A' r) (B' r) * tensorPower n ρ * (kronMat (A' r) (B' r))ᴴ
   have hcn_pos : 0 < c ^ n := pow_pos hc_pos n
   have hterm_bound : ∀ r : Fin E.m,
+      let p00 := (τr r (0, 0) (0, 0)).re
+      let p01 := (τr r (0, 0) (0, 1)).re -- unused placeholder, see below
       0 ≤ (τr r (0, 0) (0, 0)).re ∧
       0 ≤ (τr r (0, 1) (0, 1)).re ∧
       0 ≤ (τr r (1, 0) (1, 0)).re ∧
@@ -118,6 +107,7 @@ theorem proposition_3_4_choi_sandwich {D d : ℕ}
         (1 / 2) * Real.sqrt (((τr r (0, 0) (0, 0)).re + (τr r (1, 1) (1, 1)).re) *
                              ((τr r (0, 1) (0, 1)).re + (τr r (1, 0) (1, 0)).re)) := by
     intro r
+    dsimp only
     let u0 : (Fin n → Fin d) → ℂ := fun a => A' r 0 a
     let u1 : (Fin n → Fin d) → ℂ := fun a => A' r 1 a
     let v0 : (Fin n → Fin d) → ℂ := fun b => B' r 0 b
@@ -148,8 +138,7 @@ theorem proposition_3_4_choi_sandwich {D d : ℕ}
           rankOneRow (fun a => A' r i1 a) (fun b => B' r i2 b) * Rn).trace =
         ((c ^ n : ℝ) : ℂ) * τr r (i1, i2) (i1, i2) := by
       intro i1 i2
-      rw [Matrix.mul_assoc, Matrix.trace_mul_comm, ← Matrix.mul_assoc, Matrix.trace,
-        Finset.sum_unique]
+      rw [Matrix.mul_assoc, Matrix.trace_mul_comm, Matrix.trace, Fintype.sum_unique]
       exact hτ_entry i1 i2 i1 i2
     have hdiag_im : ∀ i1 i2 : Fin 2, (τr r (i1, i2) (i1, i2)).im = 0 := by
       intro i1 i2
@@ -376,7 +365,7 @@ theorem proposition_3_4_choi_sandwich {D d : ℕ}
       rw [h2inv, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im]
       simp only [Complex.add_re, zero_mul, sub_zero]
       linarith
-    rw [bellFidelity, hψ_eq, hU1_eq, ← hτ_tr, Matrix.smul_mulVec, dotProduct_smul,
+    rw [bellFidelity, hψ_eq, ← hτ_tr, hU1_eq, Matrix.smul_mulVec, dotProduct_smul,
       smul_eq_mul, hdot_inv, ← htr_real]
     rw [← Complex.ofReal_inv, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
       zero_mul, sub_zero, hφ_eval]
