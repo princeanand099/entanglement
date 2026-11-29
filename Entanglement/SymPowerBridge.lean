@@ -430,7 +430,11 @@ lemma bipartiteChoi_P0_P0 (k d : ℕ) :
           rw [hdm]; simp only [↓reduceIte]
           have hq' := hq (q⁻¹ ⟨m.1 - k, by omega⟩)
           simp only [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at hq'
-          simpa [eK, embedH, h1, h2] using hq'.symm
+          have hm_eq : (⟨k + (m.1 - k), by omega⟩ : Fin (2 * k + 2)) = m := Fin.ext (by dsimp; omega)
+          have hq'' : y ⟨k + (m.1 - k), by omega⟩ = x ⟨k + (q.symm ⟨m.1 - k, by omega⟩).1, by omega⟩ := by
+            simpa [eK, embedH, h1, h2] using hq'.symm
+          rw [hm_eq] at hq''
+          simpa [eK, embedH, h1, h2, Equiv.Perm.inv_def] using hq''
         · have hdm : symDual k m = false := by simp only [symDual, decide_eq_false_iff_not]; omega
           rw [hdm]; simp only [Bool.false_eq_true, ↓reduceIte]
           by_cases h3 : m.1 = 2 * k
@@ -609,7 +613,7 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
           (if symDual k ((1 : Equiv.Perm (Fin (2 * k + 2))) m) then x ((1 : Equiv.Perm (Fin (2 * k + 2))) m) else y ((1 : Equiv.Perm (Fin (2 * k + 2))) m))) ↔ x = y := by
         constructor
         · intro h; funext m; have hm := h m; simp only [Equiv.Perm.one_apply] at hm; cases hdm : symDual k m <;> simp [hdm] at hm <;> [exact hm; exact hm.symm]
-        · rintro rfl m; simp [Equiv.Perm.one_apply]
+        · rintro rfl m; simp only [Equiv.Perm.one_apply, ite_self]
       by_cases h : x = y
       · rw [if_pos h, if_pos (hiff.mpr h)]
       · rw [if_neg h, if_neg (fun hm => h (hiff.mp hm))]
