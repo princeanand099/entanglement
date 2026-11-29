@@ -22,6 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     env:
       LOG_BRANCH: ${{ github.event_name == 'pull_request' && format('ci-logs-pr-{0}', github.event.pull_request.number) || 'ci-logs' }}
+      GIT_AUTHOR_NAME: "github-actions[bot]"
+      GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+      GIT_COMMITTER_NAME: "github-actions[bot]"
+      GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
     steps:
       - uses: actions/checkout@v4
 
@@ -32,8 +36,6 @@ jobs:
           git fetch origin ci-logs || true
           git show origin/ci-logs:last_build.log | grep -v -E "(Decompressing|Downloaded| unpacking |\[[0-9]+/[0-9]+\] Downloading)" > /tmp/prev_clean.log || true
           if [ -s /tmp/prev_clean.log ]; then
-            git config [invalid URL] "github-actions[bot]"
-            git config [invalid URL] "41898282+github-actions[bot]@users.noreply.github.com"
             git checkout --orphan ci-logs-temp
             git rm -rf . >/dev/null 2>&1 || true
             cp /tmp/prev_clean.log last_build.log
@@ -135,8 +137,6 @@ jobs:
         if: always()
         continue-on-error: true
         run: |
-          git config user.name "github-actions[bot]"
-          git config [invalid URL] "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout --orphan ci-logs-out
           git rm -rf . >/dev/null 2>&1 || true
           cp /tmp/last_build.log last_build.log
