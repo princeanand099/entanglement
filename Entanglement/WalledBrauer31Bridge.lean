@@ -93,40 +93,56 @@ lemma bipartiteChoi_wbJL_wbJM_eq (d : ℕ) :
   rw [hsum24]
   have hB0 : wbOp (d := d) dual31 (perm24 0) ![a0, a1, i0, i1] ![b0, b1, j0, j1] =
       if a0 = b0 ∧ i0 = j0 ∧ a1 = b1 ∧ i1 = j1 then 1 else 0 := by
-    simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
-      Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+    have hp : perm24 0 = mkPerm4 ![0, 1, 2, 3] ![0, 1, 2, 3] (by decide) (by decide) := rfl
+    rw [hp]
     by_cases h : a0 = b0 ∧ i0 = j0 ∧ a1 = b1 ∧ i1 = j1
-    · rcases h with ⟨rfl, rfl, rfl, rfl⟩; simp
-    · simp only [h, ↓reduceIte]; split_ifs with h2
-      · exfalso; exact h ⟨h2.1, h2.2.2.1, h2.2.1.symm, h2.2.2.2⟩
-      · rfl
+    · rcases h with ⟨rfl, rfl, rfl, rfl⟩
+      simp [wbOp, forall_fin_four, dual31, mkPerm4]
+    · simp only [wbOp, Matrix.of_apply, h, ↓reduceIte]
+      refine if_neg fun h2 => h ?_
+      simp only [forall_fin_four, dual31, mkPerm4, Equiv.coe_fn_mk,
+        Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+        Bool.false_eq_true, ↓reduceIte] at h2
+      exact ⟨h2.1, h2.2.2.1, h2.2.1.symm, h2.2.2.2⟩
   have hB5 : wbOp (d := d) dual31 (perm24 5) ![a0, a1, i0, i1] ![b0, b1, j0, j1] =
       if a0 = b0 ∧ i0 = j0 ∧ a1 = i1 ∧ b1 = j1 then 1 else 0 := by
-    simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
-      Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+    have hp : perm24 5 = mkPerm4 ![0, 3, 2, 1] ![0, 3, 2, 1] (by decide) (by decide) := rfl
+    rw [hp]
     by_cases h : a0 = b0 ∧ i0 = j0 ∧ a1 = i1 ∧ b1 = j1
-    · rcases h with ⟨rfl, rfl, rfl, rfl⟩; simp
-    · simp only [h, ↓reduceIte]; split_ifs with h2
-      · exfalso; exact h ⟨h2.1, h2.2.2.1, h2.2.2.2.symm, h2.2.1⟩
-      · rfl
+    · rcases h with ⟨rfl, rfl, rfl, rfl⟩
+      simp [wbOp, forall_fin_four, dual31, mkPerm4]
+    · simp only [wbOp, Matrix.of_apply, h, ↓reduceIte]
+      refine if_neg fun h2 => h ?_
+      simp only [forall_fin_four, dual31, mkPerm4, Equiv.coe_fn_mk,
+        Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+        Bool.false_eq_true, ↓reduceIte] at h2
+      exact ⟨h2.1, h2.2.2.1, h2.2.2.2.symm, h2.2.1⟩
   have hB14 : wbOp (d := d) dual31 (perm24 14) ![a0, a1, i0, i1] ![b0, b1, j0, j1] =
       if a0 = j0 ∧ i0 = b0 ∧ a1 = b1 ∧ i1 = j1 then 1 else 0 := by
-    simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
-      Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+    have hp : perm24 14 = mkPerm4 ![2, 1, 0, 3] ![2, 1, 0, 3] (by decide) (by decide) := rfl
+    rw [hp]
     by_cases h : a0 = j0 ∧ i0 = b0 ∧ a1 = b1 ∧ i1 = j1
-    · rcases h with ⟨rfl, rfl, rfl, rfl⟩; simp
-    · simp only [h, ↓reduceIte]; split_ifs with h2
-      · exfalso; exact h ⟨h2.1, h2.2.2.1, h2.2.1.symm, h2.2.2.2⟩
-      · rfl
+    · rcases h with ⟨rfl, rfl, rfl, rfl⟩
+      simp [wbOp, forall_fin_four, dual31, mkPerm4]
+    · simp only [wbOp, Matrix.of_apply, h, ↓reduceIte]
+      refine if_neg fun h2 => h ?_
+      simp only [forall_fin_four, dual31, mkPerm4, Equiv.coe_fn_mk,
+        Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+        Bool.false_eq_true, ↓reduceIte] at h2
+      exact ⟨h2.1, h2.2.2.1, h2.2.1.symm, h2.2.2.2⟩
   have hB16 : wbOp (d := d) dual31 (perm24 16) ![a0, a1, i0, i1] ![b0, b1, j0, j1] =
       if a0 = j0 ∧ i0 = b0 ∧ a1 = i1 ∧ b1 = j1 then 1 else 0 := by
-    simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
-      Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+    have hp : perm24 16 = mkPerm4 ![2, 3, 0, 1] ![2, 3, 0, 1] (by decide) (by decide) := rfl
+    rw [hp]
     by_cases h : a0 = j0 ∧ i0 = b0 ∧ a1 = i1 ∧ b1 = j1
-    · rcases h with ⟨rfl, rfl, rfl, rfl⟩; simp
-    · simp only [h, ↓reduceIte]; split_ifs with h2
-      · exfalso; exact h ⟨h2.1, h2.2.2.1, h2.2.2.2.symm, h2.2.1⟩
-      · rfl
+    · rcases h with ⟨rfl, rfl, rfl, rfl⟩
+      simp [wbOp, forall_fin_four, dual31, mkPerm4]
+    · simp only [wbOp, Matrix.of_apply, h, ↓reduceIte]
+      refine if_neg fun h2 => h ?_
+      simp only [forall_fin_four, dual31, mkPerm4, Equiv.coe_fn_mk,
+        Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+        Bool.false_eq_true, ↓reduceIte] at h2
+      exact ⟨h2.1, h2.2.2.1, h2.2.2.2.symm, h2.2.1⟩
   rw [hB0, hB5, hB14, hB16]
   have hstar : (if a1 = i1 then (1 : ℂ) else 0) * star (if b1 = j1 then (1 : ℂ) else 0) =
       if a1 = i1 ∧ b1 = j1 then 1 else 0 := by
@@ -248,14 +264,13 @@ lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
   · simp only [hp, ↓reduceIte, mul_zero]
     fin_cases k <;>
     · dsimp [contractGroup, contractPred] at hp
-      simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
-        Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
-        Bool.false_eq_true, ↓reduceIte]
       apply Finset.sum_eq_zero
       intro x _
-      rw [if_neg]
-      intro h
-      apply hp
+      simp only [wbOp, Matrix.of_apply]
+      refine if_neg fun h => hp ?_
+      simp only [forall_fin_four, dual31, perm24, mkPerm4, Equiv.coe_fn_mk,
+        Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+        Bool.false_eq_true, ↓reduceIte] at h
       simp_all
 
 /-- Channel evaluation: `Φ_{J_L, J_M}(|Φ⁺_d⟩⟨Φ⁺_d|) = d(5d² + 7d - 6) · ρ(d, -6 / (5d + 7))`. -/
