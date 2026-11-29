@@ -56,11 +56,11 @@ lemma wbOp_conjTranspose {d n : ℕ} (dual : Fin n → Bool) (π : Equiv.Perm (F
   by_cases h1 : ∀ m : Fin n,
       (if dual m then r m else c m) = (if dual (π m) then c (π m) else r (π m))
   · have h2 := hiff.mp h1
-    simp only [h1, h2, ↓reduceIte, star_one]
+    rw [if_pos h1, if_pos h2, star_one]
   · have h2 : ¬∀ m : Fin n,
         (if dual m then c m else r m) = (if dual (π⁻¹ m) then r (π⁻¹ m) else c (π⁻¹ m)) :=
       fun h => h1 (hiff.mpr h)
-    simp only [h1, h2, ↓reduceIte, star_zero]
+    rw [if_neg h1, if_neg h2, star_zero]
 
 /-- Vertex type `Fin 3 × Fin n` for diagram composition:
 `0` = row `r`, `1` = column `c`, `2` = internal summation index `x`. -/
@@ -171,9 +171,9 @@ def wbCanonVert {n L : ℕ} (dual : Fin n → Bool) (loopRep : Fin L → Fin n)
   else (2, loopRep ⟨k.1 - n, by omega⟩)
 
 /-- **Universal Walled Brauer Multiplication Law** (from a finite `d`-independent witness).
-For any `d, n, dual, π, σ`, if `(L, τ, label, loopRep)` satisfies the finite component-labeling
-and reachability checks, then `B_π * B_σ = d^L • B_τ`. -/
-lemma wbOp_mul_of_witness {d n L : ℕ} (dual : Fin n → Bool)
+For any `d, n, L, fuel, dual, π, σ`, if `(L, τ, label, loopRep)` satisfies the finite
+component-labeling and reachability checks, then `B_π * B_σ = d^L • B_τ`. -/
+lemma wbOp_mul_of_witness {d n L : ℕ} (fuel : ℕ) (dual : Fin n → Bool)
     (π σ τ : Equiv.Perm (Fin n))
     (label : WBVert n → Fin (n + L))
     (loopRep : Fin L → Fin n)
@@ -187,9 +187,9 @@ lemma wbOp_mul_of_witness {d n L : ℕ} (dual : Fin n → Bool)
       label (if dual m then (1, m) else (2, m)) =
       label (if dual (σ m) then (2, σ m) else (1, σ m)))
     (h_reach_tau : ∀ m : Fin n,
-      wbReach dual π σ (3 * n) (wbAOut dual m) (wbBOut dual (τ m)) = true)
+      wbReach dual π σ fuel (wbAOut dual m) (wbBOut dual (τ m)) = true)
     (h_reach_x : ∀ m : Fin n,
-      wbReach dual π σ (3 * n) (2, m) (wbCanonVert dual loopRep (label (2, m))) = true) :
+      wbReach dual π σ fuel (2, m) (wbCanonVert dual loopRep (label (2, m))) = true) :
     wbOp (d := d) dual π * wbOp (d := d) dual σ = (d : ℂ) ^ L • wbOp (d := d) dual τ := by
   ext r c
   simp only [Matrix.mul_apply, Matrix.smul_apply, smul_eq_mul, wbOp, Matrix.of_apply]
@@ -228,9 +228,9 @@ lemma wbOp_mul_of_witness {d n L : ℕ} (dual : Fin n → Bool)
         simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hx1 hx2
         funext m
         have eq1 := wbEvalVert_eq_of_eqv dual π σ r c x1 hx1.1 hx1.2
-          (wbReach_sound dual π σ (3 * n) _ _ (h_reach_x m))
+          (wbReach_sound dual π σ fuel _ _ (h_reach_x m))
         have eq2 := wbEvalVert_eq_of_eqv dual π σ r c x2 hx2.1 hx2.2
-          (wbReach_sound dual π σ (3 * n) _ _ (h_reach_x m))
+          (wbReach_sound dual π σ fuel _ _ (h_reach_x m))
         simp only [wbCanonVert] at eq1 eq2
         split_ifs at eq1 eq2 with hlt
         · rw [wbEvalVert_wbAOut] at eq1 eq2
@@ -293,9 +293,8 @@ lemma wbOp_mul_of_witness {d n L : ℕ} (dual : Fin n → Bool)
             cases hd1 : dual m <;> cases hd2 : dual (σ m) <;> simp_all [wbEvalVert]
         · funext ℓ
           simp only [mkX, h_loop ℓ, evalComp]
-          split_ifs with hlt
-          · omega
-          · exact congr_arg lv (Fin.ext (by omega))
+          rw [dif_neg (by omega)]
+          exact congr_arg lv (Fin.ext (by omega))
     rw [hcard, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin]
     push_cast; simp
   · simp only [hτ, ↓reduceIte, mul_zero]
@@ -305,7 +304,7 @@ lemma wbOp_mul_of_witness {d n L : ℕ} (dual : Fin n → Bool)
       apply hτ
       intro m
       have he := wbEvalVert_eq_of_eqv dual π σ r c x hx.1 hx.2
-        (wbReach_sound dual π σ (3 * n) _ _ (h_reach_tau m))
+        (wbReach_sound dual π σ fuel _ _ (h_reach_tau m))
       cases hd1 : dual m <;> cases hd2 : dual (τ m) <;> simp_all [wbAOut, wbBOut, wbEvalVert]
     rw [hempty]; simp
 

@@ -151,6 +151,7 @@ private lemma codeEntry_le_one (c : OuterCode) (r s : Fin 4) :
     codeEntry c r s ≤ 1 := by
   rcases c with ⟨c2, c3, r2, r3⟩
   unfold codeEntry
+  dsimp only
   split_ifs <;> omega
 
 private lemma validCode_props_aux :
@@ -194,11 +195,12 @@ lemma buildFromCode_valid (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValid
     IsContingencyMatrix k (buildFromCode k c m00) ∧
     extractCode (buildFromCode k c m00) = c ∧
     ((buildFromCode k c m00) 0 0).1 = m00 := by
-  have hprops := validCode_props_aux c.1 c.2.1 c.2.2.1 c.2.2.2 hc
+  rcases c with ⟨c2, c3, r2, r3⟩
+  have hprops := validCode_props_aux c2 c3 r2 r3 hc
   rcases hprops with
     ⟨hc2, hc3, hr2, hr3, b02, b03, b12, b13, b20, b21, b30, b31, hfind⟩
-  have hcode_le_k : ∀ r s : Fin 4, codeEntry c r s ≤ k := fun r s =>
-    le_trans (codeEntry_le_one c r s) (by omega)
+  have hcode_le_k : ∀ r s : Fin 4, codeEntry (c2, c3, r2, r3) r s ≤ k := fun r s =>
+    le_trans (codeEntry_le_one (c2, c3, r2, r3) r s) (by omega)
   refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
   · intro r
     simp only [Fin.sum_univ_four, contingencyMarginal, buildFromCode, Matrix.of_apply]
@@ -217,7 +219,7 @@ lemma buildFromCode_valid (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValid
     · have h22 := hcode_le_k 2 2; have h32 := hcode_le_k 3 2; omega
     · have h23 := hcode_le_k 2 3; have h33 := hcode_le_k 3 3; omega
   · have hmin : ∀ r s : Fin 4, ¬(r.1 < 2 ∧ s.1 < 2) →
-        ((buildFromCode k c m00) r s).1 = codeEntry c r s := by
+        ((buildFromCode k (c2, c3, r2, r3) m00) r s).1 = codeEntry (c2, c3, r2, r3) r s := by
       intro r s hrs
       simp only [buildFromCode, Matrix.of_apply]
       have h00 : ¬(r = 0 ∧ s = 0) := fun ⟨hr, hs⟩ => hrs ⟨by simp [hr], by simp [hs]⟩
@@ -227,13 +229,17 @@ lemma buildFromCode_valid (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValid
       simp only [h00, h01, h10, h11, ↓reduceIte]
       exact min_eq_left (hcode_le_k r s)
     simp only [extractCode]
-    have e1 : (fun s => ((buildFromCode k c m00) 2 s).1) = (fun s => codeEntry c 2 s) :=
+    have e1 : (fun s => ((buildFromCode k (c2, c3, r2, r3) m00) 2 s).1) =
+        (fun s => codeEntry (c2, c3, r2, r3) 2 s) :=
       funext fun s => hmin 2 s (by omega)
-    have e2 : (fun s => ((buildFromCode k c m00) 3 s).1) = (fun s => codeEntry c 3 s) :=
+    have e2 : (fun s => ((buildFromCode k (c2, c3, r2, r3) m00) 3 s).1) =
+        (fun s => codeEntry (c2, c3, r2, r3) 3 s) :=
       funext fun s => hmin 3 s (by omega)
-    have e3 : (fun r => ((buildFromCode k c m00) r 2).1) = (fun r => codeEntry c r 2) :=
+    have e3 : (fun r => ((buildFromCode k (c2, c3, r2, r3) m00) r 2).1) =
+        (fun r => codeEntry (c2, c3, r2, r3) r 2) :=
       funext fun r => hmin r 2 (by omega)
-    have e4 : (fun r => ((buildFromCode k c m00) r 3).1) = (fun r => codeEntry c r 3) :=
+    have e4 : (fun r => ((buildFromCode k (c2, c3, r2, r3) m00) r 3).1) =
+        (fun r => codeEntry (c2, c3, r2, r3) r 3) :=
       funext fun r => hmin r 3 (by omega)
     rw [e1, e2, e3, e4, hfind]
   · simp [buildFromCode]; omega

@@ -135,7 +135,7 @@ lemma exists_conjTranspose_mul_self_fin :
         have hterm1 : star (v 0) * A 0 j.succ = -(((A j.succ j.succ).re + 1 : ℝ) : ℂ) := by
           rw [hv0, star_neg, star_mul', hstar_real]
           calc
-            -(star (A 0 j.succ) * (t : ℂ)) * A 0 j.succ
+            -((t : ℂ) * star (A 0 j.succ)) * A 0 j.succ
                 = -(t : ℂ) * (star (A 0 j.succ) * A 0 j.succ) := by ring
             _ = -((t * Complex.normSq (A 0 j.succ) : ℝ) : ℂ) := by rw [hstar_mul]; push_cast; ring
             _ = -(((A j.succ j.succ).re + 1 : ℝ) : ℂ) := by
@@ -212,7 +212,8 @@ lemma exists_conjTranspose_mul_self_fin :
                 (∑ i : Fin n, star (x i) * A i.succ 0) / (sa : ℂ) := by
               rw [div_eq_mul_inv, Finset.sum_mul]
               congr 1; ext i
-              simp only [r0, Fin.cons_succ, star_div₀, hstar_real, ← hherm_ij 0 i.succ, div_eq_mul_inv]
+              simp only [r0, Fin.cons_succ, div_eq_mul_inv, star_mul, star_inv₀, hstar_real,
+                ← hherm_ij 0 i.succ]
               ring
             have h2 : ∑ j : Fin n, r0 j.succ * x j =
                 (∑ j : Fin n, A 0 j.succ * x j) / (sa : ℂ) := by
@@ -294,9 +295,9 @@ lemma swapMatrix_isHermitian (d : ℕ) : (swapMatrix d).IsHermitian := by
   simp only [swapMatrix, Matrix.conjTranspose_apply, Matrix.of_apply]
   by_cases h : i' = j ∧ j' = i
   · have h' : i = j' ∧ j = i' := ⟨h.2.symm, h.1.symm⟩
-    simp only [h, h', ↓reduceIte, star_one]
+    rw [if_pos h, if_pos h', star_one]
   · have h' : ¬(i = j' ∧ j = i') := fun ⟨h1, h2⟩ => h ⟨h2.symm, h1.symm⟩
-    simp only [h, h', ↓reduceIte, star_zero]
+    rw [if_neg h, if_neg h', star_zero]
 
 /-- `swapMatrix d` squares to the identity. -/
 lemma swapMatrix_sq (d : ℕ) : swapMatrix d * swapMatrix d = 1 := by
@@ -337,7 +338,7 @@ lemma wernerState_trace (d : ℕ) (hd : 2 ≤ d) (α : ℝ) (hα_lo : -1 ≤ α)
 lemma wernerState_posSemidef (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
     (hα_lo : -1 ≤ α) (hα_hi : α ≤ 1) :
     (wernerState d α).PosSemidef := by
-  have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
+  have hd_pos : (0 : ℝ) < d := by positivity
   have hden_pos : (0 : ℝ) < (d : ℝ) ^ 2 + α * (d : ℝ) := by nlinarith
   have hS_herm : (swapMatrix d).IsHermitian := swapMatrix_isHermitian d
   have hS_sq : swapMatrix d * swapMatrix d = 1 := swapMatrix_sq d
@@ -520,15 +521,15 @@ lemma depol_tp (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1
     Matrix.conjTranspose_apply, Matrix.smul_apply, smul_eq_mul, depolA, depolB, Matrix.one_apply,
     Prod.mk.injEq, star_mul, hstar_real]
   have hnone :
-      (∑ x : Fin d, ((Real.sqrt t : ℝ) : ℂ) * star (if x = r1 then (1 : ℂ) else 0) *
+      (∑ x : Fin d, star (if x = r1 then (1 : ℂ) else 0) * ((Real.sqrt t : ℝ) : ℂ) *
         (((Real.sqrt t : ℝ) : ℂ) * (if x = c1 then 1 else 0))) *
       (∑ x : Fin d, star (if x = r2 then (1 : ℂ) else 0) * (if x = c2 then 1 else 0)) =
       (t : ℂ) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) := by
-    have h1 : ∑ x : Fin d, ((Real.sqrt t : ℝ) : ℂ) * star (if x = r1 then (1 : ℂ) else 0) *
+    have h1 : ∑ x : Fin d, star (if x = r1 then (1 : ℂ) else 0) * ((Real.sqrt t : ℝ) : ℂ) *
         (((Real.sqrt t : ℝ) : ℂ) * (if x = c1 then 1 else 0)) =
         (t : ℂ) * (if r1 = c1 then 1 else 0) := by
       rw [Finset.sum_eq_single r1]
-      · simp only [↓reduceIte, star_one, mul_one]
+      · simp only [↓reduceIte, star_one, one_mul]
         by_cases h : r1 = c1
         · simp only [h, ↓reduceIte, mul_one]
           rw [← Complex.ofReal_mul, Real.mul_self_sqrt ht0]
@@ -546,8 +547,8 @@ lemma depol_tp (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1
   have hsome :
       ∑ p : Fin d × Fin d × Fin d × Fin d,
         (∑ x : Fin d,
-          ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
-            star (if x = p.1 ∧ r1 = p.2.1 then (1 : ℂ) else 0) *
+          star (if x = p.1 ∧ r1 = p.2.1 then (1 : ℂ) else 0) *
+            ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
             (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
               (if x = p.1 ∧ c1 = p.2.1 then 1 else 0))) *
         (∑ x : Fin d,
@@ -556,8 +557,8 @@ lemma depol_tp (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1
       (1 - (t : ℂ)) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) := by
     have hterm : ∀ p : Fin d × Fin d × Fin d × Fin d,
         (∑ x : Fin d,
-          ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
-            star (if x = p.1 ∧ r1 = p.2.1 then (1 : ℂ) else 0) *
+          star (if x = p.1 ∧ r1 = p.2.1 then (1 : ℂ) else 0) *
+            ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
             (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
               (if x = p.1 ∧ c1 = p.2.1 then 1 else 0))) *
         (∑ x : Fin d,
@@ -567,15 +568,15 @@ lemma depol_tp (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1
           (if r1 = p.2.1 ∧ c1 = p.2.1 ∧ r2 = p.2.2.2 ∧ c2 = p.2.2.2 then 1 else 0) := by
       rintro ⟨i, a, j, b⟩
       have hA : ∑ x : Fin d,
-          ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
-            star (if x = i ∧ r1 = a then (1 : ℂ) else 0) *
+          star (if x = i ∧ r1 = a then (1 : ℂ) else 0) *
+            ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
             (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
               (if x = i ∧ c1 = a then 1 else 0)) =
           (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) * (if r1 = a ∧ c1 = a then 1 else 0) := by
         rw [Finset.sum_eq_single i]
         · simp only [true_and]
           by_cases h1 : r1 = a <;> by_cases h2 : c1 = a
-          · simp only [h1, h2, ↓reduceIte, star_one, mul_one, and_self]
+          · simp only [h1, h2, ↓reduceIte, star_one, one_mul, mul_one, and_self]
             rw [← Complex.ofReal_mul]; congr 1
             rw [div_mul_div_comm, Real.mul_self_sqrt (by linarith), sq]
           · simp [h1, h2]
@@ -657,12 +658,12 @@ lemma depol_apply (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t �
         (∑ y : Fin d × Fin d,
           (((Real.sqrt t : ℝ) : ℂ) * (if r1 = y.1 then 1 else 0) *
             (if r2 = y.2 then 1 else 0)) * X y x) *
-        (((Real.sqrt t : ℝ) : ℂ) * star (if c1 = x.1 then (1 : ℂ) else 0) *
-          star (if c2 = x.2 then (1 : ℂ) else 0)) =
+        (star (if c2 = x.2 then (1 : ℂ) else 0) *
+          (star (if c1 = x.1 then (1 : ℂ) else 0) * ((Real.sqrt t : ℝ) : ℂ))) =
       (t : ℂ) * X (r1, r2) (c1, c2) := by
     rw [Finset.sum_eq_single (c1, c2)]
     · rw [Finset.sum_eq_single (r1, r2)]
-      · simp only [↓reduceIte, mul_one, star_one]
+      · simp only [↓reduceIte, mul_one, star_one, one_mul]
         have hsq : ((Real.sqrt t : ℝ) : ℂ) * ((Real.sqrt t : ℝ) : ℂ) = (t : ℂ) := by
           rw [← Complex.ofReal_mul, Real.mul_self_sqrt ht0]
         calc
@@ -688,9 +689,9 @@ lemma depol_apply (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t �
             (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
               (if r1 = p.1 ∧ y.1 = p.2.1 then 1 else 0) *
               (if r2 = p.2.2.1 ∧ y.2 = p.2.2.2 then 1 else 0)) * X y x) *
-          (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
-            star (if c1 = p.1 ∧ x.1 = p.2.1 then (1 : ℂ) else 0) *
-            star (if c2 = p.2.2.1 ∧ x.2 = p.2.2.2 then (1 : ℂ) else 0)) =
+          (star (if c2 = p.2.2.1 ∧ x.2 = p.2.2.2 then (1 : ℂ) else 0) *
+            (star (if c1 = p.1 ∧ x.1 = p.2.1 then (1 : ℂ) else 0) *
+              ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ))) =
       (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) := by
     have hterm : ∀ p : Fin d × Fin d × Fin d × Fin d,
         ∑ x : Fin d × Fin d,
@@ -698,9 +699,9 @@ lemma depol_apply (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t �
             (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
               (if r1 = p.1 ∧ y.1 = p.2.1 then 1 else 0) *
               (if r2 = p.2.2.1 ∧ y.2 = p.2.2.2 then 1 else 0)) * X y x) *
-          (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
-            star (if c1 = p.1 ∧ x.1 = p.2.1 then (1 : ℂ) else 0) *
-            star (if c2 = p.2.2.1 ∧ x.2 = p.2.2.2 then (1 : ℂ) else 0)) =
+          (star (if c2 = p.2.2.1 ∧ x.2 = p.2.2.2 then (1 : ℂ) else 0) *
+            (star (if c1 = p.1 ∧ x.1 = p.2.1 then (1 : ℂ) else 0) *
+              ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ))) =
         (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) *
           (if r1 = p.1 ∧ c1 = p.1 ∧ r2 = p.2.2.1 ∧ c2 = p.2.2.1
             then X (p.2.1, p.2.2.2) (p.2.1, p.2.2.2) else 0) := by
@@ -715,7 +716,7 @@ lemma depol_apply (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t �
             rw [div_mul_div_comm, Real.mul_self_sqrt (by linarith), sq]
           by_cases h : r1 = i ∧ c1 = i ∧ r2 = j ∧ c2 = j
           · rcases h with ⟨h1, h2, h3, h4⟩
-            simp only [h1, h2, h3, h4, ↓reduceIte, mul_one, star_one, and_self]
+            simp only [h1, h2, h3, h4, ↓reduceIte, mul_one, one_mul, star_one, and_self]
             calc
               ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) * X (a, b) (a, b) *
                   ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ)
@@ -922,7 +923,7 @@ lemma lemma_2_4_depolarizing_monotonicity (d : ℕ) (hd : 2 ≤ d) (αstar α c 
               (∑ yk : Fin d × Fin d,
                 depolA d t (s k) (a k) yk.1 * depolB d (s k) (b k) yk.2 *
                   wernerState d αstar yk (f k)) *
-              (star (depolA d t (s k) (a' k) (f k).1) * star (depolB d (s k) (b' k) (f k).2)) := by
+              (star (depolB d (s k) (b' k) (f k).2) * star (depolA d t (s k) (a' k) (f k).1)) := by
         refine Fintype.sum_equiv e _ _ fun x => ?_
         simp only [star_mul, star_prod, ← Finset.prod_mul_distrib, e, Equiv.coe_fn_mk]
       rw [h2]
@@ -932,17 +933,17 @@ lemma lemma_2_4_depolarizing_monotonicity (d : ℕ) (hd : 2 ≤ d) (αstar α c 
               (∑ yk : Fin d × Fin d,
                 depolA d t (s k) (a k) yk.1 * depolB d (s k) (b k) yk.2 *
                   wernerState d αstar yk (f k)) *
-              (star (depolA d t (s k) (a' k) (f k).1) * star (depolB d (s k) (b' k) (f k).2)) =
+              (star (depolB d (s k) (b' k) (f k).2) * star (depolA d t (s k) (a' k) (f k).1)) =
           ∏ k : Fin n, ∑ xk : Fin d × Fin d,
             (∑ yk : Fin d × Fin d,
               depolA d t (s k) (a k) yk.1 * depolB d (s k) (b k) yk.2 *
                 wernerState d αstar yk xk) *
-            (star (depolA d t (s k) (a' k) xk.1) * star (depolB d (s k) (b' k) xk.2)) :=
+            (star (depolB d (s k) (b' k) xk.2) * star (depolA d t (s k) (a' k) xk.1)) :=
         (Fintype.prod_sum (fun k (xk : Fin d × Fin d) =>
           (∑ yk : Fin d × Fin d,
             depolA d t (s k) (a k) yk.1 * depolB d (s k) (b k) yk.2 *
               wernerState d αstar yk xk) *
-          (star (depolA d t (s k) (a' k) xk.1) * star (depolB d (s k) (b' k) xk.2)))).symm
+          (star (depolB d (s k) (b' k) xk.2) * star (depolA d t (s k) (a' k) xk.1)))).symm
       rw [hpsx]
       refine Finset.prod_congr rfl fun k _ => ?_
       simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, kronMat, Matrix.of_apply, star_mul]
@@ -1020,7 +1021,8 @@ lemma lemma_2_4_depolarizing_monotonicity (d : ℕ) (hd : 2 ≤ d) (αstar α c 
     refine Finset.sum_congr rfl fun r _ => ?_
     rw [← happly_n, Matrix.mul_sum, Matrix.sum_mul]
     refine Finset.sum_congr rfl fun s _ => ?_
-    simp only [kronMat_mul, Matrix.conjTranspose_mul, kronMat_conjTranspose, Matrix.mul_assoc]
+    rw [← kronMat_mul, Matrix.conjTranspose_mul]
+    simp only [Matrix.mul_assoc]
   rw [← hE'_eq] at htr ⊢
   exact hbound n hn E' htr ψ hψ
 
