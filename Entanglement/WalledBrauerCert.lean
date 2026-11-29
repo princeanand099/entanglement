@@ -5,15 +5,13 @@ Authors: Prince Anand
 -/
 import Entanglement.WalledBrauer31Bridge
 
-/-!
-# Section 5: Exact Rational-Polynomial Certificates for All `d ≥ 8` (Proposition 5.2)
--/
-
 open scoped Matrix BigOperators ComplexOrder
 
 noncomputable section
 
 namespace Entanglement
+
+/-! ### 4. Exact Rational-Polynomial Certificates for `d = 8 + t` -/
 
 private def d4Poly : List ℤ := [163840, 81920, 15360, 1280, 40]
 
@@ -38,13 +36,13 @@ private def qRawCoeffs : Fin 24 → List ℤ := ![
   [-117336, -43531, -5384, -222],
   [195328, 89664, 15308, 1150, 32],
   [-193792, -79872, -11780, -715, -14],
-  [126208, 45248, 5140, 150, -4],
-  [-172800, -64768, -8092, -337],
+  [-172928, -74064, -11653, -802, -20],
+  [129664, 56528, 9164, 654, 18],
   [26664, 7509, 634, 14],
   [167136, 63412, 8019, 338],
   [-193792, -79872, -11780, -715, -14],
-  [454784, 200224, 32450, 2280, 58],
-  [-172800, -64768, -8092, -337],
+  [129664, 56528, 9164, 654, 18],
+  [121984, 53120, 8605, 610, 16],
   [-42752, -15552, -1884, -76]
 ]
 
@@ -132,7 +130,6 @@ private lemma jm_affine_groups_ok :
     polyEq (grp 5 19 21 22) [] = true := by
   decide
 
-/-- **Proposition 5.2 (Uniform Walled Brauer Certificate for All `d ≥ 8`)**. -/
 theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
     ∀ (n : ℕ), 1 ≤ n →
       ∀ (E : SeparableOp d n),
@@ -155,10 +152,12 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
     exact_mod_cast polyEval_pos_of_head q_polys_pos_ok.2.2.1 q_polys_pos_ok.2.2.2.1 t
   have hqqpt_pos : (0 : ℝ) < (polyEval qQPTPoly t : ℝ) := by
     exact_mod_cast polyEval_pos_of_head q_polys_pos_ok.2.2.2.2.1 q_polys_pos_ok.2.2.2.2.2 t
+  -- Construct `Q` in `B_{3,1}(8 + t)` reindexed via `e4Equiv (8 + t)`
   let Q : Matrix ((Fin (8 + t) × Fin (8 + t)) × (Fin (8 + t) × Fin (8 + t)))
                  ((Fin (8 + t) × Fin (8 + t)) × (Fin (8 + t) × Fin (8 + t))) ℂ :=
     ((polyEvalC d4Poly t)⁻¹ • wbPolyMat t qRawCoeffs).submatrix
       (e4Equiv (8 + t)) (e4Equiv (8 + t))
+  -- 1. `J + Q ⪰ 0` from `jpSOSTerms`
   have hplus : (bipartiteChoi (wbJL (8 + t)) (wbJM (8 + t)) + Q).PosSemidef := by
     have hsos := wbPolyMat_posSemidef_of_sos t jpTarget jpSOSTerms jp_sos_weights_ok jp_sos_eq
     have hscale : (0 : ℂ) ≤ ((polyEval qJPPoly t : ℝ)⁻¹ * (polyEval d4Poly t : ℝ)⁻¹ : ℝ) := by
@@ -186,6 +185,7 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       rw [hscaled]; ext a b; rfl
     rw [hsub]
     exact (hsos.smul hscale).submatrix (e4Equiv (8 + t))
+  -- 2. `J - Q ⪰ 0` from `jmSOSTerms`
   have hminus : (bipartiteChoi (wbJL (8 + t)) (wbJM (8 + t)) - Q).PosSemidef := by
     have hsos := wbPolyMat_posSemidef_of_sos t jmTarget jmSOSTerms jm_sos_weights_ok jm_sos_eq
     have hscale : (0 : ℂ) ≤ ((polyEval qJMPoly t : ℝ)⁻¹ * (polyEval d4Poly t : ℝ)⁻¹ : ℝ) := by
@@ -214,6 +214,7 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       rw [hscaled]; ext a b; rfl
     rw [hsub]
     exact (hsos.smul hscale).submatrix (e4Equiv (8 + t))
+  -- 3. `partialTransposeIn Q ⪰ 0` from `qptSOSTerms`
   have hpt : (partialTransposeIn Q).PosSemidef := by
     have hsos := wbPolyMat_posSemidef_of_sos t qptTarget qptSOSTerms qpt_sos_weights_ok qpt_sos_eq
     have hscale : (0 : ℂ) ≤ ((polyEval qQPTPoly t : ℝ)⁻¹ * (polyEval d4Poly t : ℝ)⁻¹ : ℝ) := by
@@ -260,6 +261,7 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       ring
     rw [hpt_eq]
     exact (hsos.smul hscale).submatrix fSwap
+  -- 4. Affine constraint `(J - Q)(|Φ⁺⟩ ⊗ I) = 0` from `jm_affine_groups_ok`
   have haff : ∀ (a : Fin (8 + t) × Fin (8 + t)) (i j : Fin (8 + t) × Fin (8 + t)),
       ∑ b : Fin (8 + t) × Fin (8 + t),
         (bipartiteChoi (wbJL (8 + t)) (wbJM (8 + t)) (a, i) (b, j) - Q (a, i) (b, j)) *
@@ -348,6 +350,7 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
         (if contractPred a0 a1 i0 i1 j0 j1 4 then (1 : ℂ) else 0) * z4 +
         (if contractPred a0 a1 i0 i1 j0 j1 5 then (1 : ℂ) else 0) * z5
     rw [hzero, mul_zero]
+  -- 5. Apply `proposition_3_4_choi_sandwich`!
   have hc_pos : 0 < ((8 + t : ℕ) : ℝ) * (5 * ((8 + t : ℕ) : ℝ) ^ 2 + 7 * ((8 + t : ℕ) : ℝ) - 6) := by
     have h8 : (8 : ℝ) ≤ ((8 + t : ℕ) : ℝ) := by exact_mod_cast (show 8 ≤ 8 + t by omega)
     nlinarith
@@ -360,5 +363,3 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
     (choiApply_wbJL_wbJM_maxEnt (8 + t) (by omega))
 
 end Entanglement
-
-end

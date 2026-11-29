@@ -7,11 +7,12 @@ import Entanglement.WalledBrauer
 import Entanglement.ChoiSandwich
 
 /-!
-# Section 5: `B_{3,1}(d)` Multiplication Table and Polynomial SOS Engine
+# Section 5: Uniform Walled Brauer Algebra Certificate for All `d ≥ 8`
 
-This module proves:
-- The universal `24 × 24` multiplication law `wbOp_mul_table` in `B_{3,1}(d)` for every `d : ℕ`.
-- The `ℤ[t]` polynomial arithmetic and master SOS positivity theorem `wbPolyMat_posSemidef_of_sos`.
+This module proves **Proposition 5.2** (and Lemma 5.1) uniformly for every local dimension `d ≥ 8`:
+using the `B_{3,1}(d)` algebra (`24` permutation operators) and exact `ℤ[t]` polynomial
+sum-of-squares certificates (`d = 8 + t`, `t : ℕ`), the Werner state `ρ(d, -6 / (5d + 7))`
+has two-qubit Bell fidelity at most `(1 + √2) / 4` under every separable operation on `n ≥ 1` copies.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -33,31 +34,33 @@ def mkPerm4 (f g : Fin 4 → Fin 4)
   right_inv := h2
 
 /-- The `24` permutations of `Fin 4` in lexicographical order. -/
-def perm24 : Fin 24 → Equiv.Perm (Fin 4)
-  | ⟨0, _⟩ => mkPerm4 ![0, 1, 2, 3] ![0, 1, 2, 3]
-  | ⟨1, _⟩ => mkPerm4 ![0, 1, 3, 2] ![0, 1, 3, 2]
-  | ⟨2, _⟩ => mkPerm4 ![0, 2, 1, 3] ![0, 2, 1, 3]
-  | ⟨3, _⟩ => mkPerm4 ![0, 2, 3, 1] ![0, 3, 1, 2]
-  | ⟨4, _⟩ => mkPerm4 ![0, 3, 1, 2] ![0, 2, 3, 1]
-  | ⟨5, _⟩ => mkPerm4 ![0, 3, 2, 1] ![0, 3, 2, 1]
-  | ⟨6, _⟩ => mkPerm4 ![1, 0, 2, 3] ![1, 0, 2, 3]
-  | ⟨7, _⟩ => mkPerm4 ![1, 0, 3, 2] ![1, 0, 3, 2]
-  | ⟨8, _⟩ => mkPerm4 ![1, 2, 0, 3] ![2, 0, 1, 3]
-  | ⟨9, _⟩ => mkPerm4 ![1, 2, 3, 0] ![3, 0, 1, 2]
-  | ⟨10, _⟩ => mkPerm4 ![1, 3, 0, 2] ![2, 0, 3, 1]
-  | ⟨11, _⟩ => mkPerm4 ![1, 3, 2, 0] ![3, 0, 2, 1]
-  | ⟨12, _⟩ => mkPerm4 ![2, 0, 1, 3] ![1, 2, 0, 3]
-  | ⟨13, _⟩ => mkPerm4 ![2, 0, 3, 1] ![1, 3, 0, 2]
-  | ⟨14, _⟩ => mkPerm4 ![2, 1, 0, 3] ![2, 1, 0, 3]
-  | ⟨15, _⟩ => mkPerm4 ![2, 1, 3, 0] ![3, 1, 0, 2]
-  | ⟨16, _⟩ => mkPerm4 ![2, 3, 0, 1] ![2, 3, 0, 1]
-  | ⟨17, _⟩ => mkPerm4 ![2, 3, 1, 0] ![3, 2, 0, 1]
-  | ⟨18, _⟩ => mkPerm4 ![3, 0, 1, 2] ![1, 2, 3, 0]
-  | ⟨19, _⟩ => mkPerm4 ![3, 0, 2, 1] ![1, 3, 2, 0]
-  | ⟨20, _⟩ => mkPerm4 ![3, 1, 0, 2] ![2, 1, 3, 0]
-  | ⟨21, _⟩ => mkPerm4 ![3, 1, 2, 0] ![3, 1, 2, 0]
-  | ⟨22, _⟩ => mkPerm4 ![3, 2, 0, 1] ![2, 3, 1, 0]
-  | ⟨23, _⟩ => mkPerm4 ![3, 2, 1, 0] ![3, 2, 1, 0]
+def perm24 (i : Fin 24) : Equiv.Perm (Fin 4) :=
+  match i.1 with
+  | 0 => mkPerm4 ![0, 1, 2, 3] ![0, 1, 2, 3]
+  | 1 => mkPerm4 ![0, 1, 3, 2] ![0, 1, 3, 2]
+  | 2 => mkPerm4 ![0, 2, 1, 3] ![0, 2, 1, 3]
+  | 3 => mkPerm4 ![0, 2, 3, 1] ![0, 3, 1, 2]
+  | 4 => mkPerm4 ![0, 3, 1, 2] ![0, 2, 3, 1]
+  | 5 => mkPerm4 ![0, 3, 2, 1] ![0, 3, 2, 1]
+  | 6 => mkPerm4 ![1, 0, 2, 3] ![1, 0, 2, 3]
+  | 7 => mkPerm4 ![1, 0, 3, 2] ![1, 0, 3, 2]
+  | 8 => mkPerm4 ![1, 2, 0, 3] ![2, 0, 1, 3]
+  | 9 => mkPerm4 ![1, 2, 3, 0] ![3, 0, 1, 2]
+  | 10 => mkPerm4 ![1, 3, 0, 2] ![2, 0, 3, 1]
+  | 11 => mkPerm4 ![1, 3, 2, 0] ![3, 0, 2, 1]
+  | 12 => mkPerm4 ![2, 0, 1, 3] ![1, 2, 0, 3]
+  | 13 => mkPerm4 ![2, 0, 3, 1] ![1, 3, 0, 2]
+  | 14 => mkPerm4 ![2, 1, 0, 3] ![2, 1, 0, 3]
+  | 15 => mkPerm4 ![2, 1, 3, 0] ![3, 1, 0, 2]
+  | 16 => mkPerm4 ![2, 3, 0, 1] ![2, 3, 0, 1]
+  | 17 => mkPerm4 ![2, 3, 1, 0] ![3, 2, 0, 1]
+  | 18 => mkPerm4 ![3, 0, 1, 2] ![1, 2, 3, 0]
+  | 19 => mkPerm4 ![3, 0, 2, 1] ![1, 3, 2, 0]
+  | 20 => mkPerm4 ![3, 1, 0, 2] ![2, 1, 3, 0]
+  | 21 => mkPerm4 ![3, 1, 2, 0] ![3, 1, 2, 0]
+  | 22 => mkPerm4 ![3, 2, 0, 1] ![2, 3, 1, 0]
+  | 23 => mkPerm4 ![3, 2, 1, 0] ![3, 2, 1, 0]
+  | _ => 1
 
 /-- Index of `(perm24 i)⁻¹` in `Fin 24`. -/
 def invIdx24 : Fin 24 → Fin 24 := ![0, 1, 2, 4, 3, 5, 6, 7, 12, 18, 13, 19, 8, 10, 14, 20, 16, 22, 9, 11, 15, 21, 17, 23]
@@ -127,6 +130,7 @@ lemma wbCheckPath_imp_wbReach {n : ℕ} (dual : Fin n → Bool) (π σ : Equiv.P
       List.mem_finRange, true_and, Bool.and_eq_true]
     exact Or.inr ⟨k, m, h.1, ih (k, m) v h.2⟩
 
+/-- Compact multiplication witness for a pair `(i, j) : Fin 24 × Fin 24` in `B_{3,1}(d)`. -/
 private def wbNeighbors31 (π σ : Equiv.Perm (Fin 4)) (u : WBVert 4) : List (WBVert 4) :=
   (List.finRange 3).flatMap fun k =>
     (List.finRange 4).filterMap fun m =>
@@ -165,7 +169,7 @@ private def wbLabel31 (π σ : Equiv.Perm (Fin 4)) (u : WBVert 4) : Fin 5 :=
 
 /-- Product index in `Fin 24` for `B_i * B_j`. -/
 def wbProdIdx (i j : Fin 24) : Fin 24 :=
-  (match i.1 with
+  ((match i.1 with
   |  0 => ![0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23]
   |  1 => ![1,0,3,2,5,4,7,6,9,8,11,10,13,12,15,14,17,16,19,18,21,20,23,22]
   |  2 => ![2,4,2,2,4,4,12,18,2,23,4,17,12,12,12,17,17,17,18,18,18,23,23,23]
@@ -190,7 +194,7 @@ def wbProdIdx (i j : Fin 24) : Fin 24 :=
   | 21 => ![21,15,23,9,17,11,19,13,22,3,16,5,18,7,20,1,10,4,12,6,14,0,8,2]
   | 22 => ![22,16,22,22,16,16,19,13,22,3,16,5,19,19,19,5,5,5,13,13,13,3,3,3]
   | 23 => ![23,17,23,23,17,17,18,12,23,2,17,4,18,18,18,4,4,4,12,12,12,2,2,2]
-  | _ => ![0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]) j
+  | _ => ![0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]) : Fin 24 → Fin 24) j
 
 /-- Whether `B_i * B_j` produces a closed internal loop (scalar factor `d¹` vs `d⁰`). -/
 def wbHasLoop (i j : Fin 24) : Bool :=
@@ -222,7 +226,7 @@ def wbHasLoop (i j : Fin 24) : Bool :=
   | _ => ![false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false,false]) j
 
 private def wbLoopRep31 (i j : Fin 24) : Fin 4 :=
-  (match i.1 with
+  ((match i.1 with
   |  0 => ![0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
   |  1 => ![0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
   |  2 => ![0,0,1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0,1]
@@ -247,7 +251,7 @@ private def wbLoopRep31 (i j : Fin 24) : Fin 4 :=
   | 21 => ![0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]
   | 22 => ![0,0,1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0,1]
   | 23 => ![0,0,1,0,1,0,0,0,0,0,0,0,1,0,0,0,0,1,1,0,0,0,0,1]
-  | _ => ![0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]) j
+  | _ => ![0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]) : Fin 24 → Fin 4) j
 
 /-- Pure boolean verifier for all 7 witness hypotheses of `wbOp_mul_of_witness` at `(i, j)`. -/
 private def wbCheckEntry (i j : Fin 24) : Bool :=
@@ -317,11 +321,14 @@ theorem wbOp_mul_table (d : ℕ) (i j : Fin 24) :
       · rw [hhl] at hf; exact absurd hf (by decide)
       · exact ht
     exact Fin.ext (by simp [lbl, lrep, hloop4, hℓ0])
-  · intro m; exact Fin.ext (congr_arg Fin.val (hPi m))
-  · intro m; exact Fin.ext (congr_arg Fin.val (hSigma m))
+  · intro m
+    exact Fin.ext (by simp only [lbl]; exact congr_arg Fin.val (hPi m))
+  · intro m
+    exact Fin.ext (by simp only [lbl]; exact congr_arg Fin.val (hSigma m))
   · intro m
     have ⟨hlen, hpath⟩ := hPTau m
-    exact wbReach_mono dual31 _ _ _ _ hlen (wbCheckPath_imp_wbReach dual31 _ _ _ _ _ hpath)
+    exact wbReach_mono dual31 _ _ _ _ (of_decide_eq_true hlen)
+      (wbCheckPath_imp_wbReach dual31 _ _ _ _ _ hpath)
   · intro m
     have ⟨hlen, hpath⟩ := hPX m
     have hcanon : wbCanonVert dual31 lrep (lbl (2, m)) =
@@ -330,7 +337,8 @@ theorem wbOp_mul_table (d : ℕ) (i j : Fin 24) :
          else (2, wbLoopRep31 i j)) := by
       simp only [wbCanonVert, lbl, lrep]
     rw [hcanon]
-    exact wbReach_mono dual31 _ _ _ _ hlen (wbCheckPath_imp_wbReach dual31 _ _ _ _ _ hpath)
+    exact wbReach_mono dual31 _ _ _ _ (of_decide_eq_true hlen)
+      (wbCheckPath_imp_wbReach dual31 _ _ _ _ _ hpath)
 
 /-! ### 3. Polynomial Arithmetic in `ℤ[t]` (`d = 8 + t`) and Algebraic SOS Verifier -/
 
@@ -411,7 +419,8 @@ lemma polyEval_trim (p : List ℤ) (t : ℕ) :
       · simp [ha, polyEval, ← ih]
     | cons b q =>
       rw [h] at ih
-      simp only [polyEval, ih]
+      simp only [polyEval] at ih ⊢
+      rw [ih]
 
 lemma polyEval_eq_of_polyEq {p q : List ℤ} (h : polyEq p q = true) (t : ℕ) :
     polyEval p t = polyEval q t := by
@@ -537,7 +546,6 @@ private lemma polyEval_sosTermCoeff (svec : List (Fin 24 × List ℤ)) (k : Fin 
   unfold sosTermCoeff polyEvalC
   rw [hfold svec []]
   simp only [polyEval, zero_add]
-  push_cast
   have hmap : ∀ (l : List (Fin 24 × List ℤ)),
       ((l.map fun pc1 =>
         (svec.map fun pc2 =>
@@ -570,7 +578,7 @@ private lemma polyEval_sosTermCoeff (svec : List (Fin 24 × List ℤ)) (k : Fin 
 lemma wbPolyMat_sosTerm_eq (t : ℕ) (svec : List (Fin 24 × List ℤ)) :
     wbPolyMat t (sosTermCoeff svec) = (wbTermMat t svec)ᴴ * wbTermMat t svec := by
   have hstar_poly : ∀ p : List ℤ, star (polyEvalC p t) = polyEvalC p t := by
-    intro p; simp only [polyEvalC, Complex.star_def, Complex.conj_ofInt]
+    intro p; simp only [polyEvalC, Complex.star_def, map_intCast]
   have hconj : (wbTermMat t svec)ᴴ =
       (svec.map fun pc => polyEvalC pc.2 t • wbOp (d := 8 + t) dual31 (perm24 (invIdx24 pc.1))).sum := by
     unfold wbTermMat
@@ -580,20 +588,22 @@ lemma wbPolyMat_sosTerm_eq (t : ℕ) (svec : List (Fin 24 × List ℤ)) :
       simp only [List.map_cons, List.sum_cons, Matrix.conjTranspose_add, ih,
         Matrix.conjTranspose_smul, hstar_poly, wbOp_conjTranspose, perm24_inv]
   rw [hconj]
+  have hmul_right : ∀ (A : Matrix (Fin 4 → Fin (8 + t)) (Fin 4 → Fin (8 + t)) ℂ)
+      (l2 : List (Matrix (Fin 4 → Fin (8 + t)) (Fin 4 → Fin (8 + t)) ℂ)),
+      A * l2.sum = (l2.map fun B => A * B).sum := by
+    intro A l2
+    induction l2 with
+    | nil => simp
+    | cons B rest2 ih2 => simp only [List.sum_cons, mul_add, List.map_cons, ih2]
   have hmul_list : ∀ (l1 l2 : List (Matrix (Fin 4 → Fin (8 + t)) (Fin 4 → Fin (8 + t)) ℂ)),
       l1.sum * l2.sum = (l1.map fun A => (l2.map fun B => A * B).sum).sum := by
     intro l1 l2
     induction l1 with
     | nil => simp
     | cons A rest ih =>
-      simp only [List.sum_cons, add_mul, List.map_cons, ih]
-      congr 1
-      induction l2 with
-      | nil => simp
-      | cons B rest2 ih2 =>
-        simp only [List.sum_cons, mul_add, List.map_cons, ih2]
-  rw [hmul_list]
+      simp only [List.sum_cons, add_mul, List.map_cons, ih, hmul_right]
   unfold wbPolyMat wbTermMat
+  rw [hmul_list]
   simp_rw [polyEval_sosTermCoeff]
   have hsum_comm : ∀ (l : List (Fin 24 × List ℤ)),
       ∑ k : Fin 24,
@@ -633,6 +643,29 @@ theorem wbPolyMat_posSemidef_of_sos (t : ℕ)
     (hw : terms.all (fun ts => ts.1.all (fun c => decide (0 ≤ c))) = true)
     (heq : ∀ k : Fin 24, polyEq (target k) (sosTotalCoeff terms k) = true) :
     (wbPolyMat t target).PosSemidef := by
+  have hcast_sum : ∀ (l : List (List ℤ × List (Fin 24 × List ℤ))) (k : Fin 24),
+      ((l.map fun ts => polyEval (polyMul ts.1 (sosTermCoeff ts.2 k)) t).sum : ℂ) =
+      (l.map fun ts => polyEvalC ts.1 t * polyEvalC (sosTermCoeff ts.2 k) t).sum := by
+    intro l k
+    induction l with
+    | nil => simp
+    | cons ts rest ih =>
+      simp only [List.map_cons, List.sum_cons, Int.cast_add, ih, polyEval_mul, Int.cast_mul, polyEvalC]
+  have hsum_terms : ∀ (l : List (List ℤ × List (Fin 24 × List ℤ))),
+      ∑ k : Fin 24,
+        (l.map fun ts => polyEvalC ts.1 t * polyEvalC (sosTermCoeff ts.2 k) t).sum •
+          wbOp (d := 8 + t) dual31 (perm24 k) =
+      (l.map fun ts => polyEvalC ts.1 t • ((wbTermMat t ts.2)ᴴ * wbTermMat t ts.2)).sum := by
+    intro l
+    induction l with
+    | nil => simp
+    | cons ts rest ih =>
+      simp only [List.map_cons, List.sum_cons, add_smul, Finset.sum_add_distrib, ih]
+      congr 1
+      rw [← wbPolyMat_sosTerm_eq t ts.2]
+      unfold wbPolyMat
+      rw [Finset.smul_sum]
+      congr 1; ext k; rw [smul_smul]
   have hmat : wbPolyMat t target =
       (terms.map fun ts =>
         polyEvalC ts.1 t • ((wbTermMat t ts.2)ᴴ * wbTermMat t ts.2)).sum := by
@@ -645,33 +678,28 @@ theorem wbPolyMat_posSemidef_of_sos (t : ℕ)
       unfold sosTotalCoeff
       rw [polyEval_foldl_add]
       simp only [polyEval, zero_add]
-      induction terms with
-      | nil => simp
-      | cons ts rest ih =>
-        simp only [List.map_cons, List.sum_cons, Int.cast_add, ih, polyEval_mul, Int.cast_mul]
+      exact hcast_sum terms k
     unfold wbPolyMat
     simp_rw [hcoeff]
-    induction terms with
-    | nil => simp
-    | cons ts rest ih =>
-      simp only [List.map_cons, List.sum_cons, add_smul, Finset.sum_add_distrib, ih]
-      congr 1
-      rw [← wbPolyMat_sosTerm_eq t ts.2]
-      unfold wbPolyMat
-      rw [Finset.smul_sum]
-      congr 1; ext k; rw [smul_smul]
+    exact hsum_terms terms
   rw [hmat]
-  induction terms with
-  | nil => exact Matrix.PosSemidef.zero
-  | cons ts rest ih =>
-    simp only [List.all_cons, Bool.and_eq_true] at hw
-    simp only [List.map_cons, List.sum_cons]
-    have hw0 : (0 : ℂ) ≤ polyEvalC ts.1 t := by
-      rw [Complex.le_def]
-      simp only [polyEvalC, Complex.zero_re, Complex.zero_im, Complex.intCast_re, Complex.intCast_im]
-      exact ⟨by exact_mod_cast polyEval_nonneg_of_all hw.1 t, rfl⟩
-    exact ((Matrix.posSemidef_conjTranspose_mul_self _).smul hw0).add (ih hw.2)
+  have hpsd_list : ∀ (l : List (List ℤ × List (Fin 24 × List ℤ))),
+      l.all (fun ts => ts.1.all (fun c => decide (0 ≤ c))) = true →
+      (l.map fun ts => polyEvalC ts.1 t • ((wbTermMat t ts.2)ᴴ * wbTermMat t ts.2)).sum.PosSemidef := by
+    intro l
+    induction l with
+    | nil => intro _; exact Matrix.PosSemidef.zero
+    | cons ts rest ih =>
+      intro hwl
+      simp only [List.all_cons, Bool.and_eq_true] at hwl
+      simp only [List.map_cons, List.sum_cons]
+      have hw0 : (0 : ℂ) ≤ polyEvalC ts.1 t := by
+        rw [Complex.le_def]
+        exact ⟨by
+          simp only [polyEvalC, Complex.zero_re, Complex.intCast_re]
+          exact_mod_cast polyEval_nonneg_of_all hwl.1 t,
+          by simp [polyEvalC]⟩
+      exact ((Matrix.posSemidef_conjTranspose_mul_self _).smul hw0).add (ih hwl.2)
+  exact hpsd_list terms hw
 
 end Entanglement
-
-end

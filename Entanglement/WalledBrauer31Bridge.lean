@@ -5,23 +5,13 @@ Authors: Prince Anand
 -/
 import Entanglement.WalledBrauer31
 
-/-!
-# Section 5: Bridging `B_{3,1}(d)` to `bipartiteChoi`, `partialTransposeIn`, and `wernerState`
--/
-
 open scoped Matrix BigOperators ComplexOrder
 
 noncomputable section
 
 namespace Entanglement
 
-/-- Base coefficients of `J = 5 B₀ + 10 B₅ - 3 B₁₄ - 6 B₁₆`. -/
-def jBaseCoeff : Fin 24 → ℤ
-  | 0 => 5
-  | 5 => 10
-  | 14 => -3
-  | 16 => -6
-  | _ => 0
+/-! ### 5. Bridging `B_{3,1}(d)` to `bipartiteChoi`, `partialTransposeIn`, and `proposition_3_4_choi_sandwich` -/
 
 /-- Reindexing equivalence between `(Fin d × Fin d) × (Fin d × Fin d)` and `Fin 4 → Fin d`. -/
 def e4Equiv (d : ℕ) : (Fin d × Fin d) × (Fin d × Fin d) ≃ (Fin 4 → Fin d) where
@@ -66,6 +56,14 @@ lemma wbJM_posSemidef (d : ℕ) : (wbJM d).PosSemidef := by
     rw [heq]; exact Matrix.posSemidef_conjTranspose_mul_self col
   have h2c : (0 : ℂ) ≤ (2 : ℂ) := by rw [Complex.le_def]; norm_num
   exact Matrix.PosSemidef.one.add (hkb.smul h2c)
+
+/-- Base coefficients of `bipartiteChoi (wbJL d) (wbJM d)` in `B_{3,1}(d)`. -/
+def jBaseCoeff : Fin 24 → ℤ
+  | 0 => 5
+  | 5 => 10
+  | 14 => -3
+  | 16 => -6
+  | _ => 0
 
 /-- `bipartiteChoi (wbJL d) (wbJM d)` equals `5 B₀ + 10 B₅ - 3 B₁₄ - 6 B₁₆` under `e4Equiv d`. -/
 lemma bipartiteChoi_wbJL_wbJM_eq (d : ℕ) :
@@ -186,13 +184,14 @@ def contractGroup (k : Fin 24) : Fin 6 :=
 def contractHasLoop (k : Fin 24) : Bool :=
   k == 6 || k == 7 || k == 12 || k == 13 || k == 18 || k == 19
 
-def contractPred {d : ℕ} (a0 a1 i0 i1 j0 j1 : Fin d) : Fin 6 → Prop
+def contractPred {d : ℕ} (a0 a1 i0 i1 j0 j1 : Fin d) (g : Fin 6) : Prop :=
+  match g.1 with
   | 0 => a0 = a1 ∧ i0 = j0 ∧ i1 = j1
   | 1 => a0 = a1 ∧ i0 = j1 ∧ i1 = j0
   | 2 => a0 = j0 ∧ a1 = i0 ∧ i1 = j1
   | 3 => a0 = j0 ∧ a1 = i1 ∧ i0 = j1
   | 4 => a0 = j1 ∧ a1 = i0 ∧ i1 = j0
-  | 5 => a0 = j1 ∧ a1 = i1 ∧ i0 = j0
+  | _ => a0 = j1 ∧ a1 = i1 ∧ i0 = j0
 
 lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
     (∑ x : Fin d, wbOp (d := d) dual31 (perm24 k) ![a0, a1, i0, i1] ![x, x, j0, j1]) =
@@ -203,7 +202,8 @@ lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
       Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
       contractHasLoop, contractGroup, contractPred]
     by_cases hp : _
-    · first
+    · -- Determine whether `x` is free (loop) or forced to a single element
+      first
       | (simp only [hp, ↓reduceIte, mul_one]
          rcases hp with ⟨rfl, rfl, rfl⟩
          simp)
@@ -242,6 +242,7 @@ lemma choiApply_wbJL_wbJM_maxEnt (d : ℕ) (hd : 2 ≤ d) :
   simp only [choiApply, bipartiteChoi, wbJL, wbJM, ketBra, maxEntVec, swapMatrix, wernerState,
     Matrix.of_apply, Matrix.smul_apply, Matrix.sub_apply, Matrix.add_apply, Matrix.one_apply,
     Prod.mk.injEq, smul_eq_mul]
+  -- Evaluate the double sum over `(a0, a1)` and `(b0, b1)` where `a0 = a1` and `b0 = b1`
   have hsum :
       ∑ a : Fin d × Fin d, ∑ b : Fin d × Fin d,
         (((5 : ℂ) * (if a.1 = b.1 ∧ i0 = j0 then 1 else 0) -
@@ -353,6 +354,9 @@ lemma choiApply_wbJL_wbJM_maxEnt (d : ℕ) (hd : 2 ≤ d) :
     push_cast; field_simp [show (5 * (d : ℂ) + 7) ≠ 0 by exact_mod_cast hden1]; ring
   · simp [h1, h2]
 
-end Entanglement
+/-- **Proposition 5.2 (Uniform Walled Brauer Certificate for All `d ≥ 8`)**.
+For every `d ≥ 8`, every `n ≥ 1`, every separable operation `E` on `n` copies of
+`ρ(d, -6 / (5d + 7))` with positive output trace, and every two-qubit maximally entangled state `ψ`,
+the Bell fidelity of the post-selected output is at most `(1 + √2) / 4`. -/
 
-end
+end Entanglement
