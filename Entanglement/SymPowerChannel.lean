@@ -1181,7 +1181,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
               · have h0 : w0 r = j0 := by simp [w0]
                 have h1 : ∀ t, t ≠ r → u t = w0 t := fun t ht => by simp [w0, ht]
                 have h2 : ∀ t, t ≠ r → w0 t = v t := fun t ht => by simp [w0, ht, hv.2 t ht]
-                simp only [hu, h0, hji, hv, if_pos h1, if_pos h2, true_and, and_self, ↓reduceIte, mul_one, one_mul]
+                simp only [hu, h0, hji, hv.1, if_pos hv.2, if_pos h1, if_pos h2, true_and, and_self, ↓reduceIte, mul_one, one_mul]
               · have hnot : ¬ (w0 r = i1 ∧ v r = j1 ∧ ∀ t : Fin k, t ≠ r → w0 t = v t) := by
                   rintro ⟨_, hv1, hrest⟩; apply hv; refine ⟨hv1, fun t ht => by simpa [w0, ht] using hrest t ht⟩
                 simp [hu, hji, hv, hnot]
@@ -1260,7 +1260,9 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
           exact permMat_mul (d := d) q π
         have hP_inv : Pπi * Pπ = 1 := by
           rw [show Pπi * Pπ = permMat (d := d) (π * π⁻¹) from permMat_mul π⁻¹ π, mul_inv_cancel]
-          ext u v; by_cases h : u = v <;> simp [permMat, Matrix.one_apply, h, funext_iff]
+          ext u v; by_cases h : u = v
+          · subst h; simp [permMat, Matrix.one_apply]
+          · have h' : ¬ ∀ i, u i = v i := fun hf => h (funext hf); simp [permMat, Matrix.one_apply, h, h']
         have hconj : ∀ (t : Fin k) (a b : Fin d), Pπ * Emat (π t) a b * Pπi = Emat t a b := by
           intro t a b; ext u v
           simp only [Matrix.mul_apply, Pπi, Pπ, permMat, Emat, Matrix.of_apply]
@@ -1287,7 +1289,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
             · intro h; exact absurd (Finset.mem_univ _) h
           · intro w _ hw
             have hnot : ¬ ∀ j, w j = v (π⁻¹ j) := fun h => hw (funext h)
-            simp [hnot]
+            rw [if_neg hnot, mul_zero]
           · intro h; exact absurd (Finset.mem_univ _) h
         have hmat_eq : symProjSingle k d * Emat (π ⟨0, hk0⟩) i0 j0 * Emat (π ⟨1, by omega⟩) i1 j1 * Pπi =
             symProjSingle k d * (Pπ * Emat (π ⟨0, hk0⟩) i0 j0 * Pπi) * (Pπ * Emat (π ⟨1, by omega⟩) i1 j1 * Pπi) := by
@@ -1325,7 +1327,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
             congr 1; apply propext
             constructor
             · rintro ⟨hu1, hv1, hrest⟩
-              refine ⟨hu1, (hrest ⟨0, hk0⟩ h01').symm.trans h1 |>.symm, hv1, fun t ht0 ht1 => ?_⟩
+              refine ⟨hu1, (hrest ⟨0, hk0⟩ h01').symm.trans h1, hv1, fun t ht0 ht1 => ?_⟩
               have hne0 : t ≠ ⟨0, hk0⟩ := fun h => ht0 (congr_arg Fin.val h)
               have hne1 : t ≠ ⟨1, by omega⟩ := fun h => ht1 (congr_arg Fin.val h)
               simpa [w0, hne0] using hrest t hne1
