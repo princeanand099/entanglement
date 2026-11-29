@@ -257,7 +257,7 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
       rw [← Matrix.mul_assoc (Matrix.diagonal _) (Matrix.diagonal _), Matrix.diagonal_mul_diagonal]
       have hdeq : Matrix.diagonal (fun k => (((dP k * μ k) * dP k : ℝ) : ℂ)) =
           Matrix.diagonal (fun k => star (fun k => (dS k : ℂ)) k * (dS k : ℂ)) := by
-        congr 1; ext k; simp only [Pi.star_apply]
+        congr 1; ext k; change (((dP k * μ k) * dP k : ℝ) : ℂ) = star (dS k : ℂ) * (dS k : ℂ)
         have hnn : 0 ≤ dP k * μ k * dP k := by
           simp only [dP]; split_ifs with h <;> nlinarith
         simp only [dS, Complex.star_def, Complex.conj_ofReal, ← Complex.ofReal_mul,
@@ -281,7 +281,7 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
       rw [← Matrix.mul_assoc (Matrix.diagonal _) (Matrix.diagonal _), Matrix.diagonal_mul_diagonal]
       have hdeq : Matrix.diagonal (fun k => ((((1 - dP k) * (-μ k)) * (1 - dP k) : ℝ) : ℂ)) =
           Matrix.diagonal (fun k => star (fun k => (dS k : ℂ)) k * (dS k : ℂ)) := by
-        congr 1; ext k; simp only [Pi.star_apply]
+        congr 1; ext k; change ((((1 - dP k) * (-μ k)) * (1 - dP k) : ℝ) : ℂ) = star (dS k : ℂ) * (dS k : ℂ)
         have hnn : 0 ≤ (1 - dP k) * (-μ k) * (1 - dP k) := by
           simp only [dP]; split_ifs with h <;> nlinarith
         simp only [dS, Complex.star_def, Complex.conj_ofReal, ← Complex.ofReal_mul,
