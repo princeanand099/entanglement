@@ -12,9 +12,10 @@ import Entanglement.ChoiOps
 
 This module provides the general infrastructure for Section 6 (`d = 5, 6, 7, 8`, `k = 2, 3`):
 1. Fast deterministic alternating-step walled Brauer multiplication (`wbStep1`, `wbStep2`).
-2. Symmetric-power projection `symProj k d`, double-coset operators `symOp k d scale π`,
+2. General rational SOS positivity lemma (`linComb_posSemidef_of_ratSOS`) for any finite
+   `*`-algebra basis `T : Fin N → Matrix ι ι ℂ` with exact rational structure constants.
+3. Symmetric-power projection `symProj k d`, double-coset operators `symOp k d scale π`,
    adjoint law, `|H|`-sum multiplication reduction, and `partialTransposeIn` compatibility.
-3. Local symmetric-power Choi matrices `symJL`, `symJM` and their positivity.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -57,7 +58,7 @@ def embedH (k : ℕ) (p0 p1 : Equiv.Perm (Fin k)) : Equiv.Perm (Fin (2 * k + 2))
         have hinv : p1⁻¹ ⟨k + (p1 ⟨m.1 - k, by omega⟩).1 - k, by omega⟩ = ⟨m.1 - k, by omega⟩ := by
           have : (⟨k + (p1 ⟨m.1 - k, by omega⟩).1 - k, by omega⟩ : Fin k) = p1 ⟨m.1 - k, by omega⟩ :=
             Fin.ext hsub
-          rw [this]; exact Equiv.Perm.inv_apply_self p1 _
+          rw [this, ← Equiv.Perm.mul_apply, inv_mul_cancel, Equiv.Perm.one_apply]
         simp only [hinv]; omega
       · simp [h0, h1]
   right_inv m := by
@@ -74,7 +75,7 @@ def embedH (k : ℕ) (p0 p1 : Equiv.Perm (Fin k)) : Equiv.Perm (Fin (2 * k + 2))
         have hinv : p1 ⟨k + (p1⁻¹ ⟨m.1 - k, by omega⟩).1 - k, by omega⟩ = ⟨m.1 - k, by omega⟩ := by
           have : (⟨k + (p1⁻¹ ⟨m.1 - k, by omega⟩).1 - k, by omega⟩ : Fin k) = p1⁻¹ ⟨m.1 - k, by omega⟩ :=
             Fin.ext hsub
-          rw [this]; exact Equiv.Perm.apply_inv_self p1 _
+          rw [this, ← Equiv.Perm.mul_apply, mul_inv_cancel, Equiv.Perm.one_apply]
         simp only [hinv]; omega
       · simp [h0, h1]
 
@@ -93,7 +94,7 @@ lemma symDual_embedH (k : ℕ) (p0 p1 : Equiv.Perm (Fin k)) (m : Fin (2 * k + 2)
   · by_cases h1 : m.1 < 2 * k
     · have hp := (p1 ⟨m.1 - k, by omega⟩).2
       simp only [h0, h1, ↓reduceDIte, decide_eq_decide]
-      exact iff_of_true ⟨by omega, by omega⟩ ⟨by omega, by omega⟩
+      exact iff_of_true ⟨by dsimp; omega, by dsimp; omega⟩ ⟨by omega, by omega⟩
     · simp only [h0, h1, ↓reduceDIte]
 
 lemma embedH_mul (k : ℕ) (p0 p1 q0 q1 : Equiv.Perm (Fin k)) :
@@ -196,8 +197,10 @@ lemma wbOp_embedH_mul (k d : ℕ) (p0 p1 q0 q1 : Equiv.Perm (Fin k)) :
           have hsub : k + (q1 ⟨m.1 - k, by omega⟩).1 - k = (q1 ⟨m.1 - k, by omega⟩).1 := by omega
           have hfin : (⟨k + (q1 ⟨m.1 - k, by omega⟩).1 - k, by omega⟩ : Fin k) =
               q1 ⟨m.1 - k, by omega⟩ := Fin.ext hsub
-          rw [hfin] at hm
-          simpa [Equiv.Perm.mul_apply] using hm
+          have harg : (⟨k + (p1 ⟨k + (q1 ⟨m.1 - k, by omega⟩).1 - k, by omega⟩).1, by omega⟩ : Fin (2 * k + 2)) =
+              ⟨k + ((p1 * q1) ⟨m.1 - k, by omega⟩).1, by omega⟩ := by
+            apply Fin.ext; dsimp [Equiv.Perm.mul_apply]; rw [hfin]
+          rw [harg] at hm; exact hm
         · have hm := h m
           have hd : symDual k m = false := by simp only [symDual, decide_eq_false_iff_not]; omega
           rw [symDual_embedH, hd] at hm ⊢
@@ -226,8 +229,10 @@ lemma wbOp_embedH_mul (k d : ℕ) (p0 p1 q0 q1 : Equiv.Perm (Fin k)) :
           have hsub : k + (q1 ⟨m.1 - k, by omega⟩).1 - k = (q1 ⟨m.1 - k, by omega⟩).1 := by omega
           have hfin : (⟨k + (q1 ⟨m.1 - k, by omega⟩).1 - k, by omega⟩ : Fin k) =
               q1 ⟨m.1 - k, by omega⟩ := Fin.ext hsub
-          rw [hfin]
-          simpa [Equiv.Perm.mul_apply] using hm
+          have harg : (⟨k + (p1 ⟨k + (q1 ⟨m.1 - k, by omega⟩).1 - k, by omega⟩).1, by omega⟩ : Fin (2 * k + 2)) =
+              ⟨k + ((p1 * q1) ⟨m.1 - k, by omega⟩).1, by omega⟩ := by
+            apply Fin.ext; dsimp [Equiv.Perm.mul_apply]; rw [hfin]
+          rw [harg]; exact hm
         · have hm := h m
           have hd : symDual k m = false := by simp only [symDual, decide_eq_false_iff_not]; omega
           rw [symDual_embedH, hd] at hm ⊢
@@ -429,7 +434,7 @@ lemma wbOp_embedH_mul_any (k d : ℕ) (p0 p1 : Equiv.Perm (Fin k))
       cases hdm : symDual k m
       · rw [hd1, hdm] at hm
         simp only [Bool.false_eq_true, ↓reduceIte] at hm ⊢
-        rw [hx0_nondual _ (by rw [hd1, hdm]), Equiv.symm_apply_apply] at hm
+        rw [hx0_nondual _ (by rw [hd1, hdm]), ← Equiv.Perm.mul_apply, inv_mul_cancel, Equiv.Perm.one_apply] at hm
         cases hdp : symDual k (π (embedH k p0 1 m))
         · simp only [hdp, Bool.false_eq_true, ↓reduceIte] at hm ⊢
           rw [h1_nondual _ hdp]; exact hm
@@ -437,19 +442,19 @@ lemma wbOp_embedH_mul_any (k d : ℕ) (p0 p1 : Equiv.Perm (Fin k))
           rw [hx0_dual _ hdp] at hm; exact hm
       · rw [hd1, hdm] at hm
         simp only [↓reduceIte] at hm ⊢
-        rw [h0_dual _ hdm] at hm
-        cases hdp : symDual k (π (embedH k p0 1 m))
+        rw [h0_dual _ hdm] at hm ⊢
+        cases hdp : symDual k (π m)
         · simp only [hdp, Bool.false_eq_true, ↓reduceIte] at hm ⊢
-          rw [h0_dual _ hdm] at hdp ⊢
           rw [h1_nondual _ hdp]; exact hm
         · simp only [hdp, ↓reduceIte] at hm ⊢
-          rw [h0_dual _ hdm] at hdp ⊢
           rw [hx0_dual _ hdp] at hm; exact hm
     · intro h m
       have hm := h ((embedH k p0 1)⁻¹ m)
       have hd1 : symDual k ((embedH k p0 1)⁻¹ m) = symDual k m := by
         rw [embedH_inv]; exact symDual_embedH k p0⁻¹ 1⁻¹ m
-      simp only [Equiv.Perm.mul_apply, Equiv.apply_symm_apply, symDual_embedH] at hm
+      have hcancel : embedH k p0 1 ((embedH k p0 1)⁻¹ m) = m := by
+        rw [← Equiv.Perm.mul_apply, mul_inv_cancel, Equiv.Perm.one_apply]
+      simp only [Equiv.Perm.mul_apply, hcancel, symDual_embedH] at hm
       cases hdm : symDual k m
       · rw [hd1, hdm] at hm
         simp only [Bool.false_eq_true, ↓reduceIte] at hm ⊢
@@ -462,7 +467,9 @@ lemma wbOp_embedH_mul_any (k d : ℕ) (p0 p1 : Equiv.Perm (Fin k))
       · rw [hd1, hdm] at hm
         simp only [↓reduceIte] at hm ⊢
         have h0inv : (embedH k p0 1)⁻¹ m = m := by
-          rw [embedH_inv]; exact h0_dual _ hdm
+          have h1 := congrArg (embedH k p0 1)⁻¹ (h0_dual m hdm)
+          rw [← Equiv.Perm.mul_apply, inv_mul_cancel, Equiv.Perm.one_apply] at h1
+          exact h1.symm
         rw [h0inv] at hm
         cases hdp : symDual k (π m)
         · simp only [hdp, Bool.false_eq_true, ↓reduceIte] at hm ⊢
@@ -534,7 +541,7 @@ def eK (k d : ℕ) : ((Fin k → Fin d) × (Fin k → Fin d)) × (Fin d × Fin d
     · have h1 : ¬ (k + i.1 < k) := by omega
       have h2 : k + i.1 < 2 * k := by have := i.2; omega
       simp only [h1, h2, ↓reduceDIte]
-      congr 1; apply Fin.ext; omega
+      congr 1; apply Fin.ext; dsimp; omega
     · have h1 : ¬ (2 * k < k) := by omega
       have h2 : ¬ (2 * k < 2 * k) := by omega
       simp [h1, h2]
@@ -548,12 +555,12 @@ def eK (k d : ℕ) : ((Fin k → Fin d) × (Fin k → Fin d)) × (Fin d × Fin d
     · simp [h0]
     · by_cases h1 : m.1 < 2 * k
       · simp only [h0, h1, ↓reduceDIte]
-        congr 1; apply Fin.ext; omega
+        congr 1; apply Fin.ext; dsimp; omega
       · by_cases h2 : m.1 = 2 * k
-        · simp only [h0, h1, h2, ↓reduceDIte, ↓reduceIte]
-          congr 1; apply Fin.ext; omega
-        · simp only [h0, h1, h2, ↓reduceDIte, ↓reduceIte]
-          congr 1; apply Fin.ext; omega
+        · simp only [h0, h1, ↓reduceDIte]
+          rw [if_pos h2]; congr 1; exact Fin.ext h2.symm
+        · simp only [h0, h1, ↓reduceDIte]
+          rw [if_neg h2]; congr 1; apply Fin.ext; dsimp; omega
 
 /-- Equivalence `Fin (d ^ k) ≃ (Fin k → Fin d)`. -/
 def finPowEquiv (k d : ℕ) : Fin (d ^ k) ≃ (Fin k → Fin d) :=
@@ -577,19 +584,19 @@ def swap01Perm (k : ℕ) : Equiv.Perm (Fin (2 * k + 2)) where
     by_cases h0 : m.1 < k
     · have h1 : ¬ (k + m.1 < k) := by omega
       have h2 : k + m.1 < 2 * k := by omega
-      simp only [h0, h1, h2, ↓reduceDIte]; apply Fin.ext; omega
+      simp only [h0, h1, h2, ↓reduceDIte]; apply Fin.ext; dsimp; omega
     · by_cases h1 : m.1 < 2 * k
       · have h2 : m.1 - k < k := by omega
-        simp only [h0, h1, h2, ↓reduceDIte]; apply Fin.ext; omega
+        simp only [h0, h1, h2, ↓reduceDIte]; apply Fin.ext; dsimp; omega
       · simp [h0, h1]
   right_inv m := by
     by_cases h0 : m.1 < k
     · have h1 : ¬ (k + m.1 < k) := by omega
       have h2 : k + m.1 < 2 * k := by omega
-      simp only [h0, h1, h2, ↓reduceDIte]; apply Fin.ext; omega
+      simp only [h0, h1, h2, ↓reduceDIte]; apply Fin.ext; dsimp; omega
     · by_cases h1 : m.1 < 2 * k
       · have h2 : m.1 - k < k := by omega
-        simp only [h0, h1, h2, ↓reduceDIte]; apply Fin.ext; omega
+        simp only [h0, h1, h2, ↓reduceDIte]; apply Fin.ext; dsimp; omega
       · simp [h0, h1]
 
 lemma swap01Perm_sq (k : ℕ) (m : Fin (2 * k + 2)) : swap01Perm k (swap01Perm k m) = m :=
@@ -784,7 +791,7 @@ lemma partialTransposeIn_conj_symOp (k d : ℕ) (scale : ℚ) (π : Equiv.Perm (
     intro α s f; ext i j; simp [Matrix.sum_apply]
   rw [hsymProj_expand π, hsymProj_expand (swap01Perm k * π * swap01Perm k)]
   simp only [Matrix.submatrix_smul, hsub_sum, hlin, hsum_lin]
-  congr 1
+  refine congrArg (fun M => (((scale / (((Nat.factorial k : ℚ) * (Nat.factorial k : ℚ)) ^ 2) : ℚ) : ℂ)) • M) ?_
   refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun p => ?_
   refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun q => ?_
   rw [partialTransposeIn_conj_wbOp]

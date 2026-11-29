@@ -3,7 +3,7 @@ Copyright (c) 2026 Prince Anand. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
-import Entanglement.SymPowerChannel
+import Entanglement.SymPowerBridge
 
 /-!
 # Fast Integer-Factored SOS Positivity & Affine Annihilation Engine
@@ -60,14 +60,16 @@ lemma symProj_apply_constZero (k d : ℕ) (hd : 0 < d) (j : Fin d × Fin d)
         rw [symDual_embedH] at hm
         cases hdm : symDual k m
         · rw [hdm] at hm; exact hm.trans (hz_inv m)
-        · have hm' := h ((embedH k p0 p1)⁻¹ m)
-          rw [symDual_embedH, Equiv.apply_symm_apply] at hm'
+        · have hcancel : embedH k p0 p1 ((embedH k p0 p1)⁻¹ m) = m := by
+            rw [← Equiv.Perm.mul_apply, mul_inv_cancel, Equiv.Perm.one_apply]
+          have hm' := h ((embedH k p0 p1)⁻¹ m)
+          rw [symDual_embedH, hcancel] at hm'
           have hdm' : symDual k ((embedH k p0 p1)⁻¹ m) = true := by
             have := symDual_embedH k p0 p1 ((embedH k p0 p1)⁻¹ m)
-            rw [Equiv.apply_symm_apply] at this; exact this.symm.trans hdm
+            rw [hcancel] at this; exact this.symm.trans hdm
           rw [hdm'] at hm'
           have hz' := hz_inv ((embedH k p0 p1)⁻¹ m)
-          rw [Equiv.apply_symm_apply] at hz'
+          rw [hcancel] at hz'
           exact hm'.symm.trans hz'
       · rintro rfl m
         rw [symDual_embedH]
@@ -109,6 +111,7 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
   rw [hstep1] at h0
   rw [← h0]
   simp only [Matrix.mul_apply, Matrix.submatrix_apply]
+  -- Reindex `∑ y` via `eKFin k d`
   symm
   rw [Fintype.sum_equiv (eKFin k d).symm _
     (fun p : (Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d) =>
@@ -239,6 +242,7 @@ private lemma intTermVec_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq �
     (intLinComb T v)ᴴ * intLinComb T v =
       ((intScale : ℚ) : ℂ) •
         ∑ c : Fin N, (((intTermVec adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c := by
+  -- Helper: folding `listAddAt` adds `intLinComb`
   have hfold_add : ∀ (l : List ℤ) (pairs : List (Fin N × ℤ)) (s : ℤ),
       l.length = N →
       (pairs.foldl (fun acc (c, mc) => listAddAt acc c.1 (s * mc)) l).length = N ∧

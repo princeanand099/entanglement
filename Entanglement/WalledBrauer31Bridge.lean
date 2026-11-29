@@ -230,6 +230,7 @@ instance instDecidableContractPred {d : ℕ} (a0 a1 i0 i1 j0 j1 : Fin d) (g : Fi
   unfold contractPred
   split <;> infer_instance
 
+set_option maxHeartbeats 800000 in
 lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
     (∑ x : Fin d, wbOp (d := d) dual31 (perm24 k) ![a0, a1, i0, i1] ![x, x, j0, j1]) =
       (if contractHasLoop k then (d : ℂ) else 1) *
@@ -260,6 +261,7 @@ lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
       intro x _
       simp only [wbOp, Matrix.of_apply]
       refine if_neg fun h => hp ?_
+      clear hp
       simp only [forall_fin_four, dual31, perm24, mkPerm4, Equiv.coe_fn_mk,
         Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
         Bool.false_eq_true, ↓reduceIte] at h
