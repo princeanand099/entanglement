@@ -163,8 +163,8 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
             · simp [eKFin, eK, z0, h1, h2, h3, h2k]
             · simp [eKFin, eK, z0, h1, h2, h3]
     by_cases hb : b.1 = b.2
-    · rw [if_pos (hiff.mpr hb), if_pos hb]; dsimp only [x]
-    · rw [if_neg (fun h' => hb (hiff.mp h')), if_neg hb]; simp
+    · rw [if_pos (hiff.mpr hb), if_pos hb]
+    · rw [if_neg (fun h' => hb (hiff.mp h')), if_neg hb]
   · intro j' _ hj'
     suffices h0' : wbOp (d := d) (symDual k) (swap01Perm k) (eKFin k d (b, j')) z0 = 0 by
       rw [h0', mul_zero]
@@ -301,7 +301,7 @@ private lemma intTermVec_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq �
         rw [Matrix.conjTranspose_smul, hadj a, Matrix.smul_mul, Matrix.mul_smul, hmul (adj a) b,
           smul_smul, smul_smul, smul_smul]
         congr 1; simp [Complex.star_def]; ring
-      rw [hterm, add_assoc]
+      rw [hterm, add_assoc]; rfl
   have hfold_a : ∀ (l : List ℤ) (us : List (Fin N × ℤ)),
       l.length = N →
       (us.foldl (fun acc1 (a, na) =>
@@ -322,7 +322,7 @@ private lemma intTermVec_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq �
       obtain ⟨hl', hstep⟩ := hfold_b l a na v hl
       obtain ⟨hlen, hsum⟩ := ih _ hl'
       refine ⟨hlen, ?_⟩
-      rw [hsum, hstep, add_assoc]
+      rw [hsum, hstep, add_assoc]; rfl
   obtain ⟨hlen, hsum⟩ := hfold_a (List.replicate N 0) v (List.length_replicate)
   refine ⟨hlen, ?_⟩
   have hzero : ∑ c : Fin N, (((List.replicate N (0 : ℤ)).getD c.1 0 : ℤ) : ℂ) • T c = 0 := by
