@@ -242,7 +242,7 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
     have h1V : (1 : Matrix ι ι ℂ) = V * Matrix.diagonal (fun _ => ((1 : ℝ) : ℂ)) * Vᴴ := by
       simp [hVVh]
     rw [h1V]
-    simp only [← Matrix.mul_sub, ← Matrix.sub_mul]
+    simp only [P, ← Matrix.mul_sub, ← Matrix.sub_mul]
     congr 2; ext i j
     by_cases h : i = j
     · subst h; simp only [Matrix.sub_apply, Matrix.diagonal_apply_eq, Complex.ofReal_sub, Complex.ofReal_one]
@@ -255,10 +255,9 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
       simp only [R, Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose,
         Matrix.diagonal_conjTranspose, Matrix.mul_assoc]
       rw [← Matrix.mul_assoc (Matrix.diagonal _) (Matrix.diagonal _), Matrix.diagonal_mul_diagonal]
-      simp only [Pi.star_apply]
       have hdeq : Matrix.diagonal (fun k => (((dP k * μ k) * dP k : ℝ) : ℂ)) =
-          Matrix.diagonal (fun k => star (dS k : ℂ) * (dS k : ℂ)) := by
-        congr 1; ext k
+          Matrix.diagonal (fun k => star (fun k => (dS k : ℂ)) k * (dS k : ℂ)) := by
+        congr 1; ext k; simp only [Pi.star_apply]
         have hnn : 0 ≤ dP k * μ k * dP k := by
           simp only [dP]; split_ifs with h <;> nlinarith
         simp only [dS, Complex.star_def, Complex.conj_ofReal, ← Complex.ofReal_mul,
@@ -280,10 +279,9 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
       simp only [R, Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose,
         Matrix.diagonal_conjTranspose, Matrix.mul_assoc]
       rw [← Matrix.mul_assoc (Matrix.diagonal _) (Matrix.diagonal _), Matrix.diagonal_mul_diagonal]
-      simp only [Pi.star_apply]
       have hdeq : Matrix.diagonal (fun k => ((((1 - dP k) * (-μ k)) * (1 - dP k) : ℝ) : ℂ)) =
-          Matrix.diagonal (fun k => star (dS k : ℂ) * (dS k : ℂ)) := by
-        congr 1; ext k
+          Matrix.diagonal (fun k => star (fun k => (dS k : ℂ)) k * (dS k : ℂ)) := by
+        congr 1; ext k; simp only [Pi.star_apply]
         have hnn : 0 ≤ (1 - dP k) * (-μ k) * (1 - dP k) := by
           simp only [dP]; split_ifs with h <;> nlinarith
         simp only [dS, Complex.star_def, Complex.conj_ofReal, ← Complex.ofReal_mul,
@@ -403,16 +401,12 @@ lemma lemma_3_2_splitting {D d : ℕ}
         simp only [eOut, choiPowEquiv, Equiv.coe_fn_symm_mk, Finset.prod_mul_distrib]
         ring
       simp_rw [hinner]
-      simp only [Fintype.sum_prod_type]
+      simp only [Fintype.sum_prod_type, eIn, choiPowEquiv, Equiv.coe_fn_symm_mk]
       rw [Finset.sum_mul]
       refine Finset.sum_congr rfl fun i1 _ => ?_
-      rw [Finset.mul_sum]
-      conv_lhs =>
-        arg 2; ext i2
-        rw [Finset.sum_comm]
-      rw [Finset.sum_comm]
+      rw [Finset.sum_comm, Finset.sum_mul]
       refine Finset.sum_congr rfl fun j1 _ => ?_
-      rw [Finset.sum_mul]
+      rw [Finset.mul_sum]
       refine Finset.sum_congr rfl fun i2 _ => ?_
       rw [Finset.mul_sum]
     rw [hchoi_kron]
