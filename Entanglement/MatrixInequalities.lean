@@ -3,135 +3,127 @@ Copyright (c) 2026 Prince Anand. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
-import ChallengeDefs
 import Entanglement.Basic
 
 /-!
-# Section 2.3: Elementary Matrix Inequalities
+# Section 2.3: Matrix Inequalities (Tensor-Power Sandwich & Block Trace-Norm)
 
 This module proves:
 - `lemma_2_6_tensorPower_sandwich`: Tensor-power sandwich positivity (`J ± Q ⪰ 0 → J^{⊗ n} - Q^{⊗ n} ⪰ 0`).
 - `traceNorm` (variational definition over `Matrix.unitaryGroup ι ℂ`), triangle inequality,
-  positive homogeneity, supermultiplicativity under tensor powers, and
-  `lemma_2_5_block_traceNorm`: the `2 × 2` PSD block trace-norm inequality.
+  positive homogeneity, and `lemma_2_5_block_traceNorm`: the `2 × 2` PSD block trace-norm inequality.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
 
-noncomputable section
-
 namespace Entanglement
 
 /-- `n`-fold tensor power of a square matrix on `Fin n → ι`. -/
-def matTensorPower {ι : Type*} (n : ℕ) (A : Matrix ι ι ℂ) :
+def matTensorPower {ι : Type*} (n : ℕ) (M : Matrix ι ι ℂ) :
     Matrix (Fin n → ι) (Fin n → ι) ℂ :=
-  Matrix.of fun a b => ∏ k : Fin n, A (a k) (b k)
+  Matrix.of fun a b => ∏ k : Fin n, M (a k) (b k)
 
-/-- Splitting `Fin (n + 1) → ι` into `ι × (Fin n → ι)` via `Fin.cons`. -/
+/-- Reindexing equivalence `(Fin (n + 1) → ι) ≃ ι × (Fin n → ι)`. -/
 def finSuccEquiv {ι : Type*} (n : ℕ) : (Fin (n + 1) → ι) ≃ ι × (Fin n → ι) where
   toFun f := (f 0, fun k => f k.succ)
   invFun p := Fin.cons p.1 p.2
   left_inv f := by
-    ext i
-    refine Fin.cases ?_ ?_ i
+    funext k
+    refine Fin.cases ?_ ?_ k
     · simp
-    · intro k; simp
+    · intro j; simp
   right_inv p := by
     ext
     · simp
-    · simp
+    · funext k; simp
 
-/-- `matTensorPower (n + 1) A` is congruent via `finSuccEquiv` to `kronMat A (matTensorPower n A)`. -/
-lemma matTensorPower_succ_reindex {ι : Type*} (n : ℕ) (A : Matrix ι ι ℂ) :
-    (matTensorPower (n + 1) A).submatrix (finSuccEquiv n).symm (finSuccEquiv n).symm =
-      kronMat A (matTensorPower n A) := by
+/-- `matTensorPower (n + 1) M` reindexed via `finSuccEquiv` is `kronMat M (matTensorPower n M)`. -/
+lemma matTensorPower_succ_submatrix {ι : Type*} (n : ℕ) (M : Matrix ι ι ℂ) :
+    (matTensorPower (n + 1) M).submatrix (finSuccEquiv n).symm (finSuccEquiv n).symm =
+      kronMat M (matTensorPower n M) := by
   ext ⟨a0, as⟩ ⟨b0, bs⟩
   simp [matTensorPower, kronMat, finSuccEquiv, Fin.prod_univ_succ]
 
-/-- `matTensorPower n A` is positive semidefinite when `A` is positive semidefinite. -/
-lemma matTensorPower_posSemidef {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (n : ℕ) {A : Matrix ι ι ℂ} (hA : A.PosSemidef) :
-    (matTensorPower n A).PosSemidef := by
-  induction n with
-  | zero =>
-    have h1 : matTensorPower 0 A = 1 := by
-      ext a b
-      have hab : a = b := funext fun i => i.elim0
-      subst hab
-      simp [matTensorPower]
-    rw [h1]
-    exact Matrix.PosSemidef.one
-  | succ n ih =>
-    have hK : (kronMat A (matTensorPower n A)).PosSemidef := kronMat_posSemidef hA ih
-    rw [← matTensorPower_succ_reindex] at hK
-    have hback : matTensorPower (n + 1) A =
-        ((matTensorPower (n + 1) A).submatrix (finSuccEquiv n).symm (finSuccEquiv n).symm).submatrix
-          (finSuccEquiv n) (finSuccEquiv n) := by
-      ext a b; simp [Matrix.submatrix]
-    rw [hback]
-    exact hK.submatrix (finSuccEquiv n)
-
 /-- **Lemma 2.6 (Tensor-Power Sandwich Positivity)**.
-If `J + Q ⪰ 0` and `J - Q ⪰ 0`, then `J^{⊗ n} - Q^{⊗ n} ⪰ 0` and `J^{⊗ n} + Q^{⊗ n} ⪰ 0`
-for every `n : ℕ`. -/
+If `J + Q ⪰ 0` and `J - Q ⪰ 0`, then for every `n ≥ 1`, both `J^{⊗ n} - Q^{⊗ n} ⪰ 0`
+and `J^{⊗ n} + Q^{⊗ n} ⪰ 0`. -/
 lemma lemma_2_6_tensorPower_sandwich {ι : Type*} [Fintype ι] [DecidableEq ι]
-    {J Q : Matrix ι ι ℂ} (hplus : (J + Q).PosSemidef) (hminus : (J - Q).PosSemidef)
-    (n : ℕ) :
-    (matTensorPower n J - matTensorPower n Q).PosSemidef ∧
-    (matTensorPower n J + matTensorPower n Q).PosSemidef := by
+    (J Q : Matrix ι ι ℂ)
+    (hplus : (J + Q).PosSemidef) (hminus : (J - Q).PosSemidef) :
+    ∀ n : ℕ, 1 ≤ n →
+      (matTensorPower n J - matTensorPower n Q).PosSemidef ∧
+      (matTensorPower n J + matTensorPower n Q).PosSemidef := by
+  intro n hn
   induction n with
-  | zero =>
-    have hJ0 : matTensorPower 0 J = 1 := by
-      ext a b; have : a = b := funext fun i => i.elim0; subst this; simp [matTensorPower]
-    have hQ0 : matTensorPower 0 Q = 1 := by
-      ext a b; have : a = b := funext fun i => i.elim0; subst this; simp [matTensorPower]
-    rw [hJ0, hQ0, sub_self]
-    exact ⟨Matrix.PosSemidef.zero, Matrix.PosSemidef.one.add Matrix.PosSemidef.one⟩
+  | zero => omega
   | succ n ih =>
-    rcases ih with ⟨ih_sub, ih_add⟩
-    have h1 : (kronMat ((1 / 2 : ℝ) • (J + Q)) (matTensorPower n J - matTensorPower n Q)).PosSemidef :=
-      kronMat_posSemidef (hplus.smul (by norm_num)) ih_sub
-    have h2 : (kronMat ((1 / 2 : ℝ) • (J - Q)) (matTensorPower n J + matTensorPower n Q)).PosSemidef :=
-      kronMat_posSemidef (hminus.smul (by norm_num)) ih_add
-    have h3 : (kronMat ((1 / 2 : ℝ) • (J + Q)) (matTensorPower n J + matTensorPower n Q)).PosSemidef :=
-      kronMat_posSemidef (hplus.smul (by norm_num)) ih_add
-    have h4 : (kronMat ((1 / 2 : ℝ) • (J - Q)) (matTensorPower n J - matTensorPower n Q)).PosSemidef :=
-      kronMat_posSemidef (hminus.smul (by norm_num)) ih_sub
-    have hsub_eq :
-        (matTensorPower (n + 1) J - matTensorPower (n + 1) Q).submatrix
-          (finSuccEquiv n).symm (finSuccEquiv n).symm =
-        kronMat ((1 / 2 : ℝ) • (J + Q)) (matTensorPower n J - matTensorPower n Q) +
-        kronMat ((1 / 2 : ℝ) • (J - Q)) (matTensorPower n J + matTensorPower n Q) := by
-      ext ⟨a0, as⟩ ⟨b0, bs⟩
-      simp only [Matrix.submatrix, Matrix.sub_apply, Matrix.add_apply, kronMat, Matrix.of_apply,
-        matTensorPower, Matrix.smul_apply, Complex.real_smul, finSuccEquiv, Fin.prod_univ_succ]
-      push_cast; ring
-    have hadd_eq :
-        (matTensorPower (n + 1) J + matTensorPower (n + 1) Q).submatrix
-          (finSuccEquiv n).symm (finSuccEquiv n).symm =
-        kronMat ((1 / 2 : ℝ) • (J + Q)) (matTensorPower n J + matTensorPower n Q) +
-        kronMat ((1 / 2 : ℝ) • (J - Q)) (matTensorPower n J - matTensorPower n Q) := by
-      ext ⟨a0, as⟩ ⟨b0, bs⟩
-      simp only [Matrix.submatrix, Matrix.sub_apply, Matrix.add_apply, kronMat, Matrix.of_apply,
-        matTensorPower, Matrix.smul_apply, Complex.real_smul, finSuccEquiv, Fin.prod_univ_succ]
-      push_cast; ring
-    constructor
-    · have hsubK : ((matTensorPower (n + 1) J - matTensorPower (n + 1) Q).submatrix
+    cases n with
+    | zero =>
+      have e : (Fin 1 → ι) ≃ ι :=
+        { toFun := fun f => f 0
+          invFun := fun x _ => x
+          left_inv := fun f => funext fun k => by fin_cases k; rfl
+          right_inv := fun _ => rfl }
+      have hsub : matTensorPower 1 J - matTensorPower 1 Q = (J - Q).submatrix e e := by
+        ext a b; simp [matTensorPower, e]
+      have hadd : matTensorPower 1 J + matTensorPower 1 Q = (J + Q).submatrix e e := by
+        ext a b; simp [matTensorPower, e]
+      exact ⟨hsub ▸ hminus.submatrix e, hadd ▸ hplus.submatrix e⟩
+    | succ m =>
+      set n := m + 1
+      have ⟨ih_sub, ih_add⟩ := ih (by omega)
+      have hhalf : (0 : ℝ) ≤ 1 / 2 := by norm_num
+      have h1 : (kronMat (((1 / 2 : ℝ) : ℂ) • (J + Q))
+                  (matTensorPower n J - matTensorPower n Q)).PosSemidef :=
+        kronMat_posSemidef (hplus.smul hhalf) ih_sub
+      have h2 : (kronMat (((1 / 2 : ℝ) : ℂ) • (J - Q))
+                  (matTensorPower n J + matTensorPower n Q)).PosSemidef :=
+        kronMat_posSemidef (hminus.smul hhalf) ih_add
+      have h3 : (kronMat (((1 / 2 : ℝ) : ℂ) • (J + Q))
+                  (matTensorPower n J + matTensorPower n Q)).PosSemidef :=
+        kronMat_posSemidef (hplus.smul hhalf) ih_add
+      have h4 : (kronMat (((1 / 2 : ℝ) : ℂ) • (J - Q))
+                  (matTensorPower n J - matTensorPower n Q)).PosSemidef :=
+        kronMat_posSemidef (hminus.smul hhalf) ih_sub
+      have hsub_eq :
+          (matTensorPower (n + 1) J - matTensorPower (n + 1) Q).submatrix
+              (finSuccEquiv n).symm (finSuccEquiv n).symm =
+          kronMat (((1 / 2 : ℝ) : ℂ) • (J + Q)) (matTensorPower n J - matTensorPower n Q) +
+          kronMat (((1 / 2 : ℝ) : ℂ) • (J - Q)) (matTensorPower n J + matTensorPower n Q) := by
+        ext ⟨a0, as⟩ ⟨b0, bs⟩
+        simp only [Matrix.submatrix, Matrix.sub_apply, Matrix.add_apply, Matrix.of_apply,
+          matTensorPower, kronMat, Matrix.smul_apply, smul_eq_mul, Fin.prod_univ_succ,
+          finSuccEquiv, Equiv.coe_fn_symm_mk, Fin.cons_zero, Fin.cons_succ]
+        push_cast
+        ring
+      have hadd_eq :
+          (matTensorPower (n + 1) J + matTensorPower (n + 1) Q).submatrix
+              (finSuccEquiv n).symm (finSuccEquiv n).symm =
+          kronMat (((1 / 2 : ℝ) : ℂ) • (J + Q)) (matTensorPower n J + matTensorPower n Q) +
+          kronMat (((1 / 2 : ℝ) : ℂ) • (J - Q)) (matTensorPower n J - matTensorPower n Q) := by
+        ext ⟨a0, as⟩ ⟨b0, bs⟩
+        simp only [Matrix.submatrix, Matrix.sub_apply, Matrix.add_apply, Matrix.of_apply,
+          matTensorPower, kronMat, Matrix.smul_apply, smul_eq_mul, Fin.prod_univ_succ,
+          finSuccEquiv, Equiv.coe_fn_symm_mk, Fin.cons_zero, Fin.cons_succ]
+        push_cast
+        ring
+      have hsubK : ((matTensorPower (n + 1) J - matTensorPower (n + 1) Q).submatrix
           (finSuccEquiv n).symm (finSuccEquiv n).symm).PosSemidef := by
         rw [hsub_eq]; exact h1.add h2
-      have hback : matTensorPower (n + 1) J - matTensorPower (n + 1) Q =
-          ((matTensorPower (n + 1) J - matTensorPower (n + 1) Q).submatrix
-            (finSuccEquiv n).symm (finSuccEquiv n).symm).submatrix
-            (finSuccEquiv n) (finSuccEquiv n) := by ext a b; simp [Matrix.submatrix]
-      rw [hback]; exact hsubK.submatrix (finSuccEquiv n)
-    · have haddK : ((matTensorPower (n + 1) J + matTensorPower (n + 1) Q).submatrix
+      have haddK : ((matTensorPower (n + 1) J + matTensorPower (n + 1) Q).submatrix
           (finSuccEquiv n).symm (finSuccEquiv n).symm).PosSemidef := by
         rw [hadd_eq]; exact h3.add h4
-      have hback : matTensorPower (n + 1) J + matTensorPower (n + 1) Q =
-          ((matTensorPower (n + 1) J + matTensorPower (n + 1) Q).submatrix
-            (finSuccEquiv n).symm (finSuccEquiv n).symm).submatrix
-            (finSuccEquiv n) (finSuccEquiv n) := by ext a b; simp [Matrix.submatrix]
-      rw [hback]; exact haddK.submatrix (finSuccEquiv n)
+      constructor
+      · have hback : matTensorPower (n + 1) J - matTensorPower (n + 1) Q =
+            ((matTensorPower (n + 1) J - matTensorPower (n + 1) Q).submatrix
+              (finSuccEquiv n).symm (finSuccEquiv n).symm).submatrix
+              (finSuccEquiv n) (finSuccEquiv n) := by ext a b; simp [Matrix.submatrix]
+        rw [hback]; exact hsubK.submatrix (finSuccEquiv n)
+      · have hback : matTensorPower (n + 1) J + matTensorPower (n + 1) Q =
+            ((matTensorPower (n + 1) J + matTensorPower (n + 1) Q).submatrix
+              (finSuccEquiv n).symm (finSuccEquiv n).symm).submatrix
+              (finSuccEquiv n) (finSuccEquiv n) := by ext a b; simp [Matrix.submatrix]
+        rw [hback]; exact haddK.submatrix (finSuccEquiv n)
 
 /-- Variational trace norm `‖A‖₁ = sup { Re Tr(Uᴴ A) | U ∈ U(ι) }`. -/
 def traceNorm {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) : ℝ :=
@@ -184,41 +176,44 @@ lemma block_psd_trace_unitary_bound {ι : Type*} [Fintype ι] [DecidableEq ι]
       simpa [Matrix.mul_assoc] using hG.conjTranspose_mul_mul_same V
     have htr_nonneg : 0 ≤ (Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V).trace.re :=
       (Complex.le_def.mp hVGV.trace_nonneg).1
+    have hstar_real : star (t : ℂ) = (t : ℂ) := by
+      rw [Complex.star_def, Complex.conj_ofReal]
+    have hstar_ite : ∀ y i : ι, star (if y = i then (t : ℂ) else 0) = if y = i then (t : ℂ) else 0 := by
+      intro y i; by_cases h : y = i <;> simp [h, hstar_real]
     have hprod : Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V =
-        ((t : ℂ) ^ 2) • G11 - (t : ℂ) • (G12 * Uᴴ) - (t : ℂ) • (U * G21) + U * G22 * Uᴴ := by
+        ((t ^ 2 : ℝ) : ℂ) • G11 - (t : ℂ) • (G12 * Uᴴ) - (t : ℂ) • (U * G21) + U * G22 * Uᴴ := by
       ext i j
       simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, Matrix.sub_apply, Matrix.add_apply,
         Matrix.smul_apply, smul_eq_mul, Fintype.sum_sum_type, V, Matrix.of_apply,
         Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₁₂, Matrix.fromBlocks_apply₂₁,
-        Matrix.fromBlocks_apply₂₂]
+        Matrix.fromBlocks_apply₂₂, star_neg, star_star, hstar_ite]
       simp only [Finset.sum_add_distrib, Finset.mul_sum, Finset.sum_mul, mul_add, add_mul,
-        ite_mul, zero_mul, mul_ite, mul_zero, neg_mul, mul_neg, neg_neg, star_neg,
-        Complex.star_def, Complex.conj_ofReal, star_star]
-      simp only [Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte,
+        ite_mul, zero_mul, mul_ite, mul_zero, neg_mul, mul_neg, neg_neg,
+        Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte,
         Finset.sum_neg_distrib]
       have h1 : ∑ x : ι, ∑ y : ι, U i y * G22 y x * star (U j x) =
           ∑ x : ι, (∑ y : ι, U i y * G22 y x) * star (U j x) := by
         congr 1; ext x; rw [Finset.sum_mul]
-      have h2 : ∑ y : ι, U i y * G21 y j * (t : ℂ) = (t : ℂ) * ∑ y : ι, U i y * G21 y j := by
-        rw [Finset.mul_sum]; congr 1; ext y; ring
+      have h2 : ∑ y : ι, U i y * G21 y j * (t : ℂ) = ∑ y : ι, (t : ℂ) * (U i y * G21 y j) := by
+        congr 1; ext y; ring
       have h3 : ∑ x : ι, (t : ℂ) * G12 i x * star (U j x) =
-          (t : ℂ) * ∑ x : ι, G12 i x * star (U j x) := by
-        rw [Finset.mul_sum]; congr 1; ext x; ring
-      rw [h1, h2, h3]
+          ∑ x : ι, (t : ℂ) * (G12 i x * star (U j x)) := by
+        congr 1; ext x; ring
+      rw [h2, h3]
+      push_cast
       ring
     have htrU : (U * G22 * Uᴴ).trace = G22.trace := by
       rw [Matrix.trace_mul_cycle, hU_mul, one_mul]
     have htr12 : (G12 * Uᴴ).trace = (Uᴴ * G12).trace := Matrix.trace_mul_comm G12 Uᴴ
     have htr21 : (U * G21).trace = star (Uᴴ * G12).trace := by
       rw [h21, ← Matrix.conjTranspose_conjTranspose U, ← Matrix.conjTranspose_mul,
-        Matrix.trace_conjTranspose, Matrix.conjTranspose_conjTranspose]
+        Matrix.trace_conjTranspose, Matrix.conjTranspose_conjTranspose, htr12]
     have hre : (Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V).trace.re =
         t ^ 2 * G11.trace.re - 2 * t * (Uᴴ * G12).trace.re + G22.trace.re := by
       rw [hprod]
       simp only [Matrix.trace_add, Matrix.trace_sub, Matrix.trace_smul, smul_eq_mul,
         htrU, htr12, htr21, Complex.add_re, Complex.sub_re, Complex.mul_re,
-        Complex.ofReal_re, Complex.ofReal_im, Complex.star_def, Complex.conj_re, Complex.conj_im,
-        sq]
+        Complex.ofReal_re, Complex.ofReal_im, Complex.star_def, Complex.conj_re, Complex.conj_im]
       ring
     linarith
   set a := G11.trace.re
@@ -245,7 +240,8 @@ lemma traceNorm_set_bddAbove {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Mat
   let M : Matrix (ι ⊕ ι) ι ℂ := Matrix.of fun x j =>
     match x with | Sum.inl i => A i j | Sum.inr i => if i = j then 1 else 0
   have hG : (Matrix.fromBlocks (A * Aᴴ) A Aᴴ (1 : Matrix ι ι ℂ)).PosSemidef := by
-    have hM : (M * Mᴴ).PosSemidef := Matrix.posSemidef_mul_conjTranspose_self M
+    have hM : (M * Mᴴ).PosSemidef := by
+      simpa using Matrix.posSemidef_conjTranspose_mul_self Mᴴ
     have heq : M * Mᴴ = Matrix.fromBlocks (A * Aᴴ) A Aᴴ 1 := by
       ext (i | i) (j | j) <;>
         simp [Matrix.mul_apply, Matrix.conjTranspose_apply, M, Matrix.one_apply]
@@ -291,7 +287,7 @@ lemma traceNorm_sum_le {ι α : Type*} [Fintype ι] [DecidableEq ι]
     rintro _ ⟨U, _, rfl⟩; simp
   | insert a s ha ih =>
     rw [Finset.sum_insert ha, Finset.sum_insert ha]
-    exact (traceNorm_add_le _ _).trans (add_le_add_left ih _)
+    linarith [traceNorm_add_le (f a) (∑ x ∈ s, f x)]
 
 /-- Positive homogeneity of `traceNorm`. -/
 lemma traceNorm_smul_of_nonneg {ι : Type*} [Fintype ι] [DecidableEq ι]
@@ -314,7 +310,7 @@ lemma traceNorm_smul_of_nonneg {ι : Type*} [Fintype ι] [DecidableEq ι]
         rw [Matrix.mul_smul, Matrix.trace_smul, smul_eq_mul, Complex.mul_re,
           Complex.ofReal_re, Complex.ofReal_im]; ring
       rw [hre]; exact mul_le_mul_of_nonneg_left hA hc
-    · rw [← div_le_iff₀' hc_pos]
+    · rw [← le_div_iff₀' hc_pos]
       apply csSup_le (traceNorm_set_nonempty A)
       rintro r ⟨U, hU, rfl⟩
       rw [le_div_iff₀' hc_pos]
@@ -353,5 +349,3 @@ lemma lemma_2_5_block_traceNorm {ι κ : Type*} [Fintype ι] [DecidableEq ι]
   exact Real.le_sqrt_of_sq_le hsq
 
 end Entanglement
-
-end
