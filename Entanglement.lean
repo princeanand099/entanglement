@@ -5,6 +5,7 @@ Authors: Prince Anand
 -/
 import Entanglement.Basic
 import Entanglement.MatrixInequalities
+import Entanglement.ChoiSandwich
 import Entanglement.SchurWeyl
 import Entanglement.WalledBrauer
 

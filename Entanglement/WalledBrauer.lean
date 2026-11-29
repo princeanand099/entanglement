@@ -294,7 +294,7 @@ lemma wbOp_mul_of_witness {d n L : ℕ} (fuel : ℕ) (dual : Fin n → Bool)
         · funext ℓ
           simp only [mkX, h_loop ℓ, evalComp]
           rw [dif_neg (by omega)]
-          exact congr_arg lv (Fin.ext (by omega))
+          exact congr_arg lv (Fin.ext (by simp))
     rw [hcard, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin]
     push_cast; simp
   · simp only [hτ, ↓reduceIte, mul_zero]

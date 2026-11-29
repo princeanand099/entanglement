@@ -338,7 +338,7 @@ lemma wernerState_trace (d : ℕ) (hd : 2 ≤ d) (α : ℝ) (hα_lo : -1 ≤ α)
 lemma wernerState_posSemidef (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
     (hα_lo : -1 ≤ α) (hα_hi : α ≤ 1) :
     (wernerState d α).PosSemidef := by
-  have hd_pos : (0 : ℝ) < d := by positivity
+  have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
   have hden_pos : (0 : ℝ) < (d : ℝ) ^ 2 + α * (d : ℝ) := by nlinarith
   have hS_herm : (swapMatrix d).IsHermitian := swapMatrix_isHermitian d
   have hS_sq : swapMatrix d * swapMatrix d = 1 := swapMatrix_sq d
