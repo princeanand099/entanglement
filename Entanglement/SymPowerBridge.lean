@@ -152,9 +152,13 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
       ((1 / ((Nat.factorial k : ℂ) * (Nat.factorial k : ℂ))) : ℂ) •
         ∑ pq : Equiv.Perm (Fin k) × Equiv.Perm (Fin k),
           permMat (d := d) (extPerm k pq.2 * s0k * extPerm k pq.1) := by
-    simp only [Matrix.smul_mul, Matrix.mul_smul, smul_smul, Finset.sum_mul, Finset.mul_sum,
-      permMat_mul, Fintype.sum_prod_type]
-    congr 1; ring
+    rw [Matrix.smul_mul, Matrix.mul_smul, Matrix.smul_mul, smul_smul, one_div_mul_one_div]
+    congr 1
+    rw [Fintype.sum_prod_type, Finset.sum_mul, Finset.sum_mul]
+    refine Finset.sum_congr rfl fun p _ => ?_
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun q _ => ?_
+    rw [permMat_mul, permMat_mul, ← mul_assoc]
   rw [hprod, smul_smul, smul_smul]
   have hfiber_card : ∀ a : Fin k,
       (Finset.univ.filter (fun q : Equiv.Perm (Fin k) => q ⟨0, hk⟩ = a)).card = Nat.factorial (k - 1) := by
@@ -178,6 +182,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
           ext q; simp
         rw [this, Finset.card_univ, Fintype.card_perm, Fintype.card_fin]
       · intro a _ b _ hab
+        dsimp only [Function.onFun]
         rw [Finset.disjoint_left]
         intro q hqa hqb
         simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hqa hqb
@@ -211,7 +216,8 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
         rw [h2]
         have h3 : (extPerm k pq.2 ⟨0, by omega⟩).1 = (pq.2 ⟨0, hk⟩).1 := by simp [extPerm, hk]
         intro heq
-        have := congr_arg Fin.val heq
+        have hval := congr_arg Fin.val heq
+        rw [h3] at hval; dsimp at hval
         have hlt := (pq.2 ⟨0, hk⟩).2
         omega)
     rw [← hgroup]
@@ -248,7 +254,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
       have hs : s0k ⟨k, by omega⟩ = ⟨0, by omega⟩ := Equiv.swap_apply_right _ _
       rw [hs] at hk_eq
       simp only [hk, ↓reduceDIte] at hk_eq
-      exact Fin.ext (congr_arg Fin.val hk_eq)
+      exact Fin.ext (by simpa [a] using congr_arg Fin.val hk_eq)
     · intro pq1 hpq1 pq2 hpq2 h2
       simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hpq1 hpq2
       have h1 : extPerm k pq1.1 = extPerm k pq2.1 := by
