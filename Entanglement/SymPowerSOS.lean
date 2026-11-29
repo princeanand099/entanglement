@@ -67,11 +67,13 @@ lemma symProj_apply_constZero (k d : ℕ) (hd : 0 < d) (j : Fin d × Fin d)
           rw [hdm'] at hm'; simp only [↓reduceIte] at hm'
           have hz' := hz_inv ((embedH k p0 p1)⁻¹ m)
           rw [hcancel] at hz'
-          exact hm'.symm.trans hz'
+          exact hm'.symm.trans hz'.symm
       · rintro rfl m
         rw [symDual_embedH]
         cases hdm : symDual k m <;> simp [hdm, hz_inv m]
-    by_cases h : w = z0 <;> simp [h, hiff]
+    by_cases h : w = z0
+    · rw [if_pos (hiff.mpr h), if_pos h]
+    · rw [if_neg (fun h' => h (hiff.mp h')), if_neg h]
   simp_rw [hterm]
   rw [Finset.sum_const, Finset.card_univ, Fintype.card_prod, Fintype.card_perm, Fintype.card_fin,
     nsmul_eq_mul]
@@ -127,7 +129,7 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
         apply (finPowEquiv k d).injective
         funext r
         have hm := h ⟨r.1, by omega⟩
-        have h1 : symDual k ⟨r.1, by omega⟩ = false := by simp [symDual]; omega
+        have h1 : symDual k ⟨r.1, by omega⟩ = false := by simp [symDual, r.2]
         have h2 : swap01Perm k ⟨r.1, by omega⟩ = ⟨k + r.1, by omega⟩ := by
           ext; simp [swap01Perm, r.2]
         have h3 : symDual k ⟨k + r.1, by omega⟩ = true := by simp [symDual]; omega
@@ -156,10 +158,13 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
           · have hd1 : symDual k m = false := by simp [symDual]; omega
             have hsw : swap01Perm k m = m := by ext; simp [swap01Perm, h1, h2]
             rw [hd1, hsw]
+            have h2k : ¬ (2 * k < k) := by omega
             by_cases h3 : m.1 = 2 * k
+            · simp [eKFin, eK, z0, h1, h2, h3, h2k]
             · simp [eKFin, eK, z0, h1, h2, h3]
-            · simp [eKFin, eK, z0, h1, h2, h3]
-    by_cases hb : b.1 = b.2 <;> simp [hb, hiff]
+    by_cases hb : b.1 = b.2
+    · rw [if_pos (hiff.mpr hb), if_pos hb]; dsimp only [x]
+    · rw [if_neg (fun h' => hb (hiff.mp h')), if_neg hb]; simp
   · intro j' _ hj'
     suffices h0' : wbOp (d := d) (symDual k) (swap01Perm k) (eKFin k d (b, j')) z0 = 0 by
       rw [h0', mul_zero]
@@ -170,13 +175,18 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
     intro h
     apply hj'; apply Prod.ext
     · have hm := h ⟨2 * k, by omega⟩
-      have hsw : swap01Perm k ⟨2 * k, by omega⟩ = ⟨2 * k, by omega⟩ := by ext; simp [swap01Perm]
-      have hd1 : symDual k ⟨2 * k, by omega⟩ = false := by simp [symDual]
-      rw [hsw, hd1] at hm; simpa [eKFin, eK, z0] using hm
+      have hlt1 : ¬ (2 * k < k) := by omega
+      have hlt2 : ¬ (2 * k < 2 * k) := by omega
+      have hsw : swap01Perm k ⟨2 * k, by omega⟩ = ⟨2 * k, by omega⟩ := by ext; simp [swap01Perm, hlt1, hlt2]
+      have hd1 : symDual k ⟨2 * k, by omega⟩ = false := by simp [symDual, hlt1, hlt2]
+      rw [hsw, hd1] at hm; simpa [eKFin, eK, z0, hlt1, hlt2] using hm
     · have hm := h ⟨2 * k + 1, by omega⟩
-      have hsw : swap01Perm k ⟨2 * k + 1, by omega⟩ = ⟨2 * k + 1, by omega⟩ := by ext; simp [swap01Perm]
-      have hd1 : symDual k ⟨2 * k + 1, by omega⟩ = false := by simp [symDual]
-      rw [hsw, hd1] at hm; simpa [eKFin, eK, z0] using hm
+      have hlt1 : ¬ (2 * k + 1 < k) := by omega
+      have hlt2 : ¬ (2 * k + 1 < 2 * k) := by omega
+      have hne : 2 * k + 1 ≠ 2 * k := by omega
+      have hsw : swap01Perm k ⟨2 * k + 1, by omega⟩ = ⟨2 * k + 1, by omega⟩ := by ext; simp [swap01Perm, hlt1, hlt2]
+      have hd1 : symDual k ⟨2 * k + 1, by omega⟩ = false := by simp [symDual, hlt1, hlt2]
+      rw [hsw, hd1] at hm; simpa [eKFin, eK, z0, hlt1, hlt2, hne] using hm
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-! ### 2. Fast Integer-Accumulated SOS Positivity Engine -/
@@ -195,8 +205,8 @@ lemma listAddAt_getD (l : List ℤ) (idx k : ℕ) (val : ℤ) (hk : k < l.length
   rw [List.getElem?_set]
   by_cases h : idx = k
   · subst h
-    rw [if_pos rfl, if_pos rfl, List.getElem?_eq_getElem hk]
-    simp [Option.getD]
+    rw [if_pos rfl, if_pos rfl, List.getElem?_eq_getElem hk, if_pos hk]
+    rfl
   · have h' : k ≠ idx := Ne.symm h
     rw [if_neg h, if_neg h', add_zero]
 
@@ -217,7 +227,7 @@ def intSOSCoeff {N : ℕ} (adj : Fin N → Fin N) (intScale : ℚ)
   sosTerms.foldl (fun acc (w, v) =>
     let iv := intTermVec adj mulTable v
     let sc := w * intScale
-    List.zipWith (fun q z => q + sc * (z : ℚ)) acc iv) (List.replicate N 0)
+    List.zipWith (fun (q : ℚ) (z : ℤ) => q + sc * (z : ℚ)) acc iv) (List.replicate N 0)
 
 /-- Sum of `List (Fin N × ℤ)` against basis matrices `T`. -/
 def intLinComb {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
@@ -261,8 +271,12 @@ private lemma intTermVec_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq �
           · subst hc; simp [add_smul]
           · have hne : c.1 ≠ c0.1 := fun h => hc (Fin.ext h)
             simp [hc, hne]
-        simp_rw [hterm, Finset.sum_add_distrib, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-      rw [hstep, smul_add, smul_smul]; push_cast; abel
+        simp_rw [hterm]
+        rw [Finset.sum_add_distrib]
+        simp [Finset.sum_ite_eq']
+      change _ = (∑ c : Fin N, ((l.getD c.1 0 : ℤ) : ℂ) • T c) +
+        ((s : ℤ) : ℂ) • (((mc : ℤ) : ℂ) • T c0 + intLinComb T rest)
+      rw [hstep, smul_add, smul_smul, Int.cast_mul]; abel
   have hfold_b : ∀ (l : List ℤ) (a : Fin N) (na : ℤ) (vs : List (Fin N × ℤ)),
       l.length = N →
       (vs.foldl (fun acc2 (b, nb) =>
@@ -334,11 +348,11 @@ theorem linComb_posSemidef_of_intSOS {N : ℕ} {ι : Type*} [Fintype ι] [Decida
       acc.length = N →
       (∀ t ∈ terms, 0 ≤ t.1) →
       (terms.foldl (fun a (w, v) =>
-        List.zipWith (fun q z => q + (w * intScale) * (z : ℚ)) a (intTermVec adj mulTable v)) acc).length = N ∧
+        List.zipWith (fun (q : ℚ) (z : ℤ) => q + (w * intScale) * (z : ℚ)) a (intTermVec adj mulTable v)) acc).length = N ∧
       ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
         ∑ c : Fin N,
           (((terms.foldl (fun a (w, v) =>
-            List.zipWith (fun q z => q + (w * intScale) * (z : ℚ)) a (intTermVec adj mulTable v)) acc).getD c.1 0 : ℚ) : ℂ) • T c =
+            List.zipWith (fun (q : ℚ) (z : ℤ) => q + (w * intScale) * (z : ℚ)) a (intTermVec adj mulTable v)) acc).getD c.1 0 : ℚ) : ℂ) • T c =
           (∑ c : Fin N, ((acc.getD c.1 0 : ℚ) : ℂ) • T c) + P := by
     intro acc terms hacc hwt
     induction terms generalizing acc with
@@ -348,7 +362,7 @@ theorem linComb_posSemidef_of_intSOS {N : ℕ} {ι : Type*} [Fintype ι] [Decida
       have hw0 : 0 ≤ w := hwt (w, v) (List.mem_cons_self ..)
       have hw_rest : ∀ t' ∈ rest, 0 ≤ t'.1 := fun t' ht' => hwt t' (List.mem_cons_of_mem _ ht')
       obtain ⟨hiv_len, hiv_eq⟩ := intTermVec_spec T adj intScale mulTable hadj hmul v
-      let acc' := List.zipWith (fun q z => q + (w * intScale) * (z : ℚ)) acc (intTermVec adj mulTable v)
+      let acc' := List.zipWith (fun (q : ℚ) (z : ℤ) => q + (w * intScale) * (z : ℚ)) acc (intTermVec adj mulTable v)
       have hacc' : acc'.length = N := by simp [acc', List.length_zipWith, hacc, hiv_len]
       obtain ⟨hlen, P_rest, hP_rest, hsum_rest⟩ := ih acc' hacc' hw_rest
       refine ⟨hlen, ((w : ℚ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + P_rest, ?_, ?_⟩
