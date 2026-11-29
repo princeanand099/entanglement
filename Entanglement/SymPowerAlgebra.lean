@@ -545,7 +545,7 @@ def eK (k d : ℕ) : ((Fin k → Fin d) × (Fin k → Fin d)) × (Fin d × Fin d
     · have h1 : ¬ (k + i.1 < k) := by omega
       have h2 : k + i.1 < 2 * k := by have := i.2; omega
       simp only [h1, h2, ↓reduceDIte]
-      exact congrArg a1 (Fin.ext (Nat.add_sub_cancel_left k i.1))
+      apply congrArg a1; apply Fin.ext; exact Nat.add_sub_cancel_left k i.1
     · have h1 : ¬ (2 * k < k) := by omega
       have h2 : ¬ (2 * k < 2 * k) := by omega
       simp [h1, h2]
@@ -782,13 +782,14 @@ lemma partialTransposeIn_conj_symOp (k d : ℕ) (scale : ℚ) (π : Equiv.Perm (
   simp only [Matrix.submatrix_apply, partialTransposeIn, Matrix.of_apply, Matrix.smul_apply,
     Matrix.sum_apply, smul_eq_mul]
   congr 1
-  refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun p => ?_
+  rw [Finset.sum_comm]
   refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun q => ?_
+  refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun p => ?_
   have hstep := congr_fun (congr_fun (partialTransposeIn_conj_wbOp k d (embedH k q.1 p.2 * π * embedH k p.1 q.2)) i) j
   simp only [Matrix.submatrix_apply, partialTransposeIn, Matrix.of_apply] at hstep
   rw [hstep]
   refine congrArg (fun σ => wbOp (d := d) (symDual k) σ (eKFin k d i) (eKFin k d j)) ?_
-  have hsq : swap01Perm k * swap01Perm k = 1 := by ext m; exact swap01Perm_sq k m
+  have hsq : swap01Perm k * swap01Perm k = 1 := Equiv.ext fun m => swap01Perm_sq k m
   calc
     swap01Perm k * (embedH k q.1 p.2 * π * embedH k p.1 q.2) * swap01Perm k
         = (swap01Perm k * embedH k q.1 p.2 * swap01Perm k) *
@@ -799,9 +800,9 @@ lemma partialTransposeIn_conj_symOp (k d : ℕ) (scale : ℚ) (π : Equiv.Perm (
               ← mul_assoc (swap01Perm k) (swap01Perm k), hsq, one_mul]
     _ = embedH k p.2 q.1 * (swap01Perm k * π * swap01Perm k) * embedH k q.2 p.1 := by
           rw [hswap_embedH, hswap_embedH]
-    _ = embedH k (Equiv.prodComm _ _ q).1 (Equiv.prodComm _ _ p).2 *
+    _ = embedH k (Equiv.prodComm _ _ p).1 (Equiv.prodComm _ _ q).2 *
           (swap01Perm k * π * swap01Perm k) *
-          embedH k (Equiv.prodComm _ _ p).1 (Equiv.prodComm _ _ q).2 := rfl
+          embedH k (Equiv.prodComm _ _ q).1 (Equiv.prodComm _ _ p).2 := rfl
 
 end SymPower
 
