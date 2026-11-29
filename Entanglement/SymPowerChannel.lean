@@ -462,6 +462,7 @@ private lemma symProjSingle_twoCoord_trace (k d : ℕ) (hk : 2 ≤ k) (hd : 0 < 
             simp only [S2, S_same, Finset.mem_filter, Finset.mem_univ, true_and]
             exact ⟨⟨by simp [flipOrb, hnot10, hpx.1], by simp [flipOrb, sameOrbit_refl, hpx.2.1],
               hflip_p p x hpx.2.2⟩, hnot01⟩
+        change S_same.card = 2 * S_diff.card
         omega
       rw [hcard]; push_cast; ring
     have hf_val_same : ∀ a : Fin d, f a a = 2 * ((symProjSingle k d).trace / ((d : ℂ) * ((d : ℂ) + 1))) := by
@@ -1074,13 +1075,13 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
           congr 1; apply propext
           constructor
           · rintro ⟨ha, hb, hrest⟩
-            refine ⟨by simpa [w1] using ha, by simpa [w2] using hb, fun t ht => ?_⟩
-            have hne : p t ≠ r := fun h => ht (by simpa using congr_arg p.symm h)
-            simpa [w1, w2] using hrest (p t) hne
-          · rintro ⟨ha, hb, hrest⟩
-            refine ⟨by simpa [w1] using ha, by simpa [w2] using hb, fun t ht => ?_⟩
+            refine ⟨by simpa [w1, Equiv.Perm.inv_def] using ha, by simpa [w2] using hb, fun t ht => ?_⟩
             have hne : p.symm t ≠ p.symm r := fun h => ht (p.symm.injective h)
             simpa [w1, w2, Equiv.Perm.inv_def] using hrest (p.symm t) hne
+          · rintro ⟨ha, hb, hrest⟩
+            refine ⟨by simpa [w1, Equiv.Perm.inv_def] using ha, by simpa [w2] using hb, fun t ht => ?_⟩
+            have hne : p t ≠ r := fun h => ht (by simpa using congr_arg p.symm h)
+            simpa [w1, w2, Equiv.Perm.inv_def] using hrest (p t) hne
         · intro w _ hw
           have hnot : ¬ ∀ t, w t = v (p t) := fun h => hw (funext h)
           simp [hnot]
@@ -1151,11 +1152,15 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
             (P0 * S0 * P0) (x, i0) (y, j0) * (P0 * E0 * P0) (x, i1) (y, j1) =
           (((k : ℂ) • (symProjSingle k d * Emat ⟨0, hk0⟩ i0 j0 * symProjSingle k d)) *
            ((k : ℂ) • (symProjSingle k d * Emat ⟨0, hk0⟩ i1 j1 * symProjSingle k d))).trace := by
-        simp_rw [hS_mat, hE_mat, hT_E]
-        rw [Matrix.smul_mul, Matrix.mul_smul, smul_smul, Matrix.trace_smul, smul_eq_mul, sq]
-        congr 1
-        simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply]
-        rw [Finset.sum_comm]
+        let A := symProjSingle k d * Emat ⟨0, hk0⟩ i0 j0 * symProjSingle k d
+        let B := symProjSingle k d * Emat ⟨0, hk0⟩ i1 j1 * symProjSingle k d
+        have htrAB : ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
+            (P0 * S0 * P0) (x, i0) (y, j0) * (P0 * E0 * P0) (x, i1) (y, j1) = (A * B).trace := by
+          simp_rw [hS_mat, hE_mat, hT_E]
+          simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply, A, B]
+          rw [Finset.sum_comm]
+        change ((k : ℂ) ^ 2) * _ = (((k : ℂ) • A) * ((k : ℂ) • B)).trace
+        rw [htrAB, Matrix.smul_mul, Matrix.mul_smul, smul_smul, Matrix.trace_smul, smul_eq_mul, sq]
       rw [hinner_tr, hk_E, hk_E, Matrix.mul_assoc, ← Matrix.mul_assoc (∑ r, Emat r i0 j0),
         ← hEsum_comm, Matrix.mul_assoc, ← Matrix.mul_assoc (symProjSingle k d), symProjSingle_sq]
     rw [htr_eq, Matrix.mul_sum, Matrix.trace_sum]
