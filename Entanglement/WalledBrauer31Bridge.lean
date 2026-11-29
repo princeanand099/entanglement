@@ -11,11 +11,13 @@ noncomputable section
 
 namespace Entanglement
 
-/-! ### 5. Bridging `B_{3,1}(d)` to `bipartiteChoi`, `partialTransposeIn`, and `proposition_3_4_choi_sandwich` -/
-
 private lemma forall_fin_four {P : Fin 4 → Prop} :
-    (∀ m : Fin 4, P m) ↔ P 0 ∧ P 1 ∧ P 2 ∧ P 3 :=
-  ⟨fun h => ⟨h 0, h 1, h 2, h 3⟩, fun ⟨h0, h1, h2, h3⟩ m => by fin_cases m <;> assumption⟩
+    (∀ m : Fin 4, P m) ↔ P 0 ∧ P 1 ∧ P 2 ∧ P 3 := by
+  constructor
+  · intro h; exact ⟨h 0, h 1, h 2, h 3⟩
+  · rintro ⟨h0, h1, h2, h3⟩ m; fin_cases m <;> assumption
+
+/-! ### 5. Bridging `B_{3,1}(d)` to `bipartiteChoi`, `partialTransposeIn`, and `proposition_3_4_choi_sandwich` -/
 
 /-- Reindexing equivalence between `(Fin d × Fin d) × (Fin d × Fin d)` and `Fin 4 → Fin d`. -/
 def e4Equiv (d : ℕ) : (Fin d × Fin d) × (Fin d × Fin d) ≃ (Fin 4 → Fin d) where
@@ -90,52 +92,50 @@ lemma bipartiteChoi_wbJL_wbJM_eq (d : ℕ) :
     ring
   rw [hsum24]
   have hB0 : wbOp (d := d) dual31 (perm24 0) ![a0, a1, i0, i1] ![b0, b1, j0, j1] =
-      if (a0 = b0 ∧ i0 = j0) ∧ (a1 = b1 ∧ i1 = j1) then 1 else 0 := by
+      if a0 = b0 ∧ i0 = j0 ∧ a1 = b1 ∧ i1 = j1 then 1 else 0 := by
     simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
       Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
-    by_cases h : (a0 = b0 ∧ i0 = j0) ∧ (a1 = b1 ∧ i1 = j1)
-    · rcases h with ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩; simp
+    by_cases h : a0 = b0 ∧ i0 = j0 ∧ a1 = b1 ∧ i1 = j1
+    · rcases h with ⟨rfl, rfl, rfl, rfl⟩; simp
     · simp only [h, ↓reduceIte]; split_ifs with h2
-      · exfalso; exact h ⟨⟨h2.1, h2.2.2.1⟩, ⟨h2.2.1.symm, h2.2.2.2⟩⟩
+      · exfalso; exact h ⟨h2.1, h2.2.2.1, h2.2.1.symm, h2.2.2.2⟩
       · rfl
   have hB5 : wbOp (d := d) dual31 (perm24 5) ![a0, a1, i0, i1] ![b0, b1, j0, j1] =
-      if (a0 = b0 ∧ i0 = j0) ∧ (a1 = i1 ∧ b1 = j1) then 1 else 0 := by
+      if a0 = b0 ∧ i0 = j0 ∧ a1 = i1 ∧ b1 = j1 then 1 else 0 := by
     simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
       Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
-    by_cases h : (a0 = b0 ∧ i0 = j0) ∧ (a1 = i1 ∧ b1 = j1)
-    · rcases h with ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩; simp
+    by_cases h : a0 = b0 ∧ i0 = j0 ∧ a1 = i1 ∧ b1 = j1
+    · rcases h with ⟨rfl, rfl, rfl, rfl⟩; simp
     · simp only [h, ↓reduceIte]; split_ifs with h2
-      · exfalso; exact h ⟨⟨h2.1, h2.2.2.1⟩, ⟨h2.2.2.2.symm, h2.2.1⟩⟩
+      · exfalso; exact h ⟨h2.1, h2.2.2.1, h2.2.2.2.symm, h2.2.1⟩
       · rfl
   have hB14 : wbOp (d := d) dual31 (perm24 14) ![a0, a1, i0, i1] ![b0, b1, j0, j1] =
-      if (a0 = j0 ∧ i0 = b0) ∧ (a1 = b1 ∧ i1 = j1) then 1 else 0 := by
+      if a0 = j0 ∧ i0 = b0 ∧ a1 = b1 ∧ i1 = j1 then 1 else 0 := by
     simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
       Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
-    by_cases h : (a0 = j0 ∧ i0 = b0) ∧ (a1 = b1 ∧ i1 = j1)
-    · rcases h with ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩; simp
+    by_cases h : a0 = j0 ∧ i0 = b0 ∧ a1 = b1 ∧ i1 = j1
+    · rcases h with ⟨rfl, rfl, rfl, rfl⟩; simp
     · simp only [h, ↓reduceIte]; split_ifs with h2
-      · exfalso; exact h ⟨⟨h2.1, h2.2.2.1⟩, ⟨h2.2.1.symm, h2.2.2.2⟩⟩
+      · exfalso; exact h ⟨h2.1, h2.2.2.1, h2.2.1.symm, h2.2.2.2⟩
       · rfl
   have hB16 : wbOp (d := d) dual31 (perm24 16) ![a0, a1, i0, i1] ![b0, b1, j0, j1] =
-      if (a0 = j0 ∧ i0 = b0) ∧ (a1 = i1 ∧ b1 = j1) then 1 else 0 := by
+      if a0 = j0 ∧ i0 = b0 ∧ a1 = i1 ∧ b1 = j1 then 1 else 0 := by
     simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
       Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
-    by_cases h : (a0 = j0 ∧ i0 = b0) ∧ (a1 = i1 ∧ b1 = j1)
-    · rcases h with ⟨⟨rfl, rfl⟩, ⟨rfl, rfl⟩⟩; simp
+    by_cases h : a0 = j0 ∧ i0 = b0 ∧ a1 = i1 ∧ b1 = j1
+    · rcases h with ⟨rfl, rfl, rfl, rfl⟩; simp
     · simp only [h, ↓reduceIte]; split_ifs with h2
-      · exfalso; exact h ⟨⟨h2.1, h2.2.2.1⟩, ⟨h2.2.2.2.symm, h2.2.1⟩⟩
+      · exfalso; exact h ⟨h2.1, h2.2.2.1, h2.2.2.2.symm, h2.2.1⟩
       · rfl
   rw [hB0, hB5, hB14, hB16]
   have hstar : (if a1 = i1 then (1 : ℂ) else 0) * star (if b1 = j1 then (1 : ℂ) else 0) =
       if a1 = i1 ∧ b1 = j1 then 1 else 0 := by
-    by_cases h1 : a1 = i1 <;> by_cases h2 : b1 = j1 <;> simp [h1, h2]
+    by_cases ha : a1 = i1 <;> by_cases hb : b1 = j1 <;> simp [ha, hb]
   rw [hstar]
-  generalize (a0 = b0 ∧ i0 = j0) = p1
-  generalize (a0 = j0 ∧ i0 = b0) = p2
-  generalize (a1 = b1 ∧ i1 = j1) = q1
-  generalize (a1 = i1 ∧ b1 = j1) = q2
-  by_cases hp1 : p1 <;> by_cases hp2 : p2 <;> by_cases hq1 : q1 <;> by_cases hq2 : q2 <;>
-    simp [hp1, hp2, hq1, hq2] <;> ring
+  by_cases h1 : a0 = b0 ∧ i0 = j0 <;> by_cases h2 : a0 = j0 ∧ i0 = b0 <;>
+    by_cases h3 : a1 = b1 ∧ i1 = j1 <;> by_cases h4 : a1 = i1 ∧ b1 = j1 <;>
+    simp only [h1, h2, h3, h4, and_self, and_true, true_and, and_false, false_and, ↓reduceIte] <;>
+    norm_num
 
 /-- Exact partial-transpose conjugation identity for `wbOp dual31 (perm24 k)`. -/
 lemma partialTransposeIn_wbOp_eq (d : ℕ) (k : Fin 24) :
@@ -146,35 +146,47 @@ lemma partialTransposeIn_wbOp_eq (d : ℕ) (k : Fin 24) :
   ext ⟨⟨a0, a1⟩, ⟨i0, i1⟩⟩ ⟨⟨b0, b1⟩, ⟨j0, j1⟩⟩
   simp only [partialTransposeIn, Matrix.submatrix, Matrix.of_apply, wbOp, e4Equiv, Equiv.coe_fn_mk,
     ← perm24_ptConj k]
-  congr 1
-  apply propext
-  have hsideA : ∀ m : Fin 4,
-      (if dual31 m then (![b1, b0, j0, j1] : Fin 4 → Fin d) m else ![a1, a0, i0, i1] m) =
-      (if dual31 (swap01 m) then ![b0, b1, i0, i1] (swap01 m) else ![a0, a1, j0, j1] (swap01 m)) := by
-    intro m; fin_cases m <;> rfl
-  have hsideB : ∀ m : Fin 4,
-      (if dual31 m then (![a1, a0, i0, i1] : Fin 4 → Fin d) m else ![b1, b0, j0, j1] m) =
-      (if dual31 (swap01 m) then ![a0, a1, j0, j1] (swap01 m) else ![b0, b1, i0, i1] (swap01 m)) := by
-    intro m; fin_cases m <;> rfl
-  constructor
-  · intro h m
-    rw [hsideA m, hsideB]
-    have hsw : swap01 ((swap01 * (perm24 k)⁻¹ * swap01) m) = (perm24 k)⁻¹ (swap01 m) := by
-      simp [swap01]
-    rw [hsw]
-    have hm := h ((perm24 k)⁻¹ (swap01 m))
-    have hinv : (perm24 k) ((perm24 k)⁻¹ (swap01 m)) = swap01 m := by
-      exact (perm24 k).apply_symm_apply (swap01 m)
-    rw [hinv] at hm
-    exact hm.symm
-  · intro h m
-    have hm := h (swap01 (perm24 k m))
-    rw [hsideA, hsideB] at hm
-    have h1 : swap01 (swap01 (perm24 k m)) = perm24 k m := by simp [swap01]
-    have h2 : swap01 ((swap01 * (perm24 k)⁻¹ * swap01) (swap01 (perm24 k m))) = m := by
-      simp [swap01]
-    rw [h1, h2] at hm
-    exact hm.symm
+  have hiff :
+      (∀ m : Fin 4,
+        (if dual31 m then (![a0, a1, j0, j1] : Fin 4 → Fin d) m else ![b0, b1, i0, i1] m) =
+        (if dual31 (perm24 k m) then ![b0, b1, i0, i1] (perm24 k m) else ![a0, a1, j0, j1] (perm24 k m))) ↔
+      (∀ m : Fin 4,
+        (if dual31 m then (![b1, b0, j0, j1] : Fin 4 → Fin d) m else ![a1, a0, i0, i1] m) =
+        (if dual31 ((swap01 * (perm24 k)⁻¹ * swap01) m) then
+          ![a1, a0, i0, i1] ((swap01 * (perm24 k)⁻¹ * swap01) m)
+         else ![b1, b0, j0, j1] ((swap01 * (perm24 k)⁻¹ * swap01) m))) := by
+    have hsideA : ∀ m : Fin 4,
+        (if dual31 m then (![b1, b0, j0, j1] : Fin 4 → Fin d) m else ![a1, a0, i0, i1] m) =
+        (if dual31 (swap01 m) then ![a0, a1, j0, j1] (swap01 m) else ![b0, b1, i0, i1] (swap01 m)) := by
+      intro m; fin_cases m <;> simp [dual31, swap01, Equiv.swap_apply_def]
+    have hsideB : ∀ m : Fin 4,
+        (if dual31 m then (![a1, a0, i0, i1] : Fin 4 → Fin d) m else ![b1, b0, j0, j1] m) =
+        (if dual31 (swap01 m) then ![b0, b1, i0, i1] (swap01 m) else ![a0, a1, j0, j1] (swap01 m)) := by
+      intro m; fin_cases m <;> simp [dual31, swap01, Equiv.swap_apply_def]
+    constructor
+    · intro h m
+      rw [hsideA m, hsideB]
+      have hsw : swap01 ((swap01 * (perm24 k)⁻¹ * swap01) m) = (perm24 k)⁻¹ (swap01 m) := by
+        simp [swap01]
+      rw [hsw]
+      have hm := h ((perm24 k)⁻¹ (swap01 m))
+      rw [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at hm
+      exact hm.symm
+    · intro h m
+      have hm := h (swap01 (perm24 k m))
+      rw [hsideA, hsideB] at hm
+      have h1 : swap01 (swap01 (perm24 k m)) = perm24 k m := by simp [swap01]
+      have h2 : swap01 ((swap01 * (perm24 k)⁻¹ * swap01) (swap01 (perm24 k m))) = m := by
+        simp [swap01]
+      rw [h1, h2] at hm
+      exact hm.symm
+  by_cases h1 : ∀ m : Fin 4,
+      (if dual31 m then (![a0, a1, j0, j1] : Fin 4 → Fin d) m else ![b0, b1, i0, i1] m) =
+      (if dual31 (perm24 k m) then ![b0, b1, i0, i1] (perm24 k m) else ![a0, a1, j0, j1] (perm24 k m))
+  · have h2 := hiff.mp h1
+    simp only [h1, h2, ↓reduceIte]
+  · have h2 := mt hiff.mpr h1
+    simp only [h1, h2, ↓reduceIte]
 
 /-- Contraction of `wbOp dual31 (perm24 k)` against `|Φ⁺_d⟩` on slots `0, 1`. -/
 def contractGroup (k : Fin 24) : Fin 6 :=
@@ -192,26 +204,20 @@ def contractPred {d : ℕ} (a0 a1 i0 i1 j0 j1 : Fin d) (g : Fin 6) : Prop :=
   | 4 => a0 = j1 ∧ a1 = i0 ∧ i1 = j0
   | _ => a0 = j1 ∧ a1 = i1 ∧ i0 = j0
 
-instance {d : ℕ} (a0 a1 i0 i1 j0 j1 : Fin d) (g : Fin 6) :
-    Decidable (contractPred a0 a1 i0 i1 j0 j1 g) := by
-  unfold contractPred
-  split <;> infer_instance
-
 lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
     (∑ x : Fin d, wbOp (d := d) dual31 (perm24 k) ![a0, a1, i0, i1] ![x, x, j0, j1]) =
       (if contractHasLoop k then (d : ℂ) else 1) *
       (if contractPred a0 a1 i0 i1 j0 j1 (contractGroup k) then 1 else 0) := by
-  fin_cases k <;>
-  · simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
-      Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
-      contractHasLoop, contractGroup, contractPred]
-    by_cases hp : _
-    · first
-      | (simp only [hp, ↓reduceIte, mul_one]
-         rcases hp with ⟨rfl, rfl, rfl⟩
-         simp)
-      | (simp only [hp, ↓reduceIte, mul_one]
-         rcases hp with ⟨h1, h2, h3⟩
+  classical
+  by_cases hp : contractPred a0 a1 i0 i1 j0 j1 (contractGroup k)
+  · simp only [hp, ↓reduceIte, mul_one]
+    fin_cases k <;>
+    · simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
+        Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+        contractHasLoop, contractGroup, contractPred, Bool.false_eq_true, ↓reduceIte] at hp ⊢
+      first
+      | (rcases hp with ⟨rfl, rfl, rfl⟩; simp)
+      | (rcases hp with ⟨h1, h2, h3⟩
          try subst h1; try subst h2; try subst h3
          first
          | (rw [Finset.sum_eq_single a0] <;> simp_all [eq_comm])
@@ -220,7 +226,11 @@ lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
          | (rw [Finset.sum_eq_single i1] <;> simp_all [eq_comm])
          | (rw [Finset.sum_eq_single j0] <;> simp_all [eq_comm])
          | (rw [Finset.sum_eq_single j1] <;> simp_all [eq_comm]))
-    · simp only [hp, ↓reduceIte, mul_zero]
+  · simp only [hp, ↓reduceIte, mul_zero]
+    fin_cases k <;>
+    · simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
+        Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+        contractGroup, contractPred, Bool.false_eq_true, ↓reduceIte] at hp ⊢
       apply Finset.sum_eq_zero
       intro x _
       split_ifs with h
@@ -233,10 +243,9 @@ lemma choiApply_wbJL_wbJM_maxEnt (d : ℕ) (hd : 2 ≤ d) :
       (((d : ℝ) * (5 * (d : ℝ) ^ 2 + 7 * (d : ℝ) - 6) : ℝ) : ℂ) •
         wernerState d (-6 / (5 * (d : ℝ) + 7)) := by
   have hd_pos : (0 : ℝ) < d := by positivity
-  have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
   have hden1 : (5 * (d : ℝ) + 7) ≠ 0 := by positivity
-  have hden3 : (5 * (d : ℝ) ^ 2 + 7 * (d : ℝ) - 6) ≠ 0 := by nlinarith
   have hden2 : (d : ℝ) ^ 2 + (-6 / (5 * (d : ℝ) + 7)) * (d : ℝ) ≠ 0 := by
+    have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
     have : 0 < (d : ℝ) ^ 2 + (-6 / (5 * (d : ℝ) + 7)) * (d : ℝ) := by
       have h1 : (5 * (d : ℝ) + 7) * ((d : ℝ) ^ 2 + (-6 / (5 * (d : ℝ) + 7)) * (d : ℝ)) =
           (d : ℝ) * (5 * (d : ℝ) ^ 2 + 7 * (d : ℝ) - 6) := by field_simp [hden1]; ring
@@ -246,6 +255,7 @@ lemma choiApply_wbJL_wbJM_maxEnt (d : ℕ) (hd : 2 ≤ d) :
   simp only [choiApply, bipartiteChoi, wbJL, wbJM, ketBra, maxEntVec, swapMatrix, wernerState,
     Matrix.of_apply, Matrix.smul_apply, Matrix.sub_apply, Matrix.add_apply, Matrix.one_apply,
     Prod.mk.injEq, smul_eq_mul]
+  -- Evaluate the double sum over `(a0, a1)` and `(b0, b1)` where `a0 = a1` and `b0 = b1`
   have hsum :
       ∑ a : Fin d × Fin d, ∑ b : Fin d × Fin d,
         (((5 : ℂ) * (if a.1 = b.1 ∧ i0 = j0 then 1 else 0) -
@@ -308,7 +318,7 @@ lemma choiApply_wbJL_wbJM_maxEnt (d : ℕ) (hd : 2 ≤ d) :
         · intro b0 _ hb0; simp [Ne.symm hb0]
         · intro h; exact absurd (Finset.mem_univ _) h
       simp_rw [hi]
-      simp [Finset.sum_const, nsmul_eq_mul]
+      by_cases h1 : i0 = j0 ∧ i1 = j1 <;> simp [h1]
     have s2 : ∑ a0 : Fin d, ∑ b0 : Fin d,
         (if a0 = b0 ∧ i0 = j0 then (1 : ℂ) else 0) * ((if a0 = i1 then 1 else 0) * (if b0 = j1 then 1 else 0)) =
         if i0 = j0 ∧ i1 = j1 then 1 else 0 := by
@@ -341,22 +351,21 @@ lemma choiApply_wbJL_wbJM_maxEnt (d : ℕ) (hd : 2 ≤ d) :
       · intro h; exact absurd (Finset.mem_univ _) h
     rw [s1, s2, s3, s4]; ring
   rw [hsum]
-  have hden1C : (5 * (d : ℂ) + 7) ≠ 0 := by exact_mod_cast hden1
-  have hden2C : (d : ℂ) ^ 2 + ((-6 / (5 * (d : ℝ) + 7) : ℝ) : ℂ) * (d : ℂ) ≠ 0 := by
-    exact_mod_cast hden2
+  have hd2R : (2 : ℝ) ≤ (d : ℝ) := by exact_mod_cast hd
+  have hden3 : (5 * (d : ℝ) ^ 2 + 7 * (d : ℝ) - 6) ≠ 0 := by nlinarith
+  have hscalar_R : ((d : ℝ) * (5 * (d : ℝ) ^ 2 + 7 * (d : ℝ) - 6)) *
+      ((d : ℝ) ^ 2 + (-6 / (5 * (d : ℝ) + 7)) * (d : ℝ))⁻¹ = 5 * (d : ℝ) + 7 := by
+    field_simp [hden1, hden2, hden3]
+    ring
   have hscalar :
       (((d : ℝ) * (5 * (d : ℝ) ^ 2 + 7 * (d : ℝ) - 6) : ℝ) : ℂ) *
-        ((d : ℂ) ^ 2 + ((-6 / (5 * (d : ℝ) + 7) : ℝ) : ℂ) * (d : ℂ))⁻¹ =
-      (5 * (d : ℂ) + 7) := by
-    push_cast
-    have hden2C' : (d : ℂ) ^ 2 + -6 / (5 * (d : ℂ) + 7) * (d : ℂ) ≠ 0 := by
-      simpa using hden2C
-    field_simp [hden1C, hden2C']
-    ring
+        ((((d : ℝ) ^ 2 + (-6 / (5 * (d : ℝ) + 7)) * (d : ℝ))⁻¹ : ℝ) : ℂ) =
+      ((5 * (d : ℝ) + 7 : ℝ) : ℂ) := by
+    rw [← Complex.ofReal_mul, hscalar_R]
+  have hden1C : (5 * (d : ℂ) + 7) ≠ 0 := by exact_mod_cast hden1
   rw [← mul_assoc, hscalar]
-  generalize (i0 = j0 ∧ i1 = j1) = p1
-  generalize (i0 = j1 ∧ i1 = j0) = p2
-  by_cases h1 : p1 <;> by_cases h2 : p2 <;> simp only [h1, h2, ↓reduceIte]
+  by_cases h1 : i0 = j0 ∧ i1 = j1 <;> by_cases h2 : i0 = j1 ∧ i1 = j0 <;>
+    simp only [h1, h2, ↓reduceIte, mul_one, mul_zero, add_zero, zero_add, sub_zero, zero_sub]
   · push_cast; field_simp [hden1C]; ring
   · push_cast; ring
   · push_cast; field_simp [hden1C]; ring
