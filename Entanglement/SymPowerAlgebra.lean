@@ -545,7 +545,7 @@ def eK (k d : ℕ) : ((Fin k → Fin d) × (Fin k → Fin d)) × (Fin d × Fin d
     · have h1 : ¬ (k + i.1 < k) := by omega
       have h2 : k + i.1 < 2 * k := by have := i.2; omega
       simp only [h1, h2, ↓reduceDIte]
-      apply congrArg a1; apply Fin.ext; exact Nat.add_sub_cancel_left k i.1
+      exact congrArg (fun j => (a1 j).val) (Fin.ext (Nat.add_sub_cancel_left k i.1))
     · have h1 : ¬ (2 * k < k) := by omega
       have h2 : ¬ (2 * k < 2 * k) := by omega
       simp [h1, h2]
