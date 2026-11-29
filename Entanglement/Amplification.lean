@@ -20,8 +20,7 @@ lemma norm_le_traceNorm_unit (M : Matrix Unit Unit ℂ) :
       rw [Matrix.mem_unitaryGroup_iff]
       ext ⟨⟩ ⟨⟩
       simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, Matrix.one_apply, ↓reduceIte,
-        Fintype.sum_unique, U]
-      dsimp only [Matrix.of_apply]
+        Fintype.sum_unique, U, Matrix.of_apply]
       rw [star_div₀, Complex.star_def, Complex.conj_ofReal, div_mul_div_comm, Complex.mul_conj,
         Complex.normSq_eq_norm_sq]
       have hsq : ((‖M () ()‖ ^ 2 : ℝ) : ℂ) = ((‖M () ()‖ : ℝ) : ℂ) * ((‖M () ()‖ : ℝ) : ℂ) := by
@@ -187,7 +186,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
           traceNorm (rankOneRow a0 b0 * Rvw * (rankOneRow a1 b1)ᴴ) := by
         dsimp only [Rm, J]
         rw [hRm_eq]
-        simp only [mul_add, add_mul]
+        simp only [Matrix.mul_add, Matrix.add_mul]
         calc
           traceNorm (rankOneRow a0 b0 * Rvv * (rankOneRow a1 b1)ᴴ +
               rankOneRow a0 b0 * Rww * (rankOneRow a1 b1)ᴴ +
@@ -354,7 +353,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
           change ‖z‖ ≤ _ * Real.sqrt (p00 * p01) + _ * Real.sqrt (p10 * p11) +
             2 * Real.sqrt (p01 * p10) at h1
           simp only [hp10_0, zero_mul, mul_zero, Real.sqrt_zero, add_zero] at h1
-          have hsq : (Real.sqrt (Real.sqrt (p00 * p01) / ‖z‖ + 1)⁻¹) ^ 2 =
+          have hsq : (Real.sqrt (Real.sqrt (p00 * p01) / ‖z‖ + 1))⁻¹ ^ 2 =
               (Real.sqrt (p00 * p01) / ‖z‖ + 1)⁻¹ := by
             rw [inv_pow, Real.sq_sqrt (by positivity)]
           rw [hsq] at h1
@@ -477,8 +476,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
           (∑ pr : Fin n → Fin d × Fin d, (a0' (fun k => (pr k).1) * b0' (fun k => (pr k).2)) * Rn pr (q r)) *
           star (a1' (fun k => (q r k).1) * b1' (fun k => (q r k).2))) (fun q => by
             simp only [eOutT, Equiv.coe_fn_mk, star_mul, star_prod]
-            rw [← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
-            refine Finset.prod_congr rfl fun r _ => by ring)]
+            rw [← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib])]
       rw [← Fintype.prod_sum (fun (_ : Fin t) (qr : Fin n → Fin d × Fin d) =>
         (∑ pr : Fin n → Fin d × Fin d, (a0' (fun k => (pr k).1) * b0' (fun k => (pr k).2)) * Rn pr qr) *
         star (a1' (fun k => (qr k).1) * b1' (fun k => (qr k).2))),
@@ -552,7 +550,9 @@ lemma lemma_3_3_amplification {D d : ℕ}
         _ = Real.sqrt (((p10 ^ t * p11 ^ t) / (p00 ^ t * p01 ^ t)) * (p00 ^ t * p01 ^ t) ^ 2) := by
               rw [← Real.sqrt_mul (by positivity)]
         _ = Real.sqrt (p00 ^ t * p01 ^ t * p10 ^ t * p11 ^ t) := by
-              congr 1; have hne : p00 ^ t * p01 ^ t ≠ 0 := by positivity; field_simp [hne]
+              congr 1
+              have hne : p00 ^ t * p01 ^ t ≠ 0 := by positivity
+              field_simp [hne]
     have hterm2 : (s_val ^ 2)⁻¹ * Real.sqrt (p10 ^ t * p11 ^ t) = g ^ t := by
       rw [hs2, ← Real.sqrt_inv, ← Real.sqrt_mul (by positivity), hgt_eq]
       congr 1
