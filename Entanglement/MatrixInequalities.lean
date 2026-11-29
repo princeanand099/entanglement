@@ -35,7 +35,7 @@ def finSuccEquiv {ι : Type*} (n : ℕ) : (Fin (n + 1) → ι) ≃ ι × (Fin n 
   right_inv p := by
     ext
     · simp
-    · funext k; simp
+    · simp
 
 /-- `matTensorPower (n + 1) M` reindexed via `finSuccEquiv` is `kronMat M (matTensorPower n M)`. -/
 lemma matTensorPower_succ_submatrix {ι : Type*} (n : ℕ) (M : Matrix ι ι ℂ) :
@@ -59,7 +59,7 @@ lemma lemma_2_6_tensorPower_sandwich {ι : Type*} [Fintype ι] [DecidableEq ι]
   | succ n ih =>
     cases n with
     | zero =>
-      have e : (Fin 1 → ι) ≃ ι :=
+      let e : (Fin 1 → ι) ≃ ι :=
         { toFun := fun f => f 0
           invFun := fun x _ => x
           left_inv := fun f => funext fun k => by fin_cases k; rfl
@@ -72,7 +72,8 @@ lemma lemma_2_6_tensorPower_sandwich {ι : Type*} [Fintype ι] [DecidableEq ι]
     | succ m =>
       set n := m + 1
       have ⟨ih_sub, ih_add⟩ := ih (by omega)
-      have hhalf : (0 : ℝ) ≤ 1 / 2 := by norm_num
+      have hhalf : (0 : ℂ) ≤ ((1 / 2 : ℝ) : ℂ) := by
+        rw [Complex.le_def]; norm_num
       have h1 : (kronMat (((1 / 2 : ℝ) : ℂ) • (J + Q))
                   (matTensorPower n J - matTensorPower n Q)).PosSemidef :=
         kronMat_posSemidef (hplus.smul hhalf) ih_sub
@@ -126,7 +127,7 @@ lemma lemma_2_6_tensorPower_sandwich {ι : Type*} [Fintype ι] [DecidableEq ι]
         rw [hback]; exact haddK.submatrix (finSuccEquiv n)
 
 /-- Variational trace norm `‖A‖₁ = sup { Re Tr(Uᴴ A) | U ∈ U(ι) }`. -/
-def traceNorm {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) : ℝ :=
+noncomputable def traceNorm {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) : ℝ :=
   sSup { r : ℝ | ∃ U : Matrix ι ι ℂ, U ∈ Matrix.unitaryGroup ι ℂ ∧ r = (Uᴴ * A).trace.re }
 
 /-- The set defining `traceNorm A` is nonempty (witnessed by `U = 1`). -/
