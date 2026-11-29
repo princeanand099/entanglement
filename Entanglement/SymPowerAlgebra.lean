@@ -545,7 +545,7 @@ def eK (k d : ℕ) : ((Fin k → Fin d) × (Fin k → Fin d)) × (Fin d × Fin d
     · have h1 : ¬ (k + i.1 < k) := by omega
       have h2 : k + i.1 < 2 * k := by have := i.2; omega
       simp only [h1, h2, ↓reduceDIte]
-      exact congrArg a1 (Fin.ext (by simp))
+      exact congrArg a1 (Fin.ext (Nat.add_sub_cancel_left k i.1))
     · have h1 : ¬ (2 * k < k) := by omega
       have h2 : ¬ (2 * k < 2 * k) := by omega
       simp [h1, h2]
@@ -777,42 +777,17 @@ lemma partialTransposeIn_conj_symOp (k d : ℕ) (scale : ℚ) (π : Equiv.Perm (
         have hp : (p0 ⟨m.1 - k, h2⟩).1 < k := (p0 ⟨m.1 - k, h2⟩).2
         simp only [h0, h1, h2, hp, ↓reduceDIte]
       · simp [h0, h1]
-  have hlin : ∀ (c : ℂ) (M : Matrix ((Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d))
-      ((Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d)) ℂ),
-      (partialTransposeIn (c • M)).submatrix (swapInEquiv k d) (swapInEquiv k d) =
-      c • ((partialTransposeIn M).submatrix (swapInEquiv k d) (swapInEquiv k d)) := by
-    intro c M; ext i j; simp [partialTransposeIn]
-  have hsum_lin : ∀ {α : Type*} (s : Finset α)
-      (f : α → Matrix ((Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d))
-        ((Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d)) ℂ),
-      (partialTransposeIn (∑ x ∈ s, f x)).submatrix (swapInEquiv k d) (swapInEquiv k d) =
-      ∑ x ∈ s, (partialTransposeIn (f x)).submatrix (swapInEquiv k d) (swapInEquiv k d) := by
-    intro α s f; ext i j; simp [partialTransposeIn, Matrix.sum_apply]
-  have hsub_sum : ∀ {α : Type*} (s : Finset α)
-      (f : α → Matrix (Fin (2 * k + 2) → Fin d) (Fin (2 * k + 2) → Fin d) ℂ),
-      (∑ x ∈ s, f x).submatrix (eKFin k d) (eKFin k d) =
-      ∑ x ∈ s, (f x).submatrix (eKFin k d) (eKFin k d) := by
-    intro α s f; ext i j; simp [Matrix.sum_apply]
   rw [hsymProj_expand π, hsymProj_expand (swap01Perm k * π * swap01Perm k)]
-  simp only [Matrix.submatrix_smul, hsub_sum, hlin, hsum_lin]
-  refine congrArg (fun M : Matrix ((Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d)) ((Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d)) ℂ =>
-    (((scale / (((Nat.factorial k : ℚ) * (Nat.factorial k : ℚ)) ^ 2) : ℚ) : ℂ)) • M) ?_
-  refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k)))
-    (fun p : Equiv.Perm (Fin k) × Equiv.Perm (Fin k) =>
-      ∑ q : Equiv.Perm (Fin k) × Equiv.Perm (Fin k),
-        (partialTransposeIn ((wbOp (d := d) (symDual k) (embedH k q.1 p.2 * π * embedH k p.1 q.2)).submatrix (eKFin k d) (eKFin k d))).submatrix (swapInEquiv k d) (swapInEquiv k d))
-    (fun p : Equiv.Perm (Fin k) × Equiv.Perm (Fin k) =>
-      ∑ q : Equiv.Perm (Fin k) × Equiv.Perm (Fin k),
-        (wbOp (d := d) (symDual k) (embedH k q.1 p.2 * (swap01Perm k * π * swap01Perm k) * embedH k p.1 q.2)).submatrix (eKFin k d) (eKFin k d))
-    fun p => ?_
-  refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k)))
-    (fun q : Equiv.Perm (Fin k) × Equiv.Perm (Fin k) =>
-      (partialTransposeIn ((wbOp (d := d) (symDual k) (embedH k q.1 p.2 * π * embedH k p.1 q.2)).submatrix (eKFin k d) (eKFin k d))).submatrix (swapInEquiv k d) (swapInEquiv k d))
-    (fun q : Equiv.Perm (Fin k) × Equiv.Perm (Fin k) =>
-      (wbOp (d := d) (symDual k) (embedH k q.1 (Equiv.prodComm _ _ p).2 * (swap01Perm k * π * swap01Perm k) * embedH k (Equiv.prodComm _ _ p).1 q.2)).submatrix (eKFin k d) (eKFin k d))
-    fun q => ?_
-  rw [partialTransposeIn_conj_wbOp]
-  congr 2
+  ext i j
+  simp only [Matrix.submatrix_apply, partialTransposeIn, Matrix.of_apply, Matrix.smul_apply,
+    Matrix.sum_apply, smul_eq_mul]
+  congr 1
+  refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun p => ?_
+  refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun q => ?_
+  have hstep := congr_fun (congr_fun (partialTransposeIn_conj_wbOp k d (embedH k q.1 p.2 * π * embedH k p.1 q.2)) i) j
+  simp only [Matrix.submatrix_apply, partialTransposeIn, Matrix.of_apply] at hstep
+  rw [hstep]
+  refine congrArg (fun σ => wbOp (d := d) (symDual k) σ (eKFin k d i) (eKFin k d j)) ?_
   have hsq : swap01Perm k * swap01Perm k = 1 := by ext m; exact swap01Perm_sq k m
   calc
     swap01Perm k * (embedH k q.1 p.2 * π * embedH k p.1 q.2) * swap01Perm k

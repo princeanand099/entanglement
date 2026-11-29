@@ -354,13 +354,13 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       rw [Fin.sum_univ_def]
       simp [List.finRange, contractHasLoop, contractGroup]
       push_cast at z0 z1 z2 z3 z4 z5 ⊢
+      let ind (g : Fin 6) : ℂ := if contractPred a0 a1 i0 i1 j0 j1 g then 1 else 0
+      have hind : ∀ (g : Fin 6) (inst : Decidable (contractPred a0 a1 i0 i1 j0 j1 g)),
+          @ite ℂ (contractPred a0 a1 i0 i1 j0 j1 g) inst 1 0 = ind g := fun g inst => by
+        simp only [ind]; split_ifs <;> rfl
+      simp_rw [hind]
       linear_combination
-        (if contractPred a0 a1 i0 i1 j0 j1 0 then (1 : ℂ) else 0) * z0 +
-        (if contractPred a0 a1 i0 i1 j0 j1 1 then (1 : ℂ) else 0) * z1 +
-        (if contractPred a0 a1 i0 i1 j0 j1 2 then (1 : ℂ) else 0) * z2 +
-        (if contractPred a0 a1 i0 i1 j0 j1 3 then (1 : ℂ) else 0) * z3 +
-        (if contractPred a0 a1 i0 i1 j0 j1 4 then (1 : ℂ) else 0) * z4 +
-        (if contractPred a0 a1 i0 i1 j0 j1 5 then (1 : ℂ) else 0) * z5
+        ind 0 * z0 + ind 1 * z1 + ind 2 * z2 + ind 3 * z3 + ind 4 * z4 + ind 5 * z5
     rw [hzero, mul_zero]
   -- 5. Apply `proposition_3_4_choi_sandwich`!
   have hc_pos : 0 < ((8 + t : ℕ) : ℝ) * (5 * ((8 + t : ℕ) : ℝ) ^ 2 + 7 * ((8 + t : ℕ) : ℝ) - 6) := by
