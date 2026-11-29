@@ -147,6 +147,26 @@ lemma outer_code_counts :
     (∑ c ∈ valid.filter (fun c => isSymCode c = true), codeFiberSize 2 c) = 20 := by
   decide
 
+private lemma codeEntry_le_one (c : OuterCode) (r s : Fin 4) :
+    codeEntry c r s ≤ 1 := by
+  revert c r s; decide
+
+private lemma validCode_props (c : OuterCode) (hc : isValidCode c = true) :
+    codeEntry c 0 2 + codeEntry c 1 2 + codeEntry c 2 2 + codeEntry c 3 2 = 1 ∧
+    codeEntry c 0 3 + codeEntry c 1 3 + codeEntry c 2 3 + codeEntry c 3 3 = 1 ∧
+    codeEntry c 2 0 + codeEntry c 2 1 + codeEntry c 2 2 + codeEntry c 2 3 = 1 ∧
+    codeEntry c 3 0 + codeEntry c 3 1 + codeEntry c 3 2 + codeEntry c 3 3 = 1 ∧
+    codeEntry c 0 2 ≤ 1 ∧ codeEntry c 0 3 ≤ 1 ∧ codeEntry c 1 2 ≤ 1 ∧ codeEntry c 1 3 ≤ 1 ∧
+    codeEntry c 2 0 ≤ 1 ∧ codeEntry c 2 1 ≤ 1 ∧ codeEntry c 3 0 ≤ 1 ∧ codeEntry c 3 1 ≤ 1 ∧
+    (findOne4 (fun s => codeEntry c 2 s), findOne4 (fun s => codeEntry c 3 s),
+     findOne4 (fun r => codeEntry c r 2), findOne4 (fun r => codeEntry c r 3)) = c := by
+  revert c hc; decide
+
+private lemma symCode_codeEntry (c : OuterCode) (hc : isValidCode c = true)
+    (hsym : isSymCode c = true) (r s : Fin 4) :
+    codeEntry c s r = codeEntry c r s := by
+  revert c hc hsym r s; decide
+
 /-- For every valid `OuterCode` and `k ≥ 2`, `codeFiberSize k c = codeFiberSize 2 c + (k - 2)`. -/
 lemma codeFiberSize_linear (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValidCode c = true) :
     codeFiberSize k c = codeFiberSize 2 c + (k - 2) := by
@@ -154,8 +174,7 @@ lemma codeFiberSize_linear (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isVali
   fin_cases c2 <;> fin_cases c3 <;> fin_cases r2 <;> fin_cases r3 <;>
     simp [isValidCode, codeFiberSize, codeEntry] at hc ⊢ <;> omega
 
-/-- Outer-entry properties of `buildFromCode`: row/column marginals on rows/cols 2, 3 and
-inverse `extractCode`. -/
+/-- Outer-entry properties of `buildFromCode`: row/column marginals and inverse `extractCode`. -/
 lemma buildFromCode_valid (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValidCode c = true)
     (m00 : ℕ)
     (hlo : (k - codeEntry c 0 2 - codeEntry c 0 3) - (k - codeEntry c 2 1 - codeEntry c 3 1) ≤ m00)
@@ -163,35 +182,37 @@ lemma buildFromCode_valid (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValid
     IsContingencyMatrix k (buildFromCode k c m00) ∧
     extractCode (buildFromCode k c m00) = c ∧
     ((buildFromCode k c m00) 0 0).1 = m00 := by
-  have hc_sum :
-      codeEntry c 0 2 + codeEntry c 1 2 + codeEntry c 2 2 + codeEntry c 3 2 = 1 ∧
-      codeEntry c 0 3 + codeEntry c 1 3 + codeEntry c 2 3 + codeEntry c 3 3 = 1 ∧
-      codeEntry c 2 0 + codeEntry c 2 1 + codeEntry c 2 2 + codeEntry c 2 3 = 1 ∧
-      codeEntry c 3 0 + codeEntry c 3 1 + codeEntry c 3 2 + codeEntry c 3 3 = 1 ∧
-      codeEntry c 0 2 ≤ 1 ∧ codeEntry c 0 3 ≤ 1 ∧ codeEntry c 1 2 ≤ 1 ∧ codeEntry c 1 3 ≤ 1 ∧
-      codeEntry c 2 0 ≤ 1 ∧ codeEntry c 2 1 ≤ 1 ∧ codeEntry c 3 0 ≤ 1 ∧ codeEntry c 3 1 ≤ 1 ∧
-      (findOne4 (fun s => codeEntry c 2 s), findOne4 (fun s => codeEntry c 3 s),
-       findOne4 (fun r => codeEntry c r 2), findOne4 (fun r => codeEntry c r 3)) = c := by
-    revert c hc
-    decide
-  rcases hc_sum with ⟨hc2, hc3, hr2, hr3, b02, b03, b12, b13, b20, b21, b30, b31, hfind⟩
-  have hcode_le_k : ∀ r s : Fin 4, codeEntry c r s ≤ k := by
-    intro r s
-    have hle1 : codeEntry c r s ≤ 1 := by
-      unfold codeEntry; split_ifs <;> omega
-    omega
+  rcases validCode_props c hc with
+    ⟨hc2, hc3, hr2, hr3, b02, b03, b12, b13, b20, b21, b30, b31, hfind⟩
+  have hcode_le_k : ∀ r s : Fin 4, codeEntry c r s ≤ k := fun r s =>
+    le_trans (codeEntry_le_one c r s) (by omega)
   refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
   · intro r
     simp only [Fin.sum_univ_four, contingencyMarginal, buildFromCode, Matrix.of_apply]
-    fin_cases r <;> simp <;> omega
+    fin_cases r <;> simp only [Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, and_self, and_false,
+      false_and, ↓reduceIte, Fin.isValue, Fin.reduceEq]
+    · omega
+    · omega
+    · have h22 := hcode_le_k 2 2; have h23 := hcode_le_k 2 3; omega
+    · have h32 := hcode_le_k 3 2; have h33 := hcode_le_k 3 3; omega
   · intro s
     simp only [Fin.sum_univ_four, contingencyMarginal, buildFromCode, Matrix.of_apply]
-    fin_cases s <;> simp <;> omega
+    fin_cases s <;> simp only [Fin.zero_eta, Fin.mk_one, Fin.reduceFinMk, and_self, and_false,
+      false_and, ↓reduceIte, Fin.isValue, Fin.reduceEq]
+    · omega
+    · omega
+    · have h22 := hcode_le_k 2 2; have h32 := hcode_le_k 3 2; omega
+    · have h23 := hcode_le_k 2 3; have h33 := hcode_le_k 3 3; omega
   · have hmin : ∀ r s : Fin 4, ¬(r.1 < 2 ∧ s.1 < 2) →
         ((buildFromCode k c m00) r s).1 = codeEntry c r s := by
       intro r s hrs
-      have hle := hcode_le_k r s
-      fin_cases r <;> fin_cases s <;> simp_all [buildFromCode]
+      simp only [buildFromCode, Matrix.of_apply]
+      have h00 : ¬(r = 0 ∧ s = 0) := fun ⟨hr, hs⟩ => hrs ⟨by simp [hr], by simp [hs]⟩
+      have h01 : ¬(r = 0 ∧ s = 1) := fun ⟨hr, hs⟩ => hrs ⟨by simp [hr], by simp [hs]⟩
+      have h10 : ¬(r = 1 ∧ s = 0) := fun ⟨hr, hs⟩ => hrs ⟨by simp [hr], by simp [hs]⟩
+      have h11 : ¬(r = 1 ∧ s = 1) := fun ⟨hr, hs⟩ => hrs ⟨by simp [hr], by simp [hs]⟩
+      simp only [h00, h01, h10, h11, ↓reduceIte]
+      exact min_eq_left (hcode_le_k r s)
     simp only [extractCode]
     have e1 : (fun s => ((buildFromCode k c m00) 2 s).1) = (fun s => codeEntry c 2 s) :=
       funext fun s => hmin 2 s (by decide)
@@ -211,12 +232,10 @@ lemma buildFromCode_sym (k : ℕ) (hk : 2 ≤ k) (c : OuterCode)
     (hlo : (k - codeEntry c 0 2 - codeEntry c 0 3) - (k - codeEntry c 2 1 - codeEntry c 3 1) ≤ m00)
     (hhi : m00 ≤ min (k - codeEntry c 0 2 - codeEntry c 0 3) (k - codeEntry c 2 0 - codeEntry c 3 0)) :
     (buildFromCode k c m00)ᵀ = buildFromCode k c m00 := by
-  have hce : ∀ r s : Fin 4, codeEntry c s r = codeEntry c r s := by
-    revert c hc hsym
-    decide
+  have hce := symCode_codeEntry c hc hsym
+  have h02 := hce 0 2; have h03 := hce 0 3
   ext r s
   simp only [Matrix.transpose_apply, buildFromCode, Matrix.of_apply, Fin.ext_iff]
-  have h02 := hce 0 2; have h03 := hce 0 3
   fin_cases r <;> fin_cases s <;> simp [hce] <;> omega
 
 /-- **Theorem 1.2 / Lemma 4.3 (Contingency-Matrix and Hermitian Commutant Dimensions)**.
@@ -238,16 +257,18 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
       (∀ r s : Fin 4, ¬(r.1 < 2 ∧ s.1 < 2) → (M r s).1 = codeEntry (extractCode M) r s) := by
     intro M hM
     simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
-      IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM
+      IsContingencyMatrix, Fin.sum_univ_four] at hM
     rcases hM with ⟨hrow, hcol⟩
     have hr2 := findOne4_spec (fun s => (M 2 s).1) (hrow 2)
     have hr3 := findOne4_spec (fun s => (M 3 s).1) (hrow 3)
     have hc2 := findOne4_spec (fun r => (M r 2).1) (hcol 2)
     have hc3 := findOne4_spec (fun r => (M r 3).1) (hcol 3)
-    set c2 := findOne4 (fun s => (M 2 s).1)
-    set c3 := findOne4 (fun s => (M 3 s).1)
-    set r2 := findOne4 (fun r => (M r 2).1)
-    set r3 := findOne4 (fun r => (M r 3).1)
+    generalize hc2_def : findOne4 (fun s => (M 2 s).1) = c2 at hr2
+    generalize hc3_def : findOne4 (fun s => (M 3 s).1) = c3 at hr3
+    generalize hr2_def : findOne4 (fun r => (M r 2).1) = r2 at hc2
+    generalize hr3_def : findOne4 (fun r => (M r 3).1) = r3 at hc3
+    have hext : extractCode M = (c2, c3, r2, r3) := by
+      simp only [extractCode, hc2_def, hc3_def, hr2_def, hr3_def]
     have e22 : (if (2 : Fin 4) = c2 then 1 else 0) = (if (2 : Fin 4) = r2 then 1 else 0) :=
       (hr2 2).symm.trans (hc2 2)
     have e23 : (if (3 : Fin 4) = c2 then 1 else 0) = (if (2 : Fin 4) = r3 then 1 else 0) :=
@@ -256,15 +277,16 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
       (hr3 2).symm.trans (hc2 3)
     have e33 : (if (3 : Fin 4) = c3 then 1 else 0) = (if (3 : Fin 4) = r3 then 1 else 0) :=
       (hr3 3).symm.trans (hc3 3)
+    rw [hext]
     constructor
-    · simp only [isValidCode, extractCode, Bool.and_eq_true, beq_iff_eq]
+    · simp only [isValidCode, Bool.and_eq_true, beq_iff_eq]
       refine ⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
-      · by_cases h1 : c2 = 2 <;> by_cases h2 : r2 = 2 <;> simp_all
-      · by_cases h1 : c2 = 3 <;> by_cases h2 : r3 = 2 <;> simp_all
-      · by_cases h1 : c3 = 2 <;> by_cases h2 : r2 = 3 <;> simp_all
-      · by_cases h1 : c3 = 3 <;> by_cases h2 : r3 = 3 <;> simp_all
+      · by_cases h1 : c2 = 2 <;> by_cases h2 : r2 = 2 <;> simp [h1, h2, eq_comm] at e22 ⊢
+      · by_cases h1 : c2 = 3 <;> by_cases h2 : r3 = 2 <;> simp [h1, h2, eq_comm] at e23 ⊢
+      · by_cases h1 : c3 = 2 <;> by_cases h2 : r2 = 3 <;> simp [h1, h2, eq_comm] at e32 ⊢
+      · by_cases h1 : c3 = 3 <;> by_cases h2 : r3 = 3 <;> simp [h1, h2, eq_comm] at e33 ⊢
     · intro r s hrs
-      simp only [codeEntry, extractCode]
+      simp only [codeEntry]
       by_cases h2 : r = 2
       · subst h2; simpa using hr2 s
       · by_cases h3 : r = 3
@@ -283,9 +305,10 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
     · intro M hM
       have ⟨hv, hent⟩ := hextract_valid M hM
       simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
-        IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM
+        IsContingencyMatrix, Fin.sum_univ_four] at hM
       rcases hM with ⟨hrow, hcol⟩
       have hr0 := hrow 0; have hc0 := hcol 0; have hc1 := hcol 1
+      simp only [contingencyMarginal] at hr0 hc0 hc1
       have e02 := hent 0 2 (by decide); have e03 := hent 0 3 (by decide)
       have e20 := hent 2 0 (by decide); have e30 := hent 3 0 (by decide)
       have e21 := hent 2 1 (by decide); have e31 := hent 3 1 (by decide)
@@ -298,10 +321,11 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
       simp only [Sigma.mk.inj_iff, heq_eq_eq] at heq
       rcases heq with ⟨hcode, h00⟩
       simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
-        IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM1 hM2
+        IsContingencyMatrix, Fin.sum_univ_four] at hM1 hM2
       rcases hM1 with ⟨hr1, hc1⟩; rcases hM2 with ⟨hr2, hc2⟩
       have hr1_0 := hr1 0; have hr1_1 := hr1 1; have hc1_0 := hc1 0; have hc1_1 := hc1 1
       have hr2_0 := hr2 0; have hr2_1 := hr2 1; have hc2_0 := hc2 0; have hc2_1 := hc2 1
+      simp only [contingencyMarginal] at hr1_0 hr1_1 hc1_0 hc1_1 hr2_0 hr2_1 hc2_0 hc2_1
       have hout : ∀ r s : Fin 4, ¬(r.1 < 2 ∧ s.1 < 2) → (M1 r s).1 = (M2 r s).1 := by
         intro r s hrs; rw [hent1 r s hrs, hent2 r s hrs, hcode]
       have h02 := hout 0 2 (by decide); have h03 := hout 0 3 (by decide)
@@ -310,8 +334,11 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
       have h21 := hout 2 1 (by decide); have h31 := hout 3 1 (by decide)
       ext r s
       by_cases hrs : r.1 < 2 ∧ s.1 < 2
-      · fin_cases r <;> fin_cases s <;> simp_all [Fin.ext_iff] <;> omega
-      · exact Fin.ext (hout r s hrs)
+      · rcases hrs with ⟨hr, hs⟩
+        have hr' : r = 0 ∨ r = 1 := by omega
+        have hs' : s = 0 ∨ s = 1 := by omega
+        rcases hr' with rfl | rfl <;> rcases hs' with rfl | rfl <;> omega
+      · exact hout r s hrs
     · intro ⟨c, m00⟩ hcm
       simp only [Finset.mem_sigma, valid, Finset.mem_filter, Finset.mem_univ, true_and,
         fiber, Finset.mem_Icc] at hcm
@@ -333,9 +360,10 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
       rcases hM with ⟨hMc, hsym⟩
       have ⟨hv, hent⟩ := hextract_valid M hMc
       simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
-        IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hMc
+        IsContingencyMatrix, Fin.sum_univ_four] at hMc
       rcases hMc with ⟨hrow, hcol⟩
       have hr0 := hrow 0; have hc0 := hcol 0; have hc1 := hcol 1
+      simp only [contingencyMarginal] at hr0 hc0 hc1
       have e02 := hent 0 2 (by decide); have e03 := hent 0 3 (by decide)
       have e20 := hent 2 0 (by decide); have e30 := hent 3 0 (by decide)
       have e21 := hent 2 1 (by decide); have e31 := hent 3 1 (by decide)
@@ -357,10 +385,11 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
       simp only [Sigma.mk.inj_iff, heq_eq_eq] at heq
       rcases heq with ⟨hcode, h00⟩
       simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
-        IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM1c hM2c
+        IsContingencyMatrix, Fin.sum_univ_four] at hM1c hM2c
       rcases hM1c with ⟨hr1, hc1⟩; rcases hM2c with ⟨hr2, hc2⟩
       have hr1_0 := hr1 0; have hr1_1 := hr1 1; have hc1_0 := hc1 0; have hc1_1 := hc1 1
       have hr2_0 := hr2 0; have hr2_1 := hr2 1; have hc2_0 := hc2 0; have hc2_1 := hc2 1
+      simp only [contingencyMarginal] at hr1_0 hr1_1 hc1_0 hc1_1 hr2_0 hr2_1 hc2_0 hc2_1
       have hout : ∀ r s : Fin 4, ¬(r.1 < 2 ∧ s.1 < 2) → (M1 r s).1 = (M2 r s).1 := by
         intro r s hrs; rw [hent1 r s hrs, hent2 r s hrs, hcode]
       have h02 := hout 0 2 (by decide); have h03 := hout 0 3 (by decide)
@@ -369,8 +398,11 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
       have h21 := hout 2 1 (by decide); have h31 := hout 3 1 (by decide)
       ext r s
       by_cases hrs : r.1 < 2 ∧ s.1 < 2
-      · fin_cases r <;> fin_cases s <;> simp_all [Fin.ext_iff] <;> omega
-      · exact Fin.ext (hout r s hrs)
+      · rcases hrs with ⟨hr, hs⟩
+        have hr' : r = 0 ∨ r = 1 := by omega
+        have hs' : s = 0 ∨ s = 1 := by omega
+        rcases hr' with rfl | rfl <;> rcases hs' with rfl | rfl <;> omega
+      · exact hout r s hrs
     · intro ⟨c, m00⟩ hcm
       simp only [Finset.mem_sigma, valid, Finset.mem_filter, Finset.mem_univ, true_and,
         fiber, Finset.mem_Icc] at hcm

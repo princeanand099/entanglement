@@ -12,8 +12,8 @@ import Entanglement.Basic
 This module proves:
 - `lemma_2_6_tensorPower_sandwich`: Tensor-power sandwich positivity (`J ± Q ⪰ 0 → J^{⊗ n} - Q^{⊗ n} ⪰ 0`).
 - `traceNorm` (variational definition over `Matrix.unitaryGroup ι ℂ`), triangle inequality,
-  supermultiplicativity under tensor powers, and `lemma_2_5_block_traceNorm`:
-  the `2 × 2` PSD block trace-norm inequality.
+  positive homogeneity, supermultiplicativity under tensor powers, and
+  `lemma_2_5_block_traceNorm`: the `2 × 2` PSD block trace-norm inequality.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -150,7 +150,7 @@ lemma block_psd_trace_unitary_bound {ι : Type*} [Fintype ι] [DecidableEq ι]
     (hU : U ∈ Matrix.unitaryGroup ι ℂ) :
     ((Uᴴ * G12).trace.re) ^ 2 ≤ G11.trace.re * G22.trace.re := by
   have hU_mul : Uᴴ * U = 1 := Matrix.mem_unitaryGroup_iff'.mp hU
-  have hG_herm : (Matrix.fromBlocks G11 G12 G21 G22).IsHermitian := hG.isHermitian
+  have hG_herm : (Matrix.fromBlocks G11 G12 G21 G22).IsHermitian := hG.1
   have h21 : G21 = G12ᴴ := by
     have h := congr_arg Matrix.toBlocks₂₁ hG_herm.eq
     simpa [Matrix.fromBlocks_conjTranspose] using h.symm
@@ -239,8 +239,7 @@ lemma block_psd_trace_unitary_bound {ι : Type*} [Fintype ι] [DecidableEq ι]
     have hle : b ^ 2 / a ≤ c := by linarith
     exact (div_le_iff₀ ha_pos).mp hle |>.trans_eq (mul_comm c a)
 
-/-- The set defining `traceNorm A` is bounded above (by applying `block_psd_trace_unitary_bound`
-to `fromBlocks (A * Aᴴ) A Aᴴ 1 ⪰ 0`). -/
+/-- The set defining `traceNorm A` is bounded above. -/
 lemma traceNorm_set_bddAbove {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) :
     BddAbove { r : ℝ | ∃ U : Matrix ι ι ℂ, U ∈ Matrix.unitaryGroup ι ℂ ∧ r = (Uᴴ * A).trace.re } := by
   let M : Matrix (ι ⊕ ι) ι ℂ := Matrix.of fun x j =>
@@ -280,6 +279,20 @@ lemma traceNorm_add_le {ι : Type*} [Fintype ι] [DecidableEq ι] (A B : Matrix 
     rw [mul_add, Matrix.trace_add, Complex.add_re]
   linarith
 
+/-- Finite-sum triangle inequality for `traceNorm`. -/
+lemma traceNorm_sum_le {ι α : Type*} [Fintype ι] [DecidableEq ι]
+    (s : Finset α) (f : α → Matrix ι ι ℂ) :
+    traceNorm (∑ a ∈ s, f a) ≤ ∑ a ∈ s, traceNorm (f a) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty =>
+    simp only [Finset.sum_empty]
+    apply csSup_le (traceNorm_set_nonempty 0)
+    rintro _ ⟨U, _, rfl⟩; simp
+  | insert a s ha ih =>
+    rw [Finset.sum_insert ha, Finset.sum_insert ha]
+    exact (traceNorm_add_le _ _).trans (add_le_add_left ih _)
+
 /-- Positive homogeneity of `traceNorm`. -/
 lemma traceNorm_smul_of_nonneg {ι : Type*} [Fintype ι] [DecidableEq ι]
     {c : ℝ} (hc : 0 ≤ c) (A : Matrix ι ι ℂ) :
@@ -311,32 +324,28 @@ lemma traceNorm_smul_of_nonneg {ι : Type*} [Fintype ι] [DecidableEq ι]
       rw [hre]
       exact le_csSup (traceNorm_set_bddAbove _) ⟨U, hU, rfl⟩
 
-/-- **Lemma 2.5 (Block Trace-Norm Inequality)**.
-If `G = fromBlocks G11 G12 G21 G22 ⪰ 0` and `D00, D11 ⪰ 0`, then
-`‖D00^{1/2} G12 D11^{1/2}‖₁ ≤ √((Tr (D00 * G11)).re * (Tr (D11 * G22)).re)`. -/
-lemma lemma_2_5_block_traceNorm {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (G11 G12 G21 G22 D00 D11 : Matrix ι ι ℂ)
-    (hG : (Matrix.fromBlocks G11 G12 G21 G22).PosSemidef)
-    (hD00 : D00.PosSemidef) (hD11 : D11.PosSemidef) :
-    traceNorm (hD00.sqrt * G12 * hD11.sqrt) ≤
-      Real.sqrt ((D00 * G11).trace.re * (D11 * G22).trace.re) := by
-  let S : Matrix (ι ⊕ ι) (ι ⊕ ι) ℂ := Matrix.fromBlocks hD00.sqrt 0 0 hD11.sqrt
-  have hSh : Sᴴ = S := by
-    simp [S, Matrix.fromBlocks_conjTranspose, hD00.posSemidef_sqrt.isHermitian.eq,
-      hD11.posSemidef_sqrt.isHermitian.eq]
+/-- **Lemma 2.5 (Block Trace-Norm Inequality, Factorized Form)**.
+If `G = fromBlocks G11 G12 G21 G22 ⪰ 0`, then for any matrices `S0, S1 : Matrix κ ι ℂ`,
+`‖S0 G12 S1ᴴ‖₁ ≤ √((Tr (S0ᴴ S0 G11)).re * (Tr (S1ᴴ S1 G22)).re)`. -/
+lemma lemma_2_5_block_traceNorm {ι κ : Type*} [Fintype ι] [DecidableEq ι]
+    [Fintype κ] [DecidableEq κ]
+    (G11 G12 G21 G22 : Matrix ι ι ℂ) (S0 S1 : Matrix κ ι ℂ)
+    (hG : (Matrix.fromBlocks G11 G12 G21 G22).PosSemidef) :
+    traceNorm (S0 * G12 * S1ᴴ) ≤
+      Real.sqrt ((S0ᴴ * S0 * G11).trace.re * (S1ᴴ * S1 * G22).trace.re) := by
+  let S : Matrix (ι ⊕ ι) (κ ⊕ κ) ℂ := Matrix.fromBlocks S0ᴴ 0 0 S1ᴴ
   have hG' : (Sᴴ * Matrix.fromBlocks G11 G12 G21 G22 * S).PosSemidef := by
     simpa [Matrix.mul_assoc] using hG.conjTranspose_mul_mul_same S
   have hG'_eq : Sᴴ * Matrix.fromBlocks G11 G12 G21 G22 * S =
       Matrix.fromBlocks
-        (hD00.sqrt * G11 * hD00.sqrt) (hD00.sqrt * G12 * hD11.sqrt)
-        (hD11.sqrt * G21 * hD00.sqrt) (hD11.sqrt * G22 * hD11.sqrt) := by
-    rw [hSh]
-    simp [S, Matrix.fromBlocks_multiply, Matrix.mul_assoc]
+        (S0 * G11 * S0ᴴ) (S0 * G12 * S1ᴴ)
+        (S1 * G21 * S0ᴴ) (S1 * G22 * S1ᴴ) := by
+    simp [S, Matrix.fromBlocks_conjTranspose, Matrix.fromBlocks_multiply, Matrix.mul_assoc]
   rw [hG'_eq] at hG'
-  have htr11 : (hD00.sqrt * G11 * hD00.sqrt).trace = (D00 * G11).trace := by
-    rw [Matrix.trace_mul_cycle, hD00.sqrt_mul_self]
-  have htr22 : (hD11.sqrt * G22 * hD11.sqrt).trace = (D11 * G22).trace := by
-    rw [Matrix.trace_mul_cycle, hD11.sqrt_mul_self]
+  have htr11 : (S0 * G11 * S0ᴴ).trace = (S0ᴴ * S0 * G11).trace := by
+    rw [Matrix.trace_mul_cycle, Matrix.mul_assoc]
+  have htr22 : (S1 * G22 * S1ᴴ).trace = (S1ᴴ * S1 * G22).trace := by
+    rw [Matrix.trace_mul_cycle, Matrix.mul_assoc]
   apply csSup_le (traceNorm_set_nonempty _)
   rintro r ⟨U, hU, rfl⟩
   have hsq := block_psd_trace_unitary_bound _ _ _ _ U hG' hU
