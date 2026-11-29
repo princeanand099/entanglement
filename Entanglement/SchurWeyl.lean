@@ -16,7 +16,7 @@ This module proves:
   and `K(k) = (N(k) + S(k)) / 2 = 22k - 5` for all `k ≥ 2`.
 -/
 
-open scoped BigOperators
+open scoped Matrix BigOperators
 
 noncomputable section
 
@@ -149,23 +149,35 @@ lemma outer_code_counts :
 
 private lemma codeEntry_le_one (c : OuterCode) (r s : Fin 4) :
     codeEntry c r s ≤ 1 := by
-  revert c r s; decide
+  rcases c with ⟨c2, c3, r2, r3⟩
+  unfold codeEntry
+  split_ifs <;> omega
 
-private lemma validCode_props (c : OuterCode) (hc : isValidCode c = true) :
-    codeEntry c 0 2 + codeEntry c 1 2 + codeEntry c 2 2 + codeEntry c 3 2 = 1 ∧
-    codeEntry c 0 3 + codeEntry c 1 3 + codeEntry c 2 3 + codeEntry c 3 3 = 1 ∧
-    codeEntry c 2 0 + codeEntry c 2 1 + codeEntry c 2 2 + codeEntry c 2 3 = 1 ∧
-    codeEntry c 3 0 + codeEntry c 3 1 + codeEntry c 3 2 + codeEntry c 3 3 = 1 ∧
-    codeEntry c 0 2 ≤ 1 ∧ codeEntry c 0 3 ≤ 1 ∧ codeEntry c 1 2 ≤ 1 ∧ codeEntry c 1 3 ≤ 1 ∧
-    codeEntry c 2 0 ≤ 1 ∧ codeEntry c 2 1 ≤ 1 ∧ codeEntry c 3 0 ≤ 1 ∧ codeEntry c 3 1 ≤ 1 ∧
-    (findOne4 (fun s => codeEntry c 2 s), findOne4 (fun s => codeEntry c 3 s),
-     findOne4 (fun r => codeEntry c r 2), findOne4 (fun r => codeEntry c r 3)) = c := by
-  revert c hc; decide
+private lemma validCode_props_aux :
+    ∀ (c2 c3 r2 r3 : Fin 4), isValidCode (c2, c3, r2, r3) = true →
+      let c : OuterCode := (c2, c3, r2, r3)
+      codeEntry c 0 2 + codeEntry c 1 2 + codeEntry c 2 2 + codeEntry c 3 2 = 1 ∧
+      codeEntry c 0 3 + codeEntry c 1 3 + codeEntry c 2 3 + codeEntry c 3 3 = 1 ∧
+      codeEntry c 2 0 + codeEntry c 2 1 + codeEntry c 2 2 + codeEntry c 2 3 = 1 ∧
+      codeEntry c 3 0 + codeEntry c 3 1 + codeEntry c 3 2 + codeEntry c 3 3 = 1 ∧
+      codeEntry c 0 2 ≤ 1 ∧ codeEntry c 0 3 ≤ 1 ∧ codeEntry c 1 2 ≤ 1 ∧ codeEntry c 1 3 ≤ 1 ∧
+      codeEntry c 2 0 ≤ 1 ∧ codeEntry c 2 1 ≤ 1 ∧ codeEntry c 3 0 ≤ 1 ∧ codeEntry c 3 1 ≤ 1 ∧
+      (findOne4 (fun s => codeEntry c 2 s), findOne4 (fun s => codeEntry c 3 s),
+       findOne4 (fun r => codeEntry c r 2), findOne4 (fun r => codeEntry c r 3)) = c := by
+  decide
+
+private lemma symCode_codeEntry_aux :
+    ∀ (c2 c3 r s : Fin 4), isValidCode (c2, c3, c2, c3) = true →
+      codeEntry (c2, c3, c2, c3) s r = codeEntry (c2, c3, c2, c3) r s := by
+  decide
 
 private lemma symCode_codeEntry (c : OuterCode) (hc : isValidCode c = true)
     (hsym : isSymCode c = true) (r s : Fin 4) :
     codeEntry c s r = codeEntry c r s := by
-  revert c hc hsym r s; decide
+  rcases c with ⟨c2, c3, r2, r3⟩
+  simp only [isSymCode, Bool.and_eq_true, beq_iff_eq] at hsym
+  rcases hsym with ⟨rfl, rfl⟩
+  exact symCode_codeEntry_aux c2 c3 r s hc
 
 /-- For every valid `OuterCode` and `k ≥ 2`, `codeFiberSize k c = codeFiberSize 2 c + (k - 2)`. -/
 lemma codeFiberSize_linear (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValidCode c = true) :
@@ -182,7 +194,8 @@ lemma buildFromCode_valid (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValid
     IsContingencyMatrix k (buildFromCode k c m00) ∧
     extractCode (buildFromCode k c m00) = c ∧
     ((buildFromCode k c m00) 0 0).1 = m00 := by
-  rcases validCode_props c hc with
+  have hprops := validCode_props_aux c.1 c.2.1 c.2.2.1 c.2.2.2 hc
+  rcases hprops with
     ⟨hc2, hc3, hr2, hr3, b02, b03, b12, b13, b20, b21, b30, b31, hfind⟩
   have hcode_le_k : ∀ r s : Fin 4, codeEntry c r s ≤ k := fun r s =>
     le_trans (codeEntry_le_one c r s) (by omega)
@@ -215,13 +228,13 @@ lemma buildFromCode_valid (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValid
       exact min_eq_left (hcode_le_k r s)
     simp only [extractCode]
     have e1 : (fun s => ((buildFromCode k c m00) 2 s).1) = (fun s => codeEntry c 2 s) :=
-      funext fun s => hmin 2 s (by decide)
+      funext fun s => hmin 2 s (by omega)
     have e2 : (fun s => ((buildFromCode k c m00) 3 s).1) = (fun s => codeEntry c 3 s) :=
-      funext fun s => hmin 3 s (by decide)
+      funext fun s => hmin 3 s (by omega)
     have e3 : (fun r => ((buildFromCode k c m00) r 2).1) = (fun r => codeEntry c r 2) :=
-      funext fun r => hmin r 2 (by decide)
+      funext fun r => hmin r 2 (by omega)
     have e4 : (fun r => ((buildFromCode k c m00) r 3).1) = (fun r => codeEntry c r 3) :=
-      funext fun r => hmin r 3 (by decide)
+      funext fun r => hmin r 3 (by omega)
     rw [e1, e2, e3, e4, hfind]
   · simp [buildFromCode]; omega
 
@@ -372,8 +385,7 @@ theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
           funext fun x => congr_arg Fin.val (congr_fun (congr_fun hsym 2) x).symm
         have h3 : (fun s => (M 3 s).1) = (fun r => (M r 3).1) :=
           funext fun x => congr_arg Fin.val (congr_fun (congr_fun hsym 3) x).symm
-        simp only [isSymCode, extractCode, Bool.and_eq_true, beq_iff_eq, h2, h3]
-        exact ⟨rfl, rfl⟩
+        simp only [isSymCode, extractCode, Bool.and_eq_true, beq_iff_eq, h2, h3, and_self]
       simp only [Finset.mem_sigma, valid, Finset.mem_filter, Finset.mem_univ, true_and,
         fiber, Finset.mem_Icc]
       exact ⟨⟨hv, hsym_code⟩, by omega, by omega⟩

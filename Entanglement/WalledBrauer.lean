@@ -47,19 +47,20 @@ lemma wbOp_conjTranspose {d n : ℕ} (dual : Fin n → Bool) (π : Equiv.Perm (F
     constructor
     · intro h m
       have hm := h (π⁻¹ m)
-      rw [Equiv.Perm.apply_inv_self] at hm
+      simp only [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at hm
       exact hm.symm
     · intro h m
       have hm := h (π m)
-      rw [Equiv.Perm.inv_apply_self] at hm
+      simp only [Equiv.Perm.inv_def, Equiv.symm_apply_apply] at hm
       exact hm.symm
   by_cases h1 : ∀ m : Fin n,
       (if dual m then r m else c m) = (if dual (π m) then c (π m) else r (π m))
-  · simp [h1, hiff.mp h1]
+  · have h2 := hiff.mp h1
+    simp only [h1, h2, ↓reduceIte, star_one]
   · have h2 : ¬∀ m : Fin n,
         (if dual m then c m else r m) = (if dual (π⁻¹ m) then r (π⁻¹ m) else c (π⁻¹ m)) :=
       fun h => h1 (hiff.mpr h)
-    simp [h1, h2]
+    simp only [h1, h2, ↓reduceIte, star_zero]
 
 /-- Vertex type `Fin 3 × Fin n` for diagram composition:
 `0` = row `r`, `1` = column `c`, `2` = internal summation index `x`. -/
@@ -242,34 +243,36 @@ lemma wbOp_mul_of_witness {d n L : ℕ} (dual : Fin n → Bool)
           have hval : ∀ v : WBVert n, wbEvalVert r c (mkX lv) v = evalComp lv (label v) := by
             rintro ⟨k, m⟩
             fin_cases k
-            · by_cases hd : dual m
+            · change wbEvalVert r c (mkX lv) (0, m) = evalComp lv (label (0, m))
+              by_cases hd : dual m
               · have h1 := h_bout (τ⁻¹ m)
-                rw [Equiv.Perm.apply_inv_self] at h1
+                simp only [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at h1
                 have hbo : wbBOut dual m = (0, m) := by simp [wbBOut, hd]
                 rw [hbo] at h1
                 rw [h1]
-                simp only [wbEvalVert, evalComp, (τ⁻¹ m).isLt, ↓reduceDIte]
+                simp only [wbEvalVert, evalComp, (τ.symm m).isLt, ↓reduceDIte]
                 have hτm := hτ (τ⁻¹ m)
-                rw [Equiv.Perm.apply_inv_self] at hτm
+                simp only [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at hτm
                 simp [hd] at hτm
                 exact hτm.symm
               · have hao : wbAOut dual m = (0, m) := by simp [wbAOut, hd]
                 have h1 := h_aout m; rw [hao] at h1
                 rw [h1]
                 simp [wbEvalVert, evalComp, hd]
-            · by_cases hd : dual m
+            · change wbEvalVert r c (mkX lv) (1, m) = evalComp lv (label (1, m))
+              by_cases hd : dual m
               · have hao : wbAOut dual m = (1, m) := by simp [wbAOut, hd]
                 have h1 := h_aout m; rw [hao] at h1
                 rw [h1]
                 simp [wbEvalVert, evalComp, hd]
               · have h1 := h_bout (τ⁻¹ m)
-                rw [Equiv.Perm.apply_inv_self] at h1
+                simp only [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at h1
                 have hbo : wbBOut dual m = (1, m) := by simp [wbBOut, hd]
                 rw [hbo] at h1
                 rw [h1]
-                simp only [wbEvalVert, evalComp, (τ⁻¹ m).isLt, ↓reduceDIte]
+                simp only [wbEvalVert, evalComp, (τ.symm m).isLt, ↓reduceDIte]
                 have hτm := hτ (τ⁻¹ m)
-                rw [Equiv.Perm.apply_inv_self] at hτm
+                simp only [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at hτm
                 simp [hd] at hτm
                 exact hτm.symm
             · rfl
@@ -292,7 +295,7 @@ lemma wbOp_mul_of_witness {d n L : ℕ} (dual : Fin n → Bool)
           simp only [mkX, h_loop ℓ, evalComp]
           split_ifs with hlt
           · omega
-          · congr 1; ext; omega
+          · exact congr_arg lv (Fin.ext (by omega))
     rw [hcard, Fintype.card_fun, Fintype.card_fin, Fintype.card_fin]
     push_cast; simp
   · simp only [hτ, ↓reduceIte, mul_zero]
