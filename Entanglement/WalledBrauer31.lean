@@ -288,8 +288,19 @@ private def wbCheckEntry (i j : Fin 24) : Bool :=
     p.length ≤ 4 && wbCheckPath dual31 π σ (2, m) p canon
   okBound && okAout && okBout && okLoop && okPi && okSigma && okPTau && okPX
 
-private lemma wbCheckAll : ∀ i j : Fin 24, wbCheckEntry i j = true := by
-  decide
+private lemma wbCheckAll_0 : ∀ (i : Fin 6) (j : Fin 24), wbCheckEntry ⟨i.1, by omega⟩ j = true := by decide
+private lemma wbCheckAll_1 : ∀ (i : Fin 6) (j : Fin 24), wbCheckEntry ⟨i.1 + 6, by omega⟩ j = true := by decide
+private lemma wbCheckAll_2 : ∀ (i : Fin 6) (j : Fin 24), wbCheckEntry ⟨i.1 + 12, by omega⟩ j = true := by decide
+private lemma wbCheckAll_3 : ∀ (i : Fin 6) (j : Fin 24), wbCheckEntry ⟨i.1 + 18, by omega⟩ j = true := by decide
+
+private lemma wbCheckAll (i j : Fin 24) : wbCheckEntry i j = true := by
+  by_cases h1 : i.1 < 6
+  · exact wbCheckAll_0 ⟨i.1, h1⟩ j
+  · by_cases h2 : i.1 < 12
+    · simpa [Nat.sub_add_cancel (by omega : 6 ≤ i.1)] using wbCheckAll_1 ⟨i.1 - 6, by omega⟩ j
+    · by_cases h3 : i.1 < 18
+      · simpa [Nat.sub_add_cancel (by omega : 12 ≤ i.1)] using wbCheckAll_2 ⟨i.1 - 12, by omega⟩ j
+      · simpa [Nat.sub_add_cancel (by omega : 18 ≤ i.1)] using wbCheckAll_3 ⟨i.1 - 18, by omega⟩ j
 
 /-- **Universal `B_{3,1}(d)` Multiplication Table** (for EVERY `d : ℕ`). -/
 theorem wbOp_mul_table (d : ℕ) (i j : Fin 24) :
@@ -546,6 +557,26 @@ private lemma polyEval_sosTermCoeff (svec : List (Fin 24 × List ℤ)) (k : Fin 
   unfold sosTermCoeff polyEvalC
   rw [hfold svec []]
   simp only [polyEval, zero_add]
+  have hmap_inner : ∀ (a : Fin 24 × List ℤ) (s : List (Fin 24 × List ℤ)),
+      ((s.map fun pc2 =>
+        if wbProdIdx (invIdx24 a.1) pc2.1 = k then
+          polyEval a.2 t * polyEval pc2.2 t *
+            (if wbHasLoop (invIdx24 a.1) pc2.1 then (8 + (t : ℤ)) else 1)
+        else 0).sum : ℂ) =
+      (s.map fun pc2 =>
+        if wbProdIdx (invIdx24 a.1) pc2.1 = k then
+          ((polyEval a.2 t : ℤ) : ℂ) * ((polyEval pc2.2 t : ℤ) : ℂ) *
+            (((8 + t : ℕ) : ℂ) ^ (if wbHasLoop (invIdx24 a.1) pc2.1 then 1 else 0))
+        else 0).sum := by
+    intro a s
+    induction s with
+    | nil => simp
+    | cons b s ihs =>
+      simp only [List.map_cons, List.sum_cons, Int.cast_add, ihs]
+      congr 1
+      by_cases hEq : wbProdIdx (invIdx24 a.1) b.1 = k
+      · cases hl : wbHasLoop (invIdx24 a.1) b.1 <;> simp [hEq, hl]
+      · simp [hEq]
   have hmap : ∀ (l : List (Fin 24 × List ℤ)),
       ((l.map fun pc1 =>
         (svec.map fun pc2 =>
@@ -563,16 +594,7 @@ private lemma polyEval_sosTermCoeff (svec : List (Fin 24 × List ℤ)) (k : Fin 
     induction l with
     | nil => simp
     | cons a l ih =>
-      simp only [List.map_cons, List.sum_cons, Int.cast_add, ih]
-      congr 1
-      induction svec with
-      | nil => simp
-      | cons b s ihs =>
-        simp only [List.map_cons, List.sum_cons, Int.cast_add, ihs]
-        congr 1
-        by_cases hEq : wbProdIdx (invIdx24 a.1) b.1 = k
-        · cases hl : wbHasLoop (invIdx24 a.1) b.1 <;> simp [hEq, hl]
-        · simp [hEq]
+      simp only [List.map_cons, List.sum_cons, Int.cast_add, ih, hmap_inner]
   exact hmap svec
 
 lemma wbPolyMat_sosTerm_eq (t : ℕ) (svec : List (Fin 24 × List ℤ)) :
@@ -601,10 +623,32 @@ lemma wbPolyMat_sosTerm_eq (t : ℕ) (svec : List (Fin 24 × List ℤ)) :
     induction l1 with
     | nil => simp
     | cons A rest ih =>
-      simp only [List.sum_cons, add_mul, List.map_cons, ih, hmul_right]
+      rw [List.sum_cons, add_mul, hmul_right, ih, List.map_cons, List.sum_cons]
   unfold wbPolyMat wbTermMat
   rw [hmul_list]
   simp_rw [polyEval_sosTermCoeff]
+  have hsum_inner : ∀ (pc1 : Fin 24 × List ℤ) (s : List (Fin 24 × List ℤ)),
+      ∑ k : Fin 24,
+        ((s.map fun pc2 =>
+          if wbProdIdx (invIdx24 pc1.1) pc2.1 = k then
+            polyEvalC pc1.2 t * polyEvalC pc2.2 t *
+              (((8 + t : ℕ) : ℂ) ^ (if wbHasLoop (invIdx24 pc1.1) pc2.1 then 1 else 0))
+          else 0).sum) • wbOp (d := 8 + t) dual31 (perm24 k) =
+      (s.map fun pc2 =>
+        (polyEvalC pc1.2 t • wbOp (d := 8 + t) dual31 (perm24 (invIdx24 pc1.1))) *
+        (polyEvalC pc2.2 t • wbOp (d := 8 + t) dual31 (perm24 pc2.1))).sum := by
+    intro pc1 s
+    induction s with
+    | nil => simp
+    | cons pc2 rest2 ih2 =>
+      simp only [List.map_cons, List.sum_cons, add_smul, Finset.sum_add_distrib, ih2]
+      congr 1
+      rw [Finset.sum_eq_single (wbProdIdx (invIdx24 pc1.1) pc2.1)]
+      · simp only [↓reduceIte, Matrix.smul_mul, Matrix.mul_smul, smul_smul,
+          wbOp_mul_table (8 + t) (invIdx24 pc1.1) pc2.1]
+        congr 1; ring
+      · intro k _ hk; simp [Ne.symm hk]
+      · intro h; exact absurd (Finset.mem_univ _) h
   have hsum_comm : ∀ (l : List (Fin 24 × List ℤ)),
       ∑ k : Fin 24,
         ((l.map fun pc1 =>
@@ -621,20 +665,8 @@ lemma wbPolyMat_sosTerm_eq (t : ℕ) (svec : List (Fin 24 × List ℤ)) :
     induction l with
     | nil => simp
     | cons pc1 rest ih =>
-      simp only [List.map_cons, List.sum_cons, add_smul, Finset.sum_add_distrib, ih]
-      congr 1
-      induction svec with
-      | nil => simp
-      | cons pc2 rest2 ih2 =>
-        simp only [List.map_cons, List.sum_cons, add_smul, Finset.sum_add_distrib, ih2]
-        congr 1
-        rw [Finset.sum_eq_single (wbProdIdx (invIdx24 pc1.1) pc2.1)]
-        · simp only [↓reduceIte, Matrix.smul_mul, Matrix.mul_smul, smul_smul,
-            wbOp_mul_table (8 + t) (invIdx24 pc1.1) pc2.1]
-          congr 1; ring
-        · intro k _ hk; simp [Ne.symm hk]
-        · intro h; exact absurd (Finset.mem_univ _) h
-  simpa [List.map_map] using hsum_comm svec
+      simp only [List.map_cons, List.sum_cons, add_smul, Finset.sum_add_distrib, ih, hsum_inner]
+  simpa [List.map_map, Function.comp_def] using hsum_comm svec
 
 /-- **Master Polynomial SOS Positivity Theorem** in `B_{3,1}(8 + t)`. -/
 theorem wbPolyMat_posSemidef_of_sos (t : ℕ)
@@ -650,7 +682,9 @@ theorem wbPolyMat_posSemidef_of_sos (t : ℕ)
     induction l with
     | nil => simp
     | cons ts rest ih =>
-      simp only [List.map_cons, List.sum_cons, Int.cast_add, ih, polyEval_mul, Int.cast_mul, polyEvalC]
+      rw [List.map_cons, List.sum_cons, Int.cast_add, ih, List.map_cons, List.sum_cons,
+        polyEval_mul, Int.cast_mul]
+      rfl
   have hsum_terms : ∀ (l : List (List ℤ × List (Fin 24 × List ℤ))),
       ∑ k : Fin 24,
         (l.map fun ts => polyEvalC ts.1 t * polyEvalC (sosTermCoeff ts.2 k) t).sum •
