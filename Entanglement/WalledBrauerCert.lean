@@ -36,13 +36,13 @@ private def qRawCoeffs : Fin 24 → List ℤ := ![
   [-117336, -43531, -5384, -222],
   [195328, 89664, 15308, 1150, 32],
   [-193792, -79872, -11780, -715, -14],
-  [-172928, -74064, -11653, -802, -20],
-  [129664, 56528, 9164, 654, 18],
+  [126208, 45248, 5140, 150, -4],
+  [-172800, -64768, -8092, -337],
   [26664, 7509, 634, 14],
   [167136, 63412, 8019, 338],
   [-193792, -79872, -11780, -715, -14],
-  [129664, 56528, 9164, 654, 18],
-  [121984, 53120, 8605, 610, 16],
+  [454784, 200224, 32450, 2280, 58],
+  [-172800, -64768, -8092, -337],
   [-42752, -15552, -1884, -76]
 ]
 
@@ -232,26 +232,28 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
             (polyEvalC d4Poly t)⁻¹ *
               (polyEvalC (qRawCoeffs k) t *
                 wbOp (d := 8 + t) dual31 (perm24 k)
-                  (e4Equiv (8 + t) (a.1, b.2)) (e4Equiv (8 + t) (b.1, a.2))) =
+                  (e4Equiv (8 + t) (b.1, a.2)) (e4Equiv (8 + t) (a.1, b.2))) =
           ∑ k : Fin 24,
             (polyEvalC d4Poly t)⁻¹ *
               (polyEvalC (qRawCoeffs k) t *
-                wbOp (d := 8 + t) dual31 (perm24 (ptConjIdx24 k)) (fSwap a) (fSwap b)) := by
+                wbOp (d := 8 + t) dual31 (perm24 (invIdx24 (ptConjIdx24 k))) (fSwap a) (fSwap b)) := by
         congr 1; ext k
         have h := congr_fun (congr_fun (partialTransposeIn_wbOp_eq (8 + t) k) a) b
         simp only [partialTransposeIn, Matrix.submatrix, Matrix.of_apply] at h
         rw [h]
       rw [hreidx]
+      have hptNoInv_invol : ∀ k : Fin 24, invIdx24 (ptConjIdx24 (invIdx24 (ptConjIdx24 k))) = k := by decide
+      have hq_pt_eq : ∀ k : Fin 24, qRawCoeffs (invIdx24 (ptConjIdx24 k)) = qRawCoeffs (ptConjIdx24 k) := by decide
       let ePT : Fin 24 ≃ Fin 24 :=
-        { toFun := ptConjIdx24
-          invFun := ptConjIdx24
-          left_inv := ptConjIdx24_invol
-          right_inv := ptConjIdx24_invol }
+        { toFun := fun k => invIdx24 (ptConjIdx24 k)
+          invFun := fun k => invIdx24 (ptConjIdx24 k)
+          left_inv := hptNoInv_invol
+          right_inv := hptNoInv_invol }
       rw [Fintype.sum_equiv ePT _ (fun k =>
         (polyEvalC d4Poly t)⁻¹ *
           (polyEvalC (qRawCoeffs (ptConjIdx24 k)) t *
             wbOp (d := 8 + t) dual31 (perm24 k) (fSwap a) (fSwap b)))
-        (fun k => by simp [ePT, ptConjIdx24_invol])]
+        (fun k => by simp [ePT, hptNoInv_invol, hq_pt_eq])]
       congr 1; ext k
       simp only [polyEvalC, polyEval_mul]
       push_cast
@@ -340,8 +342,8 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       have z4 := hg 4 18 20 23 g4
       have z5 := hg 5 19 21 22 g5
       rw [Fin.sum_univ_def]
-      simp only [List.finRange, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-        add_zero, contractHasLoop, contractGroup]
+      simp only [List.finRange, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
+      simp [contractHasLoop, contractGroup]
       linear_combination
         (if contractPred a0 a1 i0 i1 j0 j1 0 then (1 : ℂ) else 0) * z0 +
         (if contractPred a0 a1 i0 i1 j0 j1 1 then (1 : ℂ) else 0) * z1 +

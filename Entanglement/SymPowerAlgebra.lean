@@ -633,7 +633,7 @@ lemma partialTransposeIn_conj_wbOp (k d : ℕ) (π : Equiv.Perm (Fin (2 * k + 2)
       have h2 : (swap01Perm k m).1 < 2 * k := by omega
       simp only [↓reduceIte, Bool.false_eq_true, c1, r2, eKFin, eK, Equiv.trans_apply,
         Equiv.prodCongr_apply, Equiv.refl_apply, Prod.map_apply, Equiv.coe_fn_mk, h0, h1, h2, ↓reduceDIte]
-      congr 1; apply Fin.ext; omega
+      exact congrArg (finPowEquiv k d a0) (Fin.ext (by dsimp; omega))
     · by_cases h1 : m.1 < 2 * k
       · have hs : (swap01Perm k m).1 = m.1 - k := by simp [swap01Perm, h0, h1]
         have hd1 : symDual k (swap01Perm k m) = false := by
@@ -644,7 +644,7 @@ lemma partialTransposeIn_conj_wbOp (k d : ℕ) (π : Equiv.Perm (Fin (2 * k + 2)
         have h2 : (swap01Perm k m).1 < k := by omega
         simp only [↓reduceIte, Bool.false_eq_true, r1, c2, eKFin, eK, Equiv.trans_apply,
           Equiv.prodCongr_apply, Equiv.refl_apply, Prod.map_apply, Equiv.coe_fn_mk, h0, h1, h2, ↓reduceDIte]
-        congr 1; apply Fin.ext; omega
+        exact congrArg (finPowEquiv k d b1) (Fin.ext (by dsimp; omega))
       · have hs : swap01Perm k m = m := by simp [swap01Perm, h0, h1]
         have hd : symDual k m = false := by simp only [symDual, decide_eq_false_iff_not]; omega
         rw [hs, hd]
@@ -665,7 +665,7 @@ lemma partialTransposeIn_conj_wbOp (k d : ℕ) (π : Equiv.Perm (Fin (2 * k + 2)
       have h2 : (swap01Perm k m).1 < 2 * k := by omega
       simp only [↓reduceIte, Bool.false_eq_true, r1, c2, eKFin, eK, Equiv.trans_apply,
         Equiv.prodCongr_apply, Equiv.refl_apply, Prod.map_apply, Equiv.coe_fn_mk, h0, h1, h2, ↓reduceDIte]
-      congr 1; apply Fin.ext; omega
+      exact congrArg (finPowEquiv k d b0) (Fin.ext (by dsimp; omega))
     · by_cases h1 : m.1 < 2 * k
       · have hs : (swap01Perm k m).1 = m.1 - k := by simp [swap01Perm, h0, h1]
         have hd1 : symDual k (swap01Perm k m) = false := by
@@ -676,7 +676,7 @@ lemma partialTransposeIn_conj_wbOp (k d : ℕ) (π : Equiv.Perm (Fin (2 * k + 2)
         have h2 : (swap01Perm k m).1 < k := by omega
         simp only [↓reduceIte, Bool.false_eq_true, c1, r2, eKFin, eK, Equiv.trans_apply,
           Equiv.prodCongr_apply, Equiv.refl_apply, Prod.map_apply, Equiv.coe_fn_mk, h0, h1, h2, ↓reduceDIte]
-        congr 1; apply Fin.ext; omega
+        exact congrArg (finPowEquiv k d a1) (Fin.ext (by dsimp; omega))
       · have hs : swap01Perm k m = m := by simp [swap01Perm, h0, h1]
         have hd : symDual k m = false := by simp only [symDual, decide_eq_false_iff_not]; omega
         rw [hs, hd]
@@ -777,8 +777,13 @@ lemma partialTransposeIn_conj_symOp (k d : ℕ) (scale : ℚ) (π : Equiv.Perm (
       (partialTransposeIn (∑ x ∈ s, f x)).submatrix (swapInEquiv k d) (swapInEquiv k d) =
       ∑ x ∈ s, (partialTransposeIn (f x)).submatrix (swapInEquiv k d) (swapInEquiv k d) := by
     intro α s f; ext i j; simp [partialTransposeIn, Matrix.sum_apply]
+  have hsub_sum : ∀ {α : Type*} (s : Finset α)
+      (f : α → Matrix (Fin (2 * k + 2) → Fin d) (Fin (2 * k + 2) → Fin d) ℂ),
+      (∑ x ∈ s, f x).submatrix (eKFin k d) (eKFin k d) =
+      ∑ x ∈ s, (f x).submatrix (eKFin k d) (eKFin k d) := by
+    intro α s f; ext i j; simp [Matrix.sum_apply]
   rw [hsymProj_expand π, hsymProj_expand (swap01Perm k * π * swap01Perm k)]
-  simp only [Matrix.submatrix_smul, Matrix.submatrix_sum, hlin, hsum_lin]
+  simp only [Matrix.submatrix_smul, hsub_sum, hlin, hsum_lin]
   congr 1
   refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun p => ?_
   refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun q => ?_
@@ -1106,7 +1111,7 @@ def snocEquiv (k d : ℕ) : ((Fin k → Fin d) × Fin d) ≃ (Fin (k + 1) → Fi
     funext i
     by_cases h : i.1 < k
     · simp [h]
-    · simp only [h, ↓reduceDIte]; congr 1; apply Fin.ext; omega
+    · simp only [h, ↓reduceDIte]; exact congrArg f (Fin.ext (by dsimp; omega))
 
 /-- Projection onto `Sym^{k+1}(ℂ^d)` inside `(Fin k → Fin d) × Fin d`. -/
 def symProjNext (k d : ℕ) : Matrix ((Fin k → Fin d) × Fin d) ((Fin k → Fin d) × Fin d) ℂ :=

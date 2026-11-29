@@ -153,69 +153,61 @@ lemma bipartiteChoi_wbJL_wbJM_eq (d : ℕ) :
     intro P Q _ _; by_cases hP : P <;> by_cases hQ : Q <;> simp [hP, hQ]
   have hB0' : (if a0 = b0 ∧ i0 = j0 ∧ a1 = b1 ∧ i1 = j1 then (1 : ℂ) else 0) =
       (if a0 = b0 ∧ i0 = j0 then 1 else 0) * (if a1 = b1 ∧ i1 = j1 then 1 else 0) := by
-    rw [← hmul]; congr 1; tauto
+    rw [← hmul]; congr 1; exact propext (by tauto)
   have hB5' : (if a0 = b0 ∧ i0 = j0 ∧ a1 = i1 ∧ b1 = j1 then (1 : ℂ) else 0) =
       (if a0 = b0 ∧ i0 = j0 then 1 else 0) * (if a1 = i1 ∧ b1 = j1 then 1 else 0) := by
-    rw [← hmul]; congr 1; tauto
+    rw [← hmul]; congr 1; exact propext (by tauto)
   have hB14' : (if a0 = j0 ∧ i0 = b0 ∧ a1 = b1 ∧ i1 = j1 then (1 : ℂ) else 0) =
       (if a0 = j0 ∧ i0 = b0 then 1 else 0) * (if a1 = b1 ∧ i1 = j1 then 1 else 0) := by
-    rw [← hmul]; congr 1; tauto
+    rw [← hmul]; congr 1; exact propext (by tauto)
   have hB16' : (if a0 = j0 ∧ i0 = b0 ∧ a1 = i1 ∧ b1 = j1 then (1 : ℂ) else 0) =
       (if a0 = j0 ∧ i0 = b0 then 1 else 0) * (if a1 = i1 ∧ b1 = j1 then 1 else 0) := by
-    rw [← hmul]; congr 1; tauto
+    rw [← hmul]; congr 1; exact propext (by tauto)
   rw [hB0', hB5', hB14', hB16']
   ring
 
 /-- Exact partial-transpose conjugation identity for `wbOp dual31 (perm24 k)`. -/
+lemma perm24_ptConj_noInv (k : Fin 24) :
+    swap01 * perm24 k * swap01 = perm24 (invIdx24 (ptConjIdx24 k)) := by
+  have h1 := perm24_ptConj k
+  have h2 := perm24_inv (ptConjIdx24 k)
+  rw [← h2, ← h1]
+  ext m
+  simp [swap01, mul_inv_rev, mul_assoc]
+
 lemma partialTransposeIn_wbOp_eq (d : ℕ) (k : Fin 24) :
     (partialTransposeIn ((wbOp (d := d) dual31 (perm24 k)).submatrix (e4Equiv d) (e4Equiv d))) =
-      ((wbOp (d := d) dual31 (perm24 (ptConjIdx24 k))).submatrix
+      ((wbOp (d := d) dual31 (perm24 (invIdx24 (ptConjIdx24 k)))).submatrix
         (fun x : (Fin d × Fin d) × (Fin d × Fin d) => ![x.1.2, x.1.1, x.2.1, x.2.2])
         (fun x : (Fin d × Fin d) × (Fin d × Fin d) => ![x.1.2, x.1.1, x.2.1, x.2.2])) := by
   ext ⟨⟨a0, a1⟩, ⟨i0, i1⟩⟩ ⟨⟨b0, b1⟩, ⟨j0, j1⟩⟩
   simp only [partialTransposeIn, Matrix.submatrix, Matrix.of_apply, wbOp, e4Equiv, Equiv.coe_fn_mk,
-    ← perm24_ptConj k]
-  have hiff :
-      (∀ m : Fin 4,
-        (if dual31 m then (![b0, b1, i0, i1] : Fin 4 → Fin d) m else ![a0, a1, j0, j1] m) =
-        (if dual31 (perm24 k m) then ![a0, a1, j0, j1] (perm24 k m) else ![b0, b1, i0, i1] (perm24 k m))) ↔
-      (∀ m : Fin 4,
-        (if dual31 m then (![b1, b0, j0, j1] : Fin 4 → Fin d) m else ![a1, a0, i0, i1] m) =
-        (if dual31 ((swap01 * (perm24 k)⁻¹ * swap01) m) then
-          ![a1, a0, i0, i1] ((swap01 * (perm24 k)⁻¹ * swap01) m)
-         else ![b1, b0, j0, j1] ((swap01 * (perm24 k)⁻¹ * swap01) m))) := by
-    have hsideA : ∀ m : Fin 4,
-        (if dual31 m then (![b1, b0, j0, j1] : Fin 4 → Fin d) m else ![a1, a0, i0, i1] m) =
-        (if dual31 (swap01 m) then ![a0, a1, j0, j1] (swap01 m) else ![b0, b1, i0, i1] (swap01 m)) := by
-      intro m; fin_cases m <;> simp [dual31, swap01, Equiv.swap_apply_def]
-    have hsideB : ∀ m : Fin 4,
-        (if dual31 m then (![a1, a0, i0, i1] : Fin 4 → Fin d) m else ![b1, b0, j0, j1] m) =
-        (if dual31 (swap01 m) then ![b0, b1, i0, i1] (swap01 m) else ![a0, a1, j0, j1] (swap01 m)) := by
-      intro m; fin_cases m <;> simp [dual31, swap01, Equiv.swap_apply_def]
-    constructor
-    · intro h m
-      rw [hsideA m, hsideB]
-      have hsw : swap01 ((swap01 * (perm24 k)⁻¹ * swap01) m) = (perm24 k)⁻¹ (swap01 m) := by
-        simp [swap01]
-      rw [hsw]
-      have hm := h ((perm24 k)⁻¹ (swap01 m))
-      rw [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at hm
-      exact hm.symm
-    · intro h m
-      have hm := h (swap01 (perm24 k m))
-      rw [hsideA, hsideB] at hm
-      have h1 : swap01 (swap01 (perm24 k m)) = perm24 k m := by simp [swap01]
-      have h2 : swap01 ((swap01 * (perm24 k)⁻¹ * swap01) (swap01 (perm24 k m))) = m := by
-        simp [swap01]
-      rw [h1, h2] at hm
-      exact hm.symm
-  by_cases h1 : ∀ m : Fin 4,
-      (if dual31 m then (![b0, b1, i0, i1] : Fin 4 → Fin d) m else ![a0, a1, j0, j1] m) =
-      (if dual31 (perm24 k m) then ![a0, a1, j0, j1] (perm24 k m) else ![b0, b1, i0, i1] (perm24 k m))
-  · have h2 := hiff.mp h1
-    simp only [h1, h2, ↓reduceIte]
-  · have h2 := mt hiff.mpr h1
-    simp only [h1, h2, ↓reduceIte]
+    ← perm24_ptConj_noInv k]
+  congr 1
+  apply propext
+  have hsideA : ∀ m : Fin 4,
+      (if dual31 m then (![b1, b0, j0, j1] : Fin 4 → Fin d) m else ![a1, a0, i0, i1] m) =
+      (if dual31 (swap01 m) then ![a0, a1, j0, j1] (swap01 m) else ![b0, b1, i0, i1] (swap01 m)) := by
+    intro m; fin_cases m <;> simp [dual31, swap01, Equiv.swap_apply_def]
+  have hsideB : ∀ m : Fin 4,
+      (if dual31 m then (![a1, a0, i0, i1] : Fin 4 → Fin d) m else ![b1, b0, j0, j1] m) =
+      (if dual31 (swap01 m) then ![b0, b1, i0, i1] (swap01 m) else ![a0, a1, j0, j1] (swap01 m)) := by
+    intro m; fin_cases m <;> simp [dual31, swap01, Equiv.swap_apply_def]
+  constructor
+  · intro h m
+    rw [hsideA m, hsideB]
+    have hsw : swap01 ((swap01 * perm24 k * swap01) m) = perm24 k (swap01 m) := by
+      simp [swap01]
+    rw [hsw]
+    exact h (swap01 m)
+  · intro h m
+    have hm := h (swap01 m)
+    rw [hsideA, hsideB] at hm
+    have h1 : swap01 (swap01 m) = m := by simp [swap01]
+    have h2 : swap01 ((swap01 * perm24 k * swap01) (swap01 m)) = perm24 k m := by
+      simp [swap01]
+    rw [h1, h2] at hm
+    exact hm
 
 /-- Contraction of `wbOp dual31 (perm24 k)` against `|Φ⁺_d⟩` on slots `0, 1`. -/
 def contractGroup (k : Fin 24) : Fin 6 :=
@@ -255,12 +247,12 @@ lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
       | (rcases hp with ⟨h1, h2, h3⟩
          try subst h1; try subst h2; try subst h3
          first
-         | (rw [Finset.sum_eq_single a0] <;> simp_all [eq_comm])
-         | (rw [Finset.sum_eq_single a1] <;> simp_all [eq_comm])
-         | (rw [Finset.sum_eq_single i0] <;> simp_all [eq_comm])
-         | (rw [Finset.sum_eq_single i1] <;> simp_all [eq_comm])
-         | (rw [Finset.sum_eq_single j0] <;> simp_all [eq_comm])
-         | (rw [Finset.sum_eq_single j1] <;> simp_all [eq_comm]))
+         | (rw [Finset.sum_eq_single a0] <;> simp_all [eq_comm]; done)
+         | (rw [Finset.sum_eq_single a1] <;> simp_all [eq_comm]; done)
+         | (rw [Finset.sum_eq_single i0] <;> simp_all [eq_comm]; done)
+         | (rw [Finset.sum_eq_single i1] <;> simp_all [eq_comm]; done)
+         | (rw [Finset.sum_eq_single j0] <;> simp_all [eq_comm]; done)
+         | (rw [Finset.sum_eq_single j1] <;> simp_all [eq_comm]; done))
   · simp only [hp, ↓reduceIte, mul_zero]
     fin_cases k <;>
     · dsimp [contractGroup, contractPred] at hp
