@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
 import ChallengeDefs
+import Mathlib.Analysis.Matrix.PosDef
 
 /-!
 # Section 2.1–2.2: Werner States, Partial Transposition, and Local Depolarizing Monotonicity
@@ -76,11 +77,11 @@ lemma kronMat_posSemidef {m₁ m₂ : Type*} [Fintype m₁] [Fintype m₂]
 lemma swapMatrix_isHermitian (d : ℕ) : (swapMatrix d).IsHermitian := by
   ext ⟨i, j⟩ ⟨i', j'⟩
   simp only [swapMatrix, Matrix.conjTranspose_apply, Matrix.of_apply]
-  split_ifs with h1 h2
-  · simp
-  · exfalso; exact h2 ⟨h1.2.symm, h1.1.symm⟩
-  · exfalso; exact h1 ⟨h2.2.symm, h2.1.symm⟩
-  · simp
+  by_cases h : i' = j ∧ j' = i
+  · have h' : i = j' ∧ j = i' := ⟨h.2.symm, h.1.symm⟩
+    simp [h, h']
+  · have h' : ¬(i = j' ∧ j = i') := fun ⟨h1, h2⟩ => h ⟨h2.symm, h1.symm⟩
+    simp [h, h']
 
 /-- `swapMatrix d` squares to the identity. -/
 lemma swapMatrix_sq (d : ℕ) : swapMatrix d * swapMatrix d = 1 := by
@@ -89,9 +90,8 @@ lemma swapMatrix_sq (d : ℕ) : swapMatrix d * swapMatrix d = 1 := by
   rw [Finset.sum_eq_single (j, i)]
   · simp [eq_comm, and_comm]
   · intro ⟨a, b⟩ _ hab
-    split_ifs with h1
-    · exfalso; apply hab; exact Prod.ext h1.2.symm h1.1.symm
-    · simp
+    have h1 : ¬(i = b ∧ j = a) := fun ⟨h1, h2⟩ => hab (Prod.ext h2.symm h1.symm)
+    simp [h1]
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- Trace of `swapMatrix d` equals `d`. -/
@@ -257,7 +257,7 @@ lemma wernerState_depolarize_eq (d : ℕ) (hd : 2 ≤ d) (αstar α : ℝ)
     · exact mul_nonpos_of_nonpos_of_nonneg hα_hi hds.le
     · exact hden_neg.le
   have ht1 : t ≤ 1 := by
-    rw [div_le_one_of_neg₀ hden_neg]
+    rw [div_le_iff_of_neg hden_neg]
     nlinarith
   refine ⟨ht0, ht1, ?_⟩
   have hd_ne : (d : ℂ) ≠ 0 := by exact_mod_cast (by linarith : (0 : ℝ) < d).ne'
@@ -275,6 +275,472 @@ lemma wernerState_depolarize_eq (d : ℕ) (hd : 2 ≤ d) (αstar α : ℝ)
   push_cast
   field_simp [hd_ne, hda_ne, hds_ne, hstar_ne, hd2a_ne, hd2s_ne]
   ring
+
+/-- Single-copy local depolarizing Kraus operator on Alice's side, indexed by
+`Option (Fin d × Fin d × Fin d × Fin d)`: `none` gives `√t I_d`, `some (i, a, _, _)` gives
+`(√(1-t) / d) |i⟩⟨a|`. -/
+def depolA (d : ℕ) (t : ℝ) :
+    Option (Fin d × Fin d × Fin d × Fin d) → Matrix (Fin d) (Fin d) ℂ
+  | none => ((Real.sqrt t : ℝ) : ℂ) • (1 : Matrix (Fin d) (Fin d) ℂ)
+  | some (i, a, _, _) =>
+      ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) •
+        Matrix.of fun r c => if r = i ∧ c = a then 1 else 0
+
+/-- Single-copy local depolarizing Kraus operator on Bob's side: `none` gives `I_d`,
+`some (_, _, j, b)` gives `|j⟩⟨b|`. -/
+def depolB (d : ℕ) :
+    Option (Fin d × Fin d × Fin d × Fin d) → Matrix (Fin d) (Fin d) ℂ
+  | none => (1 : Matrix (Fin d) (Fin d) ℂ)
+  | some (_, _, j, b) => Matrix.of fun r c => if r = j ∧ c = b then 1 else 0
+
+/-- Single-copy depolarizing Kraus operators are trace-preserving:
+`∑_s (depolA_sᴴ depolA_s) ⊗ (depolB_sᴴ depolB_s) = I_{d²}`. -/
+lemma depol_tp (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1) :
+    ∑ s : Option (Fin d × Fin d × Fin d × Fin d),
+      kronMat ((depolA d t s)ᴴ * depolA d t s) ((depolB d s)ᴴ * depolB d s) = 1 := by
+  have hd_pos : (0 : ℝ) < d := by positivity
+  have hd_ne : (d : ℂ) ≠ 0 := by exact_mod_cast hd_pos.ne'
+  ext ⟨r1, r2⟩ ⟨c1, c2⟩
+  rw [Fintype.sum_option]
+  simp only [Matrix.add_apply, Matrix.sum_apply, kronMat, Matrix.of_apply, Matrix.mul_apply,
+    Matrix.conjTranspose_apply, Matrix.smul_apply, smul_eq_mul, depolA, depolB, Matrix.one_apply,
+    Prod.mk.injEq, Complex.star_def, Complex.conj_ofReal]
+  have hnone :
+      (∑ x : Fin d, ((Real.sqrt t : ℝ) : ℂ) * (if x = r1 then 1 else 0) *
+        (((Real.sqrt t : ℝ) : ℂ) * (if x = c1 then 1 else 0))) *
+      (∑ x : Fin d, (if x = r2 then (1 : ℂ) else 0) * (if x = c2 then 1 else 0)) =
+      (t : ℂ) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) := by
+    have h1 : ∑ x : Fin d, ((Real.sqrt t : ℝ) : ℂ) * (if x = r1 then 1 else 0) *
+        (((Real.sqrt t : ℝ) : ℂ) * (if x = c1 then 1 else 0)) =
+        (t : ℂ) * (if r1 = c1 then 1 else 0) := by
+      rw [Finset.sum_eq_single r1]
+      · simp only [↓reduceIte, mul_one]
+        split_ifs with h
+        · rw [mul_one, ← Complex.ofReal_mul, Real.mul_self_sqrt ht0]
+        · ring
+      · intro x _ hxr; simp [hxr]
+      · intro h; exact absurd (Finset.mem_univ _) h
+    have h2 : ∑ x : Fin d, (if x = r2 then (1 : ℂ) else 0) * (if x = c2 then 1 else 0) =
+        if r2 = c2 then 1 else 0 := by
+      rw [Finset.sum_eq_single r2]
+      · simp
+      · intro x _ hxr; simp [hxr]
+      · intro h; exact absurd (Finset.mem_univ _) h
+    rw [h1, h2]
+    split_ifs <;> simp_all
+  have hsome :
+      ∑ p : Fin d × Fin d × Fin d × Fin d,
+        (∑ x : Fin d,
+          ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+            star (if x = p.1 ∧ r1 = p.2.1 then (1 : ℂ) else 0) *
+            (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+              (if x = p.1 ∧ c1 = p.2.1 then 1 else 0))) *
+        (∑ x : Fin d,
+          star (if x = p.2.2.1 ∧ r2 = p.2.2.2 then (1 : ℂ) else 0) *
+            (if x = p.2.2.1 ∧ c2 = p.2.2.2 then 1 else 0)) =
+      (1 - (t : ℂ)) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) := by
+    have hterm : ∀ p : Fin d × Fin d × Fin d × Fin d,
+        (∑ x : Fin d,
+          ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+            star (if x = p.1 ∧ r1 = p.2.1 then (1 : ℂ) else 0) *
+            (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+              (if x = p.1 ∧ c1 = p.2.1 then 1 else 0))) *
+        (∑ x : Fin d,
+          star (if x = p.2.2.1 ∧ r2 = p.2.2.2 then (1 : ℂ) else 0) *
+            (if x = p.2.2.1 ∧ c2 = p.2.2.2 then 1 else 0)) =
+        (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) *
+          (if r1 = p.2.1 ∧ c1 = p.2.1 ∧ r2 = p.2.2.2 ∧ c2 = p.2.2.2 then 1 else 0) := by
+      rintro ⟨i, a, j, b⟩
+      have hA : ∑ x : Fin d,
+          ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+            star (if x = i ∧ r1 = a then (1 : ℂ) else 0) *
+            (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+              (if x = i ∧ c1 = a then 1 else 0)) =
+          (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) * (if r1 = a ∧ c1 = a then 1 else 0) := by
+        rw [Finset.sum_eq_single i]
+        · simp only [true_and]
+          split_ifs with h1 h2
+          · simp only [star_one, mul_one, ← Complex.ofReal_mul]
+            congr 1
+            rw [div_mul_div_comm, Real.mul_self_sqrt (by linarith), sq]
+          · simp_all
+          · simp_all
+          · simp_all
+        · intro x _ hxi; simp [hxi]
+        · intro h; exact absurd (Finset.mem_univ _) h
+      have hB : ∑ x : Fin d,
+          star (if x = j ∧ r2 = b then (1 : ℂ) else 0) *
+            (if x = j ∧ c2 = b then 1 else 0) =
+          if r2 = b ∧ c2 = b then 1 else 0 := by
+        rw [Finset.sum_eq_single j]
+        · simp only [true_and]
+          split_ifs <;> simp_all
+        · intro x _ hxj; simp [hxj]
+        · intro h; exact absurd (Finset.mem_univ _) h
+      rw [hA, hB]
+      split_ifs <;> simp_all
+    simp_rw [hterm]
+    rw [← Finset.mul_sum]
+    simp only [Fintype.sum_prod_type]
+    have hcnt : ∑ _i : Fin d, ∑ a : Fin d, ∑ _j : Fin d, ∑ b : Fin d,
+        (if r1 = a ∧ c1 = a ∧ r2 = b ∧ c2 = b then (1 : ℂ) else 0) =
+        (d : ℂ) ^ 2 * (if r1 = c1 ∧ r2 = c2 then 1 else 0) := by
+      have hinner : ∀ a : Fin d, ∑ _j : Fin d, ∑ b : Fin d,
+          (if r1 = a ∧ c1 = a ∧ r2 = b ∧ c2 = b then (1 : ℂ) else 0) =
+          (d : ℂ) * (if r1 = a ∧ c1 = a ∧ r2 = c2 then 1 else 0) := by
+        intro a
+        have hb : ∑ b : Fin d, (if r1 = a ∧ c1 = a ∧ r2 = b ∧ c2 = b then (1 : ℂ) else 0) =
+            if r1 = a ∧ c1 = a ∧ r2 = c2 then 1 else 0 := by
+          rw [Finset.sum_eq_single r2]
+          · by_cases h : r1 = a ∧ c1 = a ∧ r2 = c2
+            · simp [h, h.2.2.symm]
+            · simp only [h, ↓reduceIte]
+              split_ifs with h'
+              · exfalso; exact h ⟨h'.1, h'.2.1, h'.2.2.2.symm⟩
+              · rfl
+          · intro b _ hbr; simp [Ne.symm hbr]
+          · intro h; exact absurd (Finset.mem_univ _) h
+        simp [hb]
+      simp_rw [hinner]
+      have ha : ∑ a : Fin d, (d : ℂ) * (if r1 = a ∧ c1 = a ∧ r2 = c2 then (1 : ℂ) else 0) =
+          (d : ℂ) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) := by
+        rw [← Finset.mul_sum, Finset.sum_eq_single r1]
+        · by_cases h : r1 = c1 ∧ r2 = c2
+          · simp [h, h.1.symm]
+          · simp only [h, ↓reduceIte]
+            split_ifs with h'
+            · exfalso; exact h ⟨h'.2.1.symm, h'.2.2⟩
+            · rfl
+        · intro a _ har; simp [Ne.symm har]
+        · intro h; exact absurd (Finset.mem_univ _) h
+      simp [ha, sq]
+    rw [hcnt]
+    push_cast
+    field_simp [hd_ne]
+  have htot : (t : ℂ) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) +
+      (1 - (t : ℂ)) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) =
+      if r1 = c1 ∧ r2 = c2 then 1 else 0 := by ring
+  simpa [hnone, hsome] using htot
+
+/-- Single-copy depolarizing channel maps any unit-trace matrix `X` to `t X + ((1-t)/d²) I_{d²}`. -/
+lemma depol_apply (d : ℕ) (hd : 1 ≤ d) (t : ℝ) (ht0 : 0 ≤ t) (ht1 : t ≤ 1)
+    (X : Matrix (Fin d × Fin d) (Fin d × Fin d) ℂ) (hX : X.trace = 1) :
+    ∑ s : Option (Fin d × Fin d × Fin d × Fin d),
+      kronMat (depolA d t s) (depolB d s) * X * (kronMat (depolA d t s) (depolB d s))ᴴ =
+      (t : ℂ) • X + (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) • 1 := by
+  ext ⟨r1, r2⟩ ⟨c1, c2⟩
+  rw [Fintype.sum_option]
+  simp only [Matrix.add_apply, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul,
+    Matrix.mul_apply, Matrix.conjTranspose_apply, kronMat, Matrix.of_apply, depolA, depolB,
+    Matrix.one_apply, Prod.mk.injEq, Complex.star_def, Complex.conj_ofReal]
+  have hnone :
+      ∑ x : Fin d × Fin d,
+        (∑ y : Fin d × Fin d,
+          (((Real.sqrt t : ℝ) : ℂ) * (if r1 = y.1 then 1 else 0) *
+            (if r2 = y.2 then 1 else 0)) * X y x) *
+        (((Real.sqrt t : ℝ) : ℂ) * (if c1 = x.1 then 1 else 0) *
+          (if c2 = x.2 then 1 else 0)) =
+      (t : ℂ) * X (r1, r2) (c1, c2) := by
+    rw [Finset.sum_eq_single (c1, c2)]
+    · rw [Finset.sum_eq_single (r1, r2)]
+      · simp only [↓reduceIte, mul_one]
+        have hsq : ((Real.sqrt t : ℝ) : ℂ) * ((Real.sqrt t : ℝ) : ℂ) = (t : ℂ) := by
+          rw [← Complex.ofReal_mul, Real.mul_self_sqrt ht0]
+        calc
+          ((Real.sqrt t : ℝ) : ℂ) * X (r1, r2) (c1, c2) * ((Real.sqrt t : ℝ) : ℂ)
+              = (((Real.sqrt t : ℝ) : ℂ) * ((Real.sqrt t : ℝ) : ℂ)) * X (r1, r2) (c1, c2) := by ring
+          _ = (t : ℂ) * X (r1, r2) (c1, c2) := by rw [hsq]
+      · intro ⟨y1, y2⟩ _ hy
+        by_cases h1 : r1 = y1
+        · have h2 : r2 ≠ y2 := fun h2 => hy (Prod.ext h1.symm h2.symm)
+          simp [h2]
+        · simp [h1]
+      · intro h; exact absurd (Finset.mem_univ _) h
+    · intro ⟨x1, x2⟩ _ hx
+      by_cases h1 : c1 = x1
+      · have h2 : c2 ≠ x2 := fun h2 => hx (Prod.ext h1.symm h2.symm)
+        simp [h2]
+      · simp [h1]
+    · intro h; exact absurd (Finset.mem_univ _) h
+  have hsome :
+      ∑ p : Fin d × Fin d × Fin d × Fin d,
+        ∑ x : Fin d × Fin d,
+          (∑ y : Fin d × Fin d,
+            (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+              (if r1 = p.1 ∧ y.1 = p.2.1 then 1 else 0) *
+              (if r2 = p.2.2.1 ∧ y.2 = p.2.2.2 then 1 else 0)) * X y x) *
+          (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+            star (if c1 = p.1 ∧ x.1 = p.2.1 then (1 : ℂ) else 0) *
+            star (if c2 = p.2.2.1 ∧ x.2 = p.2.2.2 then (1 : ℂ) else 0)) =
+      (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) * (if r1 = c1 ∧ r2 = c2 then 1 else 0) := by
+    have hterm : ∀ p : Fin d × Fin d × Fin d × Fin d,
+        ∑ x : Fin d × Fin d,
+          (∑ y : Fin d × Fin d,
+            (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+              (if r1 = p.1 ∧ y.1 = p.2.1 then 1 else 0) *
+              (if r2 = p.2.2.1 ∧ y.2 = p.2.2.2 then 1 else 0)) * X y x) *
+          (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+            star (if c1 = p.1 ∧ x.1 = p.2.1 then (1 : ℂ) else 0) *
+            star (if c2 = p.2.2.1 ∧ x.2 = p.2.2.2 then (1 : ℂ) else 0)) =
+        (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) *
+          (if r1 = p.1 ∧ c1 = p.1 ∧ r2 = p.2.2.1 ∧ c2 = p.2.2.1
+            then X (p.2.1, p.2.2.2) (p.2.1, p.2.2.2) else 0) := by
+      rintro ⟨i, a, j, b⟩
+      rw [Finset.sum_eq_single (a, b)]
+      · rw [Finset.sum_eq_single (a, b)]
+        · simp only [and_true]
+          have hsq : ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+              ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) =
+              (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) := by
+            rw [← Complex.ofReal_mul]; congr 1
+            rw [div_mul_div_comm, Real.mul_self_sqrt (by linarith), sq]
+          by_cases h : r1 = i ∧ c1 = i ∧ r2 = j ∧ c2 = j
+          · simp only [h.1, h.2.1, h.2.2.1, h.2.2.2, ↓reduceIte, mul_one, star_one, and_self]
+            calc
+              ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) * X (a, b) (a, b) *
+                  ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ)
+                  = (((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ) *
+                      ((Real.sqrt (1 - t) / (d : ℝ) : ℝ) : ℂ)) * X (a, b) (a, b) := by ring
+              _ = (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) * X (a, b) (a, b) := by rw [hsq]
+          · simp only [h, ↓reduceIte, mul_zero]
+            by_cases h1 : r1 = i
+            · by_cases h2 : c1 = i
+              · by_cases h3 : r2 = j
+                · have h4 : c2 ≠ j := fun h4 => h ⟨h1, h2, h3, h4⟩
+                  simp [h4]
+                · simp [h3]
+              · simp [h2]
+            · simp [h1]
+        · intro ⟨y1, y2⟩ _ hy
+          by_cases h1 : y1 = a
+          · have h2 : y2 ≠ b := fun h2 => hy (Prod.ext h1 h2)
+            simp [h2]
+          · simp [h1]
+        · intro h; exact absurd (Finset.mem_univ _) h
+      · intro ⟨x1, x2⟩ _ hx
+        by_cases h1 : x1 = a
+        · have h2 : x2 ≠ b := fun h2 => hx (Prod.ext h1 h2)
+          simp [h2]
+        · simp [h1]
+      · intro h; exact absurd (Finset.mem_univ _) h
+    simp_rw [hterm]
+    rw [← Finset.mul_sum]
+    congr 1
+    simp only [Fintype.sum_prod_type]
+    rw [Finset.sum_eq_single r1]
+    · simp only [true_and]
+      have htr : ∑ a : Fin d, ∑ j : Fin d, ∑ b : Fin d,
+          (if c1 = r1 ∧ r2 = j ∧ c2 = j then X (a, b) (a, b) else 0) =
+          if r1 = c1 ∧ r2 = c2 then X.trace else 0 := by
+        by_cases h : r1 = c1 ∧ r2 = c2
+        · simp only [h, ↓reduceIte, h.1.symm, true_and]
+          have hinner : ∀ a : Fin d, ∑ j : Fin d, ∑ b : Fin d,
+              (if r2 = j ∧ c2 = j then X (a, b) (a, b) else 0) =
+              ∑ b : Fin d, X (a, b) (a, b) := by
+            intro a
+            rw [Finset.sum_eq_single r2]
+            · simp [h.2]
+            · intro j _ hj; simp [Ne.symm hj]
+            · intro h'; exact absurd (Finset.mem_univ _) h'
+          simp_rw [hinner]
+          rw [← Fintype.sum_prod_type]
+          rfl
+        · simp only [h, ↓reduceIte]
+          apply Finset.sum_eq_zero; intro a _
+          apply Finset.sum_eq_zero; intro j _
+          apply Finset.sum_eq_zero; intro b _
+          split_ifs with h'
+          · exfalso; exact h ⟨h'.1.symm, h'.2.1.trans h'.2.2.symm⟩
+          · rfl
+      rw [htr, hX]
+    · intro i _ hi
+      apply Finset.sum_eq_zero; intro a _
+      apply Finset.sum_eq_zero; intro j _
+      apply Finset.sum_eq_zero; intro b _
+      simp [Ne.symm hi]
+    · intro h; exact absurd (Finset.mem_univ _) h
+  rw [hnone, hsome]
+
+/-- **Lemma 2.4 (Local Depolarizing Monotonicity)**.
+If `ρ(d, α_*)` satisfies a universal separable Bell-fidelity bound `c` for all `n ≥ 1`,
+then `ρ(d, α)` satisfies the exact same bound `c` for every `α ∈ [α_*, 0]`. -/
+lemma lemma_2_4_depolarizing_monotonicity (d : ℕ) (hd : 2 ≤ d) (αstar α c : ℝ)
+    (hlo : -1 ≤ αstar) (hstar_neg : αstar < 0)
+    (hα_lo : αstar ≤ α) (hα_hi : α ≤ 0)
+    (hbound : ∀ (n : ℕ), 1 ≤ n → ∀ (E : SeparableOp d n),
+      0 < (applySeparableOp E (tensorPower n (wernerState d αstar))).trace.re →
+      ∀ (ψ : Fin 2 × Fin 2 → ℂ), IsMaxEntangledTwoQubit ψ →
+        bellFidelity ψ
+          (((applySeparableOp E (tensorPower n (wernerState d αstar))).trace)⁻¹ •
+            applySeparableOp E (tensorPower n (wernerState d αstar))) ≤ c) :
+    ∀ (n : ℕ), 1 ≤ n → ∀ (E : SeparableOp d n),
+      0 < (applySeparableOp E (tensorPower n (wernerState d α))).trace.re →
+      ∀ (ψ : Fin 2 × Fin 2 → ℂ), IsMaxEntangledTwoQubit ψ →
+        bellFidelity ψ
+          (((applySeparableOp E (tensorPower n (wernerState d α))).trace)⁻¹ •
+            applySeparableOp E (tensorPower n (wernerState d α))) ≤ c := by
+  have ⟨ht0, ht1, hmix⟩ := wernerState_depolarize_eq d hd αstar α hlo hstar_neg hα_lo hα_hi
+  set t : ℝ := α * ((d : ℝ) + αstar) / (αstar * ((d : ℝ) + α))
+  intro n hn E htr ψ hψ
+  -- Build the `n`-copy local depolarizing Kraus operators `Λ_t^{⊗ n}` and compose with `E`
+  let S := Fin n → Option (Fin d × Fin d × Fin d × Fin d)
+  let LA (s : S) : Matrix (Fin n → Fin d) (Fin n → Fin d) ℂ :=
+    Matrix.of fun a a' => ∏ k : Fin n, depolA d t (s k) (a k) (a' k)
+  let LB (s : S) : Matrix (Fin n → Fin d) (Fin n → Fin d) ℂ :=
+    Matrix.of fun b b' => ∏ k : Fin n, depolB d (s k) (b k) (b' k)
+  have htp_n : ∑ s : S, kronMat ((LA s)ᴴ * LA s) ((LB s)ᴴ * LB s) = 1 := by
+    ext ⟨a, b⟩ ⟨a', b'⟩
+    simp only [Matrix.sum_apply, kronMat, Matrix.of_apply, Matrix.mul_apply,
+      Matrix.conjTranspose_apply, Matrix.one_apply, Prod.mk.injEq, LA, LB]
+    have hprod_eq : ∀ s : S,
+        (∑ x : Fin n → Fin d, star (∏ k : Fin n, depolA d t (s k) (x k) (a k)) *
+          ∏ k : Fin n, depolA d t (s k) (x k) (a' k)) *
+        (∑ y : Fin n → Fin d, star (∏ k : Fin n, depolB d (s k) (y k) (b k)) *
+          ∏ k : Fin n, depolB d (s k) (y k) (b' k)) =
+        ∏ k : Fin n,
+          (kronMat ((depolA d t (s k))ᴴ * depolA d t (s k))
+                   ((depolB d (s k))ᴴ * depolB d (s k))) (a k, b k) (a' k, b' k) := by
+      intro s
+      have hA : ∑ x : Fin n → Fin d, star (∏ k : Fin n, depolA d t (s k) (x k) (a k)) *
+          ∏ k : Fin n, depolA d t (s k) (x k) (a' k) =
+          ∏ k : Fin n, ∑ x : Fin d, star (depolA d t (s k) x (a k)) * depolA d t (s k) x (a' k) := by
+        simp_rw [star_prod, ← Finset.prod_mul_distrib]
+        exact (Fintype.prod_sum (fun k x => star (depolA d t (s k) x (a k)) *
+          depolA d t (s k) x (a' k))).symm
+      have hB : ∑ y : Fin n → Fin d, star (∏ k : Fin n, depolB d (s k) (y k) (b k)) *
+          ∏ k : Fin n, depolB d (s k) (y k) (b' k) =
+          ∏ k : Fin n, ∑ y : Fin d, star (depolB d (s k) y (b k)) * depolB d (s k) y (b' k) := by
+        simp_rw [star_prod, ← Finset.prod_mul_distrib]
+        exact (Fintype.prod_sum (fun k y => star (depolB d (s k) y (b k)) *
+          depolB d (s k) y (b' k))).symm
+      rw [hA, hB, ← Finset.prod_mul_distrib]
+      rfl
+    simp_rw [hprod_eq]
+    rw [← Fintype.prod_sum]
+    have h1 := depol_tp d (by omega) t ht0 ht1
+    have hfactor : ∀ k : Fin n,
+        ∑ u : Option (Fin d × Fin d × Fin d × Fin d),
+          (kronMat ((depolA d t u)ᴴ * depolA d t u) ((depolB d u)ᴴ * depolB d u))
+            (a k, b k) (a' k, b' k) =
+        if a k = a' k ∧ b k = b' k then 1 else 0 := by
+      intro k
+      have hk := congr_fun (congr_fun h1 (a k, b k)) (a' k, b' k)
+      simpa [Matrix.sum_apply, Matrix.one_apply, Prod.mk.injEq] using hk
+    simp_rw [hfactor]
+    by_cases hab : a = a' ∧ b = b'
+    · simp [hab]
+    · simp only [hab, ↓reduceIte]
+      have hex : ∃ k : Fin n, ¬(a k = a' k ∧ b k = b' k) := by
+        by_contra hall; push_neg at hall
+        exact hab ⟨funext fun k => (hall k).1, funext fun k => (hall k).2⟩
+      rcases hex with ⟨k, hk⟩
+      exact Finset.prod_eq_zero (Finset.mem_univ k) (by simp [hk])
+  have happly_n :
+      ∑ s : S, kronMat (LA s) (LB s) * tensorPower n (wernerState d αstar) *
+        (kronMat (LA s) (LB s))ᴴ = tensorPower n (wernerState d α) := by
+    ext ⟨a, b⟩ ⟨a', b'⟩
+    simp only [Matrix.sum_apply, Matrix.mul_apply, Matrix.conjTranspose_apply, kronMat,
+      Matrix.of_apply, tensorPower, LA, LB]
+    have hterm : ∀ s : S,
+        ∑ x : (Fin n → Fin d) × (Fin n → Fin d),
+          (∑ y : (Fin n → Fin d) × (Fin n → Fin d),
+            ((∏ k, depolA d t (s k) (a k) (y.1 k)) * (∏ k, depolB d (s k) (b k) (y.2 k))) *
+              ∏ k, wernerState d αstar (y.1 k, y.2 k) (x.1 k, x.2 k)) *
+          star ((∏ k, depolA d t (s k) (a' k) (x.1 k)) * (∏ k, depolB d (s k) (b' k) (x.2 k))) =
+        ∏ k : Fin n,
+          (kronMat (depolA d t (s k)) (depolB d (s k)) * wernerState d αstar *
+            (kronMat (depolA d t (s k)) (depolB d (s k)))ᴴ) (a k, b k) (a' k, b' k) := by
+      intro s
+      have heq_y : ∀ x : (Fin n → Fin d) × (Fin n → Fin d),
+          ∑ y : (Fin n → Fin d) × (Fin n → Fin d),
+            ((∏ k, depolA d t (s k) (a k) (y.1 k)) * (∏ k, depolB d (s k) (b k) (y.2 k))) *
+              ∏ k, wernerState d αstar (y.1 k, y.2 k) (x.1 k, x.2 k) =
+          ∏ k : Fin n, ∑ yk : Fin d × Fin d,
+            depolA d t (s k) (a k) yk.1 * depolB d (s k) (b k) yk.2 *
+              wernerState d αstar yk (x.1 k, x.2 k) := by
+        intro x
+        let e : ((Fin n → Fin d) × (Fin n → Fin d)) ≃ (Fin n → Fin d × Fin d) :=
+          { toFun := fun p k => (p.1 k, p.2 k)
+            invFun := fun f => (fun k => (f k).1, fun k => (f k).2)
+            left_inv := fun _ => rfl
+            right_inv := fun _ => rfl }
+        rw [← Equiv.sum_comp e.symm]
+        simp_rw [← Finset.prod_mul_distrib]
+        exact (Fintype.prod_sum (fun k (yk : Fin d × Fin d) =>
+          depolA d t (s k) (a k) yk.1 * depolB d (s k) (b k) yk.2 *
+            wernerState d αstar yk (x.1 k, x.2 k))).symm
+      simp_rw [heq_y]
+      let e : ((Fin n → Fin d) × (Fin n → Fin d)) ≃ (Fin n → Fin d × Fin d) :=
+        { toFun := fun p k => (p.1 k, p.2 k)
+          invFun := fun f => (fun k => (f k).1, fun k => (f k).2)
+          left_inv := fun _ => rfl
+          right_inv := fun _ => rfl }
+      rw [← Equiv.sum_comp e.symm]
+      simp_rw [star_mul', star_prod, ← Finset.prod_mul_distrib]
+      rw [← Fintype.prod_sum]
+      congr 1; ext k
+      simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, kronMat, Matrix.of_apply]
+      congr 1; ext xk; ring
+    simp_rw [hterm]
+    rw [← Fintype.prod_sum]
+    have h1 := depol_apply d (by omega) t ht0 ht1 (wernerState d αstar)
+      (wernerState_trace d hd αstar hlo)
+    rw [← hmix] at h1
+    congr 1; ext k
+    have hk := congr_fun (congr_fun h1 (a k, b k)) (a' k, b' k)
+    simpa [Matrix.sum_apply] using hk
+  -- Package `E' = E ∘ Λ_t^{⊗ n}` as a `SeparableOp d n`
+  let eIdx := Fintype.equivFin (Fin E.m × S)
+  let E' : SeparableOp d n :=
+    { m := Fintype.card (Fin E.m × S)
+      A := fun i => E.A (eIdx.symm i).1 * LA (eIdx.symm i).2
+      B := fun i => E.B (eIdx.symm i).1 * LB (eIdx.symm i).2
+      traceNonIncreasing := by
+        have hsum_eq :
+            ∑ i : Fin (Fintype.card (Fin E.m × S)),
+              kronMat ((E.A (eIdx.symm i).1 * LA (eIdx.symm i).2)ᴴ *
+                        (E.A (eIdx.symm i).1 * LA (eIdx.symm i).2))
+                      ((E.B (eIdx.symm i).1 * LB (eIdx.symm i).2)ᴴ *
+                        (E.B (eIdx.symm i).1 * LB (eIdx.symm i).2)) =
+            ∑ s : S, (kronMat (LA s) (LB s))ᴴ *
+              (∑ r : Fin E.m, kronMat ((E.A r)ᴴ * E.A r) ((E.B r)ᴴ * E.B r)) *
+              kronMat (LA s) (LB s) := by
+          rw [Equiv.sum_comp eIdx.symm, Fintype.sum_prod_type_right]
+          congr 1; ext s
+          rw [Matrix.mul_sum, Matrix.sum_mul]
+          congr 1; ext r
+          simp only [Matrix.conjTranspose_mul, kronMat_conjTranspose, kronMat_mul, Matrix.mul_assoc]
+        have hdiff :
+            (1 : Matrix ((Fin n → Fin d) × (Fin n → Fin d))
+                        ((Fin n → Fin d) × (Fin n → Fin d)) ℂ) -
+              ∑ i : Fin (Fintype.card (Fin E.m × S)),
+                kronMat ((E.A (eIdx.symm i).1 * LA (eIdx.symm i).2)ᴴ *
+                          (E.A (eIdx.symm i).1 * LA (eIdx.symm i).2))
+                        ((E.B (eIdx.symm i).1 * LB (eIdx.symm i).2)ᴴ *
+                          (E.B (eIdx.symm i).1 * LB (eIdx.symm i).2)) =
+            ∑ s : S, (kronMat (LA s) (LB s))ᴴ *
+              ((1 : Matrix _ _ ℂ) -
+                ∑ r : Fin E.m, kronMat ((E.A r)ᴴ * E.A r) ((E.B r)ᴴ * E.B r)) *
+              kronMat (LA s) (LB s) := by
+          rw [hsum_eq, ← htp_n]
+          rw [← Finset.sum_sub_distrib]
+          congr 1; ext s
+          rw [mul_sub, sub_mul, mul_one, ← kronMat_conjTranspose, kronMat_mul]
+        rw [hdiff]
+        refine Finset.sum_induction _ (fun M => M.PosSemidef)
+          (fun _ _ ha hb => ha.add hb) Matrix.PosSemidef.zero (fun s _ => ?_)
+        simpa [Matrix.mul_assoc] using E.traceNonIncreasing.conjTranspose_mul_mul_same
+          (kronMat (LA s) (LB s)) }
+  have hE'_eq : applySeparableOp E' (tensorPower n (wernerState d αstar)) =
+      applySeparableOp E (tensorPower n (wernerState d α)) := by
+    simp only [applySeparableOp, E']
+    rw [Equiv.sum_comp eIdx.symm, Fintype.sum_prod_type]
+    congr 1; ext r
+    rw [← happly_n, Matrix.mul_sum, Matrix.sum_mul]
+    congr 1; ext s
+    simp only [kronMat_mul, Matrix.conjTranspose_mul, kronMat_conjTranspose, Matrix.mul_assoc]
+  rw [← hE'_eq] at htr ⊢
+  exact hbound n hn E' htr ψ hψ
 
 end Entanglement
 
