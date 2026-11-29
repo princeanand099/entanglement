@@ -27,15 +27,15 @@ private lemma symProjSingle_trace_pos (k d : ℕ) (hd : 0 < d) :
     have hre1 : (1 / (Nat.factorial k : ℂ)).re = 1 / (Nat.factorial k : ℝ) := by simp
     rw [him, hre1, zero_mul, sub_zero]
     congr 1
-    rw [Complex.re_sum, Finset.card_filter, Nat.cast_sum]
+    rw [Finset.card_filter, Nat.cast_sum]
     refine Finset.sum_congr rfl fun p _ => by split_ifs <;> simp
   have him : (symProjSingle k d).trace.im = 0 := by
     simp only [Matrix.trace, Matrix.diag_apply, symProjSingle, Matrix.smul_apply, Matrix.sum_apply,
       Matrix.of_apply, smul_eq_mul, Complex.im_sum, Complex.mul_im]
     apply Finset.sum_eq_zero; intro x _
     have h1 : (1 / (Nat.factorial k : ℂ)).im = 0 := by simp
-    have h2 : (∑ p : Equiv.Perm (Fin k), if ∀ i : Fin k, x i = x (p i) then (1 : ℂ) else 0).im = 0 := by
-      rw [Complex.im_sum]; apply Finset.sum_eq_zero; intro p _; split_ifs <;> simp
+    have h2 : ∑ p : Equiv.Perm (Fin k), (if ∀ i : Fin k, x i = x (p i) then (1 : ℂ) else 0).im = 0 := by
+      apply Finset.sum_eq_zero; intro p _; split_ifs <;> simp
     rw [h1, h2, mul_zero, zero_mul, add_zero]
   refine ⟨?_, him⟩
   rw [hre]
@@ -50,7 +50,10 @@ private lemma symProjSingle_trace_pos (k d : ℕ) (hd : 0 < d) :
     rw [hcard]
     have hne : (Nat.factorial k : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.factorial_ne_zero k)
     rw [one_div_mul_cancel hne]; norm_num
-  exact lt_of_lt_of_le hterm_pos (Finset.single_le_sum (fun x _ => by positivity) (Finset.mem_univ x0))
+  exact lt_of_lt_of_le hterm_pos (Finset.single_le_sum
+    (f := fun x : Fin k → Fin d => (1 / (Nat.factorial k : ℝ)) *
+      ((Finset.univ.filter (fun p : Equiv.Perm (Fin k) => ∀ i : Fin k, x i = x (p i))).card : ℝ))
+    (fun x _ => by positivity) (Finset.mem_univ x0))
 
 /-- Same-orbit relation for a permutation `p : Equiv.Perm (Fin k)`. -/
 private def sameOrbit {k : ℕ} (p : Equiv.Perm (Fin k)) (u v : Fin k) : Prop :=
@@ -118,7 +121,8 @@ private lemma sameOrbit_swap_iff {k : ℕ} (p : Equiv.Perm (Fin k)) {u v : Fin k
       change Equiv.swap u v (p' (((Equiv.swap u v * p') ^ (m - 1)) u)) = u
       rw [hq_lt (m - 1) (by omega)]
       have hp' : p' ((p' ^ (m - 1)) u) = (p' ^ m) u := by
-        conv_rhs => rw [h1, pow_succ']; rfl
+        conv_rhs => rw [h1, pow_succ']
+        rfl
       rw [hp', hm, Equiv.swap_apply_right]
     have hq_mod : ∀ r : ℕ, ((Equiv.swap u v * p') ^ r) u = ((Equiv.swap u v * p') ^ (r % m)) u := by
       intro r
@@ -170,7 +174,9 @@ private lemma sameOrbit_swap_iff {k : ℕ} (p : Equiv.Perm (Fin k)) {u v : Fin k
       rw [h1, pow_succ']
       change Equiv.swap u v (p (((Equiv.swap u v * p) ^ (m - 1)) u)) = v
       rw [hq_lt (m - 1) (by omega)]
-      have hp' : p ((p ^ (m - 1)) u) = (p ^ m) u := by conv_rhs => rw [h1, pow_succ']; rfl
+      have hp' : p ((p ^ (m - 1)) u) = (p ^ m) u := by
+        conv_rhs => rw [h1, pow_succ']
+        rfl
       rw [hp', hm.2, Equiv.swap_apply_left]
     exact hnq ⟨m, hq_m⟩
 
@@ -223,7 +229,9 @@ private lemma symProjSingle_singleCoord_trace (k d : ℕ) (hk : 0 < k) (hd : 0 <
         congr 1; refine Finset.sum_congr rfl fun p _ => ?_
         have hiff : (∀ r : Fin k, x r = x (p r)) ↔ (∀ r : Fin k, sw x r = sw x (p r)) :=
           ⟨fun h r => congr_arg (Equiv.swap c i) (h r), fun h r => (Equiv.swap c i).injective (h r)⟩
-        by_cases hp : ∀ r : Fin k, x r = x (p r) <;> simp [hp, hiff]
+        by_cases hp : ∀ r : Fin k, x r = x (p r)
+        · rw [if_pos hp, if_pos (hiff.mp hp)]
+        · rw [if_neg hp, if_neg (fun h => hp (hiff.mpr h))]
       · have hsw : sw x ⟨0, hk⟩ ≠ i := fun h => hx ((Equiv.swap c i).injective (by simpa [sw] using h))
         rw [if_neg hx, if_neg hsw]
     have hsum_all : ∑ c : Fin d, ∑ x : Fin k → Fin d,
@@ -275,7 +283,9 @@ private lemma symProjSingle_singleCoord_trace (k d : ℕ) (hk : 0 < k) (hd : 0 <
       have hlast := hp ((p ^ (m - 1)) ⟨0, hk⟩)
       have hpm : p ((p ^ (m - 1)) ⟨0, hk⟩) = ⟨0, hk⟩ := by
         have h1 : m = (m - 1) + 1 := (Nat.sub_add_cancel hm.1).symm
-        have : p ((p ^ (m - 1)) ⟨0, hk⟩) = (p ^ m) ⟨0, hk⟩ := by conv_rhs => rw [h1, pow_succ']; rfl
+        have : p ((p ^ (m - 1)) ⟨0, hk⟩) = (p ^ m) ⟨0, hk⟩ := by
+          conv_rhs => rw [h1, pow_succ']
+          rfl
         exact this.trans hm.2
       rw [hpm] at hlast; simp only [upd, ↓reduceIte] at hlast
       exact hij (hprev.symm.trans hlast)
@@ -292,7 +302,7 @@ private lemma symProjSingle_twoCoord_trace (k d : ℕ) (hk : 2 ≤ k) (hd : 0 < 
       ((symProjSingle k d).trace / ((d : ℂ) * ((d : ℂ) + 1))) := by
   let idx0 : Fin k := ⟨0, by omega⟩
   let idx1 : Fin k := ⟨1, by omega⟩
-  have h01 : idx0 ≠ idx1 := fun h => by have := congr_arg Fin.val h; omega
+  have h01 : idx0 ≠ idx1 := fun h => by have := congr_arg Fin.val h; dsimp [idx0, idx1] at this; omega
   let upd2 (x : Fin k → Fin d) (c0 c1 : Fin d) : Fin k → Fin d :=
     fun r => if r = idx0 then c0 else if r = idx1 then c1 else x r
   have hcol : ∀ x : Fin k → Fin d,
@@ -309,8 +319,11 @@ private lemma symProjSingle_twoCoord_trace (k d : ℕ) (hk : 2 ≤ k) (hd : 0 < 
           have h1 : r ≠ idx0 := fun h => hr0 (congr_arg Fin.val h)
           have h2 : r ≠ idx1 := fun h => hr1 (congr_arg Fin.val h)
           simp [upd2, h1, h2]
-        simp [hx, upd2, h01.symm, hrest]
-      · simp [hx]
+        have hcond : x idx0 = i0 ∧ x idx1 = i1 ∧ upd2 x j0 j1 idx0 = j0 ∧ upd2 x j0 j1 idx1 = j1 ∧
+            ∀ r : Fin k, r.1 ≠ 0 → r.1 ≠ 1 → x r = upd2 x j0 j1 r :=
+          ⟨hx.1, hx.2, by simp [upd2], by simp [upd2, h01.symm], hrest⟩
+        rw [if_pos hx, if_pos hcond, mul_one]
+      · rw [if_neg hx, if_neg (fun h => hx ⟨h.1, h.2.1⟩), mul_zero]
     · intro y _ hne
       have hnot : ¬ (x idx0 = i0 ∧ x idx1 = i1 ∧ y idx0 = j0 ∧ y idx1 = j1 ∧
           ∀ r : Fin k, r.1 ≠ 0 → r.1 ≠ 1 → x r = y r) := by
@@ -324,6 +337,10 @@ private lemma symProjSingle_twoCoord_trace (k d : ℕ) (hk : 2 ≤ k) (hd : 0 < 
             simp [upd2, h1, h2, (hrest r hr0 hr1).symm]
       simp [hnot]
     · intro h; exact absurd (Finset.mem_univ _) h
+  change ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
+    symProjSingle k d x y *
+      (if x idx0 = i0 ∧ x idx1 = i1 ∧ y idx0 = j0 ∧ y idx1 = j1 ∧
+          (∀ r : Fin k, r.1 ≠ 0 → r.1 ≠ 1 → x r = y r) then (1 : ℂ) else 0) = _
   simp_rw [hcol]
   let f (a b : Fin d) : ℂ :=
     ∑ x : Fin k → Fin d, if x idx0 = a ∧ x idx1 = b then symProjSingle k d x x else 0
@@ -525,7 +542,9 @@ private lemma symProjSingle_twoCoord_trace (k d : ℕ) (hk : 2 ≤ k) (hd : 0 < 
               · simp [h1, upd2, h01.symm, hx.1]
               · simp [upd2, h0, h1, Equiv.swap_apply_of_ne_of_ne h0 h1]
           simp only [Equiv.coe_mulLeft, Equiv.Perm.mul_apply]
-          by_cases hp : ∀ r : Fin k, x r = upd2 x i1 i0 (p r) <;> simp [hp, hiff]
+          by_cases hp : ∀ r : Fin k, x r = upd2 x i1 i0 (p r)
+          · rw [if_pos hp, if_pos (hiff.mp hp)]
+          · rw [if_neg hp, if_neg (fun h => hp (hiff.mpr h))]
         · rw [if_neg hx, if_neg hx]
       rw [hlhs]
       by_cases h01' : i0 = i1
@@ -630,6 +649,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
   have hdenom_r_pos : 0 < denom_r := by
     have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
     have hk2 : (2 : ℝ) ≤ k := by exact_mod_cast hk
+    have hdk_pos : (0 : ℝ) < (d : ℝ) + (k : ℝ) - 1 := by linarith
     dsimp only [denom_r]; positivity
   let α : ℝ := wernerParam (d : ℝ) (k : ℝ) (l1 : ℝ) (m1 : ℝ)
   have hwd_pos : 0 < (d : ℝ) ^ 2 + α * (d : ℝ) := by
@@ -684,7 +704,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
         have hc0 : cL0 = ((l1 : ℚ) : ℂ) * (1 / ((k : ℂ) + 1)) + (1 - 1 / ((k : ℂ) + 1)) := by
           simp only [cL0]; push_cast; field_simp [hkp1]; ring
         have hc1 : cL1 * (k : ℂ) = ((l1 : ℚ) : ℂ) * ((k : ℂ) / ((k : ℂ) + 1)) - ((k : ℂ) / ((k : ℂ) + 1)) := by
-          simp only [cL1]; push_cast; field_simp [hkp1]; ring
+          simp only [cL1]; push_cast; field_simp [hkp1]
         rw [hc0, hc1]; ring
       have hJM_val : symJM k d hk0 m1 (a0, i1) (b0, j1) =
           cM0 * P0 (finPowEquiv k d a0, i1) (finPowEquiv k d b0, j1) +
@@ -701,8 +721,10 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
         ∑ p : Equiv.Perm (Fin k), if ∀ i : Fin k, x i = y (p i) then (1 : ℂ) else 0) =
         (1 / (Nat.factorial k : ℂ)) *
         ∑ p : Equiv.Perm (Fin k), if ∀ i : Fin k, x i = y (p i) then (1 : ℂ) else 0 := by
-      simp only [star_mul', star_sum, Complex.star_def, map_div₀, map_one, map_natCast]
-      rw [mul_comm]; congr 1; refine Finset.sum_congr rfl fun p _ => by split_ifs <;> simp
+      rw [star_mul', mul_comm]
+      congr 1
+      · simp
+      · rw [star_sum]; refine Finset.sum_congr rfl fun p _ => by split_ifs <;> simp
     rw [hreal] at h; exact h
   have hI_val : ∀ i0 i1 j0 j1 : Fin d,
       ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d, P0 (x, i0) (y, j0) * P0 (x, i1) (y, j1) =
@@ -760,9 +782,22 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
             (if u ⟨0, hk0⟩ = b ∧ a = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then 1 else 0) *
             (symProjSingle k d v y * (if b = j0 then 1 else 0)) := by
       simp_rw [Finset.sum_mul]
-      rw [Finset.sum_comm]; refine Finset.sum_congr rfl fun _ _ => ?_
-      rw [Finset.sum_comm]; refine Finset.sum_congr rfl fun _ _ => ?_
-      rw [Finset.sum_comm]
+      trans ∑ v, ∑ u, ∑ b, ∑ a,
+          symProjSingle k d x u * (if i0 = a then (1 : ℂ) else 0) *
+            (if u ⟨0, hk0⟩ = b ∧ a = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then 1 else 0) *
+            (symProjSingle k d v y * (if b = j0 then 1 else 0))
+      · exact Finset.sum_congr rfl fun _ _ => Finset.sum_comm
+      trans ∑ u, ∑ v, ∑ b, ∑ a,
+          symProjSingle k d x u * (if i0 = a then (1 : ℂ) else 0) *
+            (if u ⟨0, hk0⟩ = b ∧ a = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then 1 else 0) *
+            (symProjSingle k d v y * (if b = j0 then 1 else 0))
+      · exact Finset.sum_comm
+      trans ∑ u, ∑ v, ∑ a, ∑ b,
+          symProjSingle k d x u * (if i0 = a then (1 : ℂ) else 0) *
+            (if u ⟨0, hk0⟩ = b ∧ a = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then 1 else 0) *
+            (symProjSingle k d v y * (if b = j0 then 1 else 0))
+      · exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => Finset.sum_comm
+      exact Finset.sum_congr rfl fun _ _ => Finset.sum_comm
     rw [h2]; simp_rw [h1]
   have hE_block : ∀ (x y : Fin k → Fin d) (i1 j1 : Fin d),
       (P0 * E0 * P0) (x, i1) (y, j1) =
@@ -802,9 +837,22 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
             (if u ⟨0, hk0⟩ = a ∧ v ⟨0, hk0⟩ = b ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then 1 else 0) *
             (symProjSingle k d v y * (if b = j1 then 1 else 0)) := by
       simp_rw [Finset.sum_mul]
-      rw [Finset.sum_comm]; refine Finset.sum_congr rfl fun _ _ => ?_
-      rw [Finset.sum_comm]; refine Finset.sum_congr rfl fun _ _ => ?_
-      rw [Finset.sum_comm]
+      trans ∑ v, ∑ u, ∑ b, ∑ a,
+          symProjSingle k d x u * (if i1 = a then (1 : ℂ) else 0) *
+            (if u ⟨0, hk0⟩ = a ∧ v ⟨0, hk0⟩ = b ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then 1 else 0) *
+            (symProjSingle k d v y * (if b = j1 then 1 else 0))
+      · exact Finset.sum_congr rfl fun _ _ => Finset.sum_comm
+      trans ∑ u, ∑ v, ∑ b, ∑ a,
+          symProjSingle k d x u * (if i1 = a then (1 : ℂ) else 0) *
+            (if u ⟨0, hk0⟩ = a ∧ v ⟨0, hk0⟩ = b ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then 1 else 0) *
+            (symProjSingle k d v y * (if b = j1 then 1 else 0))
+      · exact Finset.sum_comm
+      trans ∑ u, ∑ v, ∑ a, ∑ b,
+          symProjSingle k d x u * (if i1 = a then (1 : ℂ) else 0) *
+            (if u ⟨0, hk0⟩ = a ∧ v ⟨0, hk0⟩ = b ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then 1 else 0) *
+            (symProjSingle k d v y * (if b = j1 then 1 else 0))
+      · exact Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => Finset.sum_comm
+      exact Finset.sum_congr rfl fun _ _ => Finset.sum_comm
     rw [h2]; simp_rw [h1]
   have hS_val : ∀ i0 i1 j0 j1 : Fin d,
       ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d, (P0 * S0 * P0) (x, i0) (y, j0) * P0 (x, i1) (y, j1) =
@@ -812,7 +860,8 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
     intro i0 i1 j0 j1
     by_cases h1 : i1 = j1
     · subst h1
-      simp only [hS_block, P0, kronMat, Matrix.of_apply, Matrix.one_apply, ↓reduceIte, mul_one]
+      simp_rw [hS_block]
+      simp only [P0, kronMat, Matrix.of_apply, Matrix.one_apply, ↓reduceIte, mul_one]
       have hreord :
           ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
             (∑ u : Fin k → Fin d, ∑ v : Fin k → Fin d,
@@ -823,32 +872,27 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
             symProjSingle k d u v *
               (if u ⟨0, hk0⟩ = j0 ∧ v ⟨0, hk0⟩ = i0 ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then (1 : ℂ) else 0) := by
         simp_rw [Finset.sum_mul]
-        rw [Finset.sum_comm]
         have hswap : ∀ (f : (Fin k → Fin d) → (Fin k → Fin d) → (Fin k → Fin d) → (Fin k → Fin d) → ℂ),
-            ∑ y, ∑ x, ∑ u, ∑ v, f x y u v = ∑ u, ∑ v, ∑ x, ∑ y, f x y u v := by
+            ∑ x, ∑ y, ∑ u, ∑ v, f x y u v = ∑ u, ∑ v, ∑ x, ∑ y, f x y u v := by
           intro f
-          rw [Finset.sum_comm]
-          trans ∑ u, ∑ y, ∑ x, ∑ v, f x y u v
-          · refine Finset.sum_congr rfl fun _ _ => ?_; rw [Finset.sum_comm]
-          · refine Finset.sum_congr rfl fun u _ => ?_
-            rw [Finset.sum_comm]
-            trans ∑ v, ∑ y, ∑ x, f x y u v
-            · refine Finset.sum_congr rfl fun _ _ => ?_; rw [Finset.sum_comm]
-            · refine Finset.sum_congr rfl fun v _ => ?_; rw [Finset.sum_comm]
+          calc
+            (∑ x, ∑ y, ∑ u, ∑ v, f x y u v)
+              = ∑ x, ∑ u, ∑ y, ∑ v, f x y u v := Finset.sum_congr rfl fun _ _ => Finset.sum_comm
+            _ = ∑ u, ∑ x, ∑ y, ∑ v, f x y u v := Finset.sum_comm
+            _ = ∑ u, ∑ x, ∑ v, ∑ y, f x y u v := Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => Finset.sum_comm
+            _ = ∑ u, ∑ v, ∑ x, ∑ y, f x y u v := Finset.sum_congr rfl fun _ _ => Finset.sum_comm
         rw [hswap]
         refine Finset.sum_congr rfl fun u _ => Finset.sum_congr rfl fun v _ => ?_
         have hP3 : ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
             symProjSingle k d x u * symProjSingle k d v y * symProjSingle k d x y =
             symProjSingle k d u v := by
-          have : ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
-              symProjSingle k d x u * symProjSingle k d v y * symProjSingle k d x y =
-              (symProjSingle k d * symProjSingle k d * symProjSingle k d) u v := by
-            simp only [Matrix.mul_apply, Finset.sum_mul]
-            refine Finset.sum_congr rfl fun y _ => ?_
-            rw [Finset.sum_comm]
-            refine Finset.sum_congr rfl fun x _ => ?_
-            rw [hPsym_T x u, hPsym_T v y]; ring
-          rw [← this, symProjSingle_sq, symProjSingle_sq]
+          have h3 : (symProjSingle k d * symProjSingle k d * symProjSingle k d) u v = symProjSingle k d u v := by
+            rw [symProjSingle_sq, symProjSingle_sq]
+          rw [← h3]
+          simp only [Matrix.mul_apply, Finset.sum_mul]
+          rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun x _ => ?_
+          rw [hPsym_T x u, hPsym_T v y]; ring
         have hfac : ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
             symProjSingle k d x u *
               (if u ⟨0, hk0⟩ = j0 ∧ i0 = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then (1 : ℂ) else 0) *
@@ -858,7 +902,12 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
             (if u ⟨0, hk0⟩ = j0 ∧ v ⟨0, hk0⟩ = i0 ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r then (1 : ℂ) else 0) := by
           simp_rw [Finset.sum_mul]
           refine Finset.sum_congr rfl fun x _ => Finset.sum_congr rfl fun y _ => ?_
-          rw [eq_comm (a := i0) (b := v ⟨0, hk0⟩)]; ring
+          have hcond_iff : (u ⟨0, hk0⟩ = j0 ∧ i0 = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r) ↔
+              (u ⟨0, hk0⟩ = j0 ∧ v ⟨0, hk0⟩ = i0 ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r) :=
+            ⟨fun ⟨h1, h2, h3⟩ => ⟨h1, h2.symm, h3⟩, fun ⟨h1, h2, h3⟩ => ⟨h1, h2.symm, h3⟩⟩
+          by_cases hc : u ⟨0, hk0⟩ = j0 ∧ i0 = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r
+          · rw [if_pos hc, if_pos (hcond_iff.mp hc)]; ring
+          · rw [if_neg hc, if_neg (fun h => hc (hcond_iff.mpr h))]; ring
         rw [hfac, hP3]
       rw [hreord, symProjSingle_singleCoord_trace k d hk0 hd0 j0 i0]
       simp [eq_comm]
@@ -871,7 +920,8 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
     intro i0 i1 j0 j1
     by_cases h0 : i0 = j0
     · subst h0
-      simp only [hE_block, P0, kronMat, Matrix.of_apply, Matrix.one_apply, ↓reduceIte, mul_one, true_and]
+      simp_rw [hE_block]
+      simp only [P0, kronMat, Matrix.of_apply, Matrix.one_apply, ↓reduceIte, mul_one, true_and]
       have hreord :
           ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
             symProjSingle k d x y *
@@ -886,30 +936,24 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
         have hswap : ∀ (f : (Fin k → Fin d) → (Fin k → Fin d) → (Fin k → Fin d) → (Fin k → Fin d) → ℂ),
             ∑ x, ∑ y, ∑ u, ∑ v, f x y u v = ∑ u, ∑ v, ∑ x, ∑ y, f x y u v := by
           intro f
-          rw [Finset.sum_comm]
-          trans ∑ y, ∑ u, ∑ x, ∑ v, f x y u v
-          · refine Finset.sum_congr rfl fun _ _ => ?_; rw [Finset.sum_comm]
-          · rw [Finset.sum_comm]
-            refine Finset.sum_congr rfl fun u _ => ?_
-            rw [Finset.sum_comm]
-            trans ∑ x, ∑ v, ∑ y, f x y u v
-            · refine Finset.sum_congr rfl fun _ _ => ?_; rw [Finset.sum_comm]
-            · rw [Finset.sum_comm]
-              refine Finset.sum_congr rfl fun v _ => ?_; rw [Finset.sum_comm]
+          calc
+            (∑ x, ∑ y, ∑ u, ∑ v, f x y u v)
+              = ∑ x, ∑ u, ∑ y, ∑ v, f x y u v := Finset.sum_congr rfl fun _ _ => Finset.sum_comm
+            _ = ∑ u, ∑ x, ∑ y, ∑ v, f x y u v := Finset.sum_comm
+            _ = ∑ u, ∑ x, ∑ v, ∑ y, f x y u v := Finset.sum_congr rfl fun _ _ => Finset.sum_congr rfl fun _ _ => Finset.sum_comm
+            _ = ∑ u, ∑ v, ∑ x, ∑ y, f x y u v := Finset.sum_congr rfl fun _ _ => Finset.sum_comm
         rw [hswap]
         refine Finset.sum_congr rfl fun u _ => Finset.sum_congr rfl fun v _ => ?_
         have hP3 : ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
             symProjSingle k d x y * symProjSingle k d x u * symProjSingle k d v y =
             symProjSingle k d u v := by
-          have : ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
-              symProjSingle k d x y * symProjSingle k d x u * symProjSingle k d v y =
-              (symProjSingle k d * symProjSingle k d * symProjSingle k d) u v := by
-            simp only [Matrix.mul_apply, Finset.sum_mul]
-            refine Finset.sum_congr rfl fun y _ => ?_
-            rw [Finset.sum_comm]
-            refine Finset.sum_congr rfl fun x _ => ?_
-            rw [hPsym_T x u, hPsym_T v y]; ring
-          rw [← this, symProjSingle_sq, symProjSingle_sq]
+          have h3 : (symProjSingle k d * symProjSingle k d * symProjSingle k d) u v = symProjSingle k d u v := by
+            rw [symProjSingle_sq, symProjSingle_sq]
+          rw [← h3]
+          simp only [Matrix.mul_apply, Finset.sum_mul]
+          rw [Finset.sum_comm]
+          refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun x _ => ?_
+          rw [hPsym_T x u, hPsym_T v y]; ring
         have hfac : ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
             symProjSingle k d x y *
             (symProjSingle k d x u *
@@ -947,13 +991,16 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
           simp only [symProjSingle, Matrix.smul_mul, Finset.sum_mul]
           congr 1
           refine Fintype.sum_equiv (Equiv.mulLeft sw) _ _ fun q => ?_
-          simpa [permMat, Psw] using permMat_mul (d := d) q sw
+          change permMat (d := d) q * permMat (d := d) sw = permMat (d := d) (sw * q)
+          exact permMat_mul (d := d) q sw
         have h2 : Psw * symProjSingle k d = symProjSingle k d := by
           have hPsw_h : Pswᴴ = Psw := by
             ext u v; simp only [Psw, Matrix.conjTranspose_apply, Matrix.of_apply]
             have hiff : (∀ t, v t = u (sw t)) ↔ (∀ t, u t = v (sw t)) :=
-              ⟨fun h t => (h (sw t)).symm.trans (by simp [sw]), fun h t => (h (sw t)).symm.trans (by simp [sw])⟩
-            by_cases h : ∀ t, v t = u (sw t) <;> simp [h, hiff]
+              ⟨fun h t => by simpa [sw] using (h (sw t)).symm, fun h t => by simpa [sw] using (h (sw t)).symm⟩
+            by_cases h : ∀ t, v t = u (sw t)
+            · rw [if_pos h, if_pos (hiff.mp h)]; simp
+            · rw [if_neg h, if_neg (fun h' => h (hiff.mpr h'))]; simp
           have := congr_arg Matrix.conjTranspose h1
           simpa [Matrix.conjTranspose_mul, symProjSingle_herm, hPsw_h] using this
         exact ⟨h1, h2⟩
@@ -966,7 +1013,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
         · rw [Finset.sum_eq_single u']
           · have hu : ∀ t, u t = u' (sw t) := fun t => by simp [u', sw]
             have hv : ∀ t, v' t = v (sw t) := fun t => rfl
-            simp only [hu, hv, ↓reduceIte, one_mul, mul_one]
+            simp only [hu, hv, implies_true, ↓reduceIte, one_mul, mul_one]
             congr 1; apply propext
             have h1 : u' r = u ⟨0, hk0⟩ := by simp [u', sw]
             have h2 : v' r = v ⟨0, hk0⟩ := by simp [v', sw]
@@ -996,8 +1043,11 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
     have hEsum_comm : ∀ a b : Fin d,
         symProjSingle k d * (∑ r : Fin k, Emat r a b) = (∑ r : Fin k, Emat r a b) * symProjSingle k d := by
       intro a b
-      simp only [symProjSingle, Matrix.smul_mul, Matrix.mul_smul, Finset.sum_mul, Finset.mul_sum]
+      simp only [symProjSingle, Matrix.smul_mul, Matrix.mul_smul]
       congr 1
+      rw [Finset.sum_mul, Finset.mul_sum]
+      simp_rw [Finset.mul_sum, Finset.sum_mul]
+      conv_rhs => rw [Finset.sum_comm]
       refine Finset.sum_congr rfl fun p _ => ?_
       refine Fintype.sum_equiv p.symm _ _ fun r => ?_
       ext u v
@@ -1009,17 +1059,17 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
         rw [Finset.sum_eq_single w2]
         · have hw1 : ∀ t, u t = w1 (p t) := fun t => by simp [w1]
           have hw2 : ∀ t, w2 t = v (p t) := fun t => rfl
-          simp only [hw1, hw2, ↓reduceIte, one_mul, mul_one]
+          simp only [hw1, hw2, implies_true, ↓reduceIte, one_mul, mul_one]
           congr 1; apply propext
           constructor
           · rintro ⟨ha, hb, hrest⟩
             refine ⟨by simpa [w1] using ha, by simpa [w2] using hb, fun t ht => ?_⟩
-            have hne : p t ≠ p r := fun h => ht (p.injective h)
+            have hne : p t ≠ r := fun h => ht (by simpa using congr_arg p.symm h)
             simpa [w1, w2] using hrest (p t) hne
           · rintro ⟨ha, hb, hrest⟩
             refine ⟨by simpa [w1] using ha, by simpa [w2] using hb, fun t ht => ?_⟩
-            have hne : p⁻¹ t ≠ r := fun h => ht (by simpa using congr_arg p h)
-            simpa [w1, w2] using hrest (p⁻¹ t) hne
+            have hne : p.symm t ≠ p.symm r := fun h => ht (p.symm.injective h)
+            simpa [w1, w2, Equiv.Perm.inv_def] using hrest (p.symm t) hne
         · intro w _ hw
           have hnot : ¬ ∀ t, w t = v (p t) := fun h => hw (funext h)
           simp [hnot]
@@ -1035,7 +1085,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
       have h1 : (k : ℂ) • (symProjSingle k d * Emat ⟨0, hk0⟩ a b * symProjSingle k d) =
           ∑ r : Fin k, symProjSingle k d * Emat r a b * symProjSingle k d := by
         simp_rw [hPsym_comm_E, Finset.sum_const, Finset.card_univ, Fintype.card_fin, ← Nat.cast_smul_eq_nsmul ℂ]
-      rw [h1, ← Finset.sum_mul, ← Finset.mul_sum, ← hEsum_comm, ← Matrix.mul_assoc, symProjSingle_sq]
+      rw [h1, ← Finset.sum_mul, ← Finset.mul_sum, Matrix.mul_assoc, ← hEsum_comm, ← Matrix.mul_assoc, symProjSingle_sq]
     have htr_eq :
         ((k : ℂ) ^ 2) * ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
           (P0 * S0 * P0) (x, i0) (y, j0) * (P0 * E0 * P0) (x, i1) (y, j1) =
@@ -1045,56 +1095,61 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
         intro x y; rw [hS_block]
         simp only [Matrix.mul_apply, Emat, Matrix.of_apply]
         simp_rw [Finset.sum_mul]
-        rw [Finset.sum_comm]
+        conv_rhs => rw [Finset.sum_comm]
         refine Finset.sum_congr rfl fun u _ => Finset.sum_congr rfl fun v _ => ?_
         have hiff : (u ⟨0, hk0⟩ = j0 ∧ i0 = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r) ↔
             (u ⟨0, hk0⟩ = j0 ∧ v ⟨0, hk0⟩ = i0 ∧ ∀ r : Fin k, r ≠ ⟨0, hk0⟩ → u r = v r) := by
           constructor
           · rintro ⟨h1, h2, h3⟩; exact ⟨h1, h2.symm, fun r hr => h3 r (fun h => hr (Fin.ext h))⟩
           · rintro ⟨h1, h2, h3⟩; exact ⟨h1, h2.symm, fun r hr => h3 r (fun h => hr (congr_arg Fin.val h))⟩
-        by_cases h : u ⟨0, hk0⟩ = j0 ∧ i0 = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r <;> simp [h, hiff]
+        by_cases h : u ⟨0, hk0⟩ = j0 ∧ i0 = v ⟨0, hk0⟩ ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r
+        · rw [if_pos h, if_pos (hiff.mp h)]
+        · rw [if_neg h, if_neg (fun h' => h (hiff.mpr h'))]
       have hE_mat : ∀ x y, (P0 * E0 * P0) (x, i1) (y, j1) =
           (symProjSingle k d * Emat ⟨0, hk0⟩ i1 j1 * symProjSingle k d) x y := by
         intro x y; rw [hE_block]
         simp only [Matrix.mul_apply, Emat, Matrix.of_apply]
         simp_rw [Finset.sum_mul]
-        rw [Finset.sum_comm]
+        conv_rhs => rw [Finset.sum_comm]
         refine Finset.sum_congr rfl fun u _ => Finset.sum_congr rfl fun v _ => ?_
         have hiff : (u ⟨0, hk0⟩ = i1 ∧ v ⟨0, hk0⟩ = j1 ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r) ↔
             (u ⟨0, hk0⟩ = i1 ∧ v ⟨0, hk0⟩ = j1 ∧ ∀ r : Fin k, r ≠ ⟨0, hk0⟩ → u r = v r) := by
           constructor
           · rintro ⟨h1, h2, h3⟩; exact ⟨h1, h2, fun r hr => h3 r (fun h => hr (Fin.ext h))⟩
           · rintro ⟨h1, h2, h3⟩; exact ⟨h1, h2, fun r hr => h3 r (fun h => hr (congr_arg Fin.val h))⟩
-        by_cases h : u ⟨0, hk0⟩ = i1 ∧ v ⟨0, hk0⟩ = j1 ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r <;> simp [h, hiff]
+        by_cases h : u ⟨0, hk0⟩ = i1 ∧ v ⟨0, hk0⟩ = j1 ∧ ∀ r : Fin k, r.1 ≠ 0 → u r = v r
+        · rw [if_pos h, if_pos (hiff.mp h)]
+        · rw [if_neg h, if_neg (fun h' => h (hiff.mpr h'))]
       have hT_E : ∀ x y, (symProjSingle k d * Emat ⟨0, hk0⟩ j0 i0 * symProjSingle k d) x y =
           (symProjSingle k d * Emat ⟨0, hk0⟩ i0 j0 * symProjSingle k d) y x := by
         intro x y
         simp only [Matrix.mul_apply, Emat, Matrix.of_apply, Finset.sum_mul]
         rw [Finset.sum_comm]
         refine Finset.sum_congr rfl fun v _ => Finset.sum_congr rfl fun u _ => ?_
-        rw [hPsym_T x u, hPsym_T v y]
-        have hiff : (u ⟨0, hk0⟩ = j0 ∧ v ⟨0, hk0⟩ = i0 ∧ ∀ r : Fin k, r ≠ ⟨0, hk0⟩ → u r = v r) ↔
-            (v ⟨0, hk0⟩ = i0 ∧ u ⟨0, hk0⟩ = j0 ∧ ∀ r : Fin k, r ≠ ⟨0, hk0⟩ → v r = u r) := by
+        rw [hPsym_T x v, hPsym_T u y]
+        have hiff : (v ⟨0, hk0⟩ = j0 ∧ u ⟨0, hk0⟩ = i0 ∧ ∀ r : Fin k, r ≠ ⟨0, hk0⟩ → v r = u r) ↔
+            (u ⟨0, hk0⟩ = i0 ∧ v ⟨0, hk0⟩ = j0 ∧ ∀ r : Fin k, r ≠ ⟨0, hk0⟩ → u r = v r) := by
           constructor
           · rintro ⟨h1, h2, h3⟩; exact ⟨h2, h1, fun r hr => (h3 r hr).symm⟩
           · rintro ⟨h1, h2, h3⟩; exact ⟨h2, h1, fun r hr => (h3 r hr).symm⟩
-        by_cases h : u ⟨0, hk0⟩ = j0 ∧ v ⟨0, hk0⟩ = i0 ∧ ∀ r : Fin k, r ≠ ⟨0, hk0⟩ → u r = v r <;>
-          simp [h, hiff]; ring
+        by_cases h : v ⟨0, hk0⟩ = j0 ∧ u ⟨0, hk0⟩ = i0 ∧ ∀ r : Fin k, r ≠ ⟨0, hk0⟩ → v r = u r
+        · rw [if_pos h, if_pos (hiff.mp h)]; ring
+        · rw [if_neg h, if_neg (fun h' => h (hiff.mpr h'))]; ring
       have hinner_tr :
           ((k : ℂ) ^ 2) * ∑ x : Fin k → Fin d, ∑ y : Fin k → Fin d,
             (P0 * S0 * P0) (x, i0) (y, j0) * (P0 * E0 * P0) (x, i1) (y, j1) =
           (((k : ℂ) • (symProjSingle k d * Emat ⟨0, hk0⟩ i0 j0 * symProjSingle k d)) *
            ((k : ℂ) • (symProjSingle k d * Emat ⟨0, hk0⟩ i1 j1 * symProjSingle k d))).trace := by
+        simp_rw [hS_mat, hE_mat, hT_E]
         simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply, Matrix.smul_apply, smul_eq_mul,
           Finset.mul_sum]
         rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun x _ => ?_
-        rw [hS_mat, hE_mat, hT_E]; ring
+        refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun x _ => by ring
       rw [hinner_tr, hk_E, hk_E, Matrix.mul_assoc, ← Matrix.mul_assoc (∑ r, Emat r i0 j0),
-        ← hEsum_comm, Matrix.mul_assoc, ← Matrix.mul_assoc (symProjSingle k d), symProjSingle_sq,
-        Matrix.mul_assoc]
-    rw [htr_eq, Matrix.mul_sum, Matrix.sum_mul, Matrix.trace_sum]
-    simp_rw [Matrix.mul_sum, Matrix.trace_sum]
+        ← hEsum_comm, Matrix.mul_assoc, ← Matrix.mul_assoc (symProjSingle k d), symProjSingle_sq]
+    rw [htr_eq, Matrix.mul_sum, Matrix.trace_sum]
+    simp_rw [Matrix.mul_sum, Matrix.sum_mul, Matrix.trace_sum]
+    rw [Finset.sum_comm]
     have hdiag_term : ∀ r : Fin k,
         (symProjSingle k d * Emat r i0 j0 * Emat r i1 j1).trace =
         (if i0 = j1 ∧ i1 = j0 then (1 : ℂ) else 0) * ((symProjSingle k d).trace / (d : ℂ)) := by
@@ -1157,12 +1212,12 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
       have hπ0 : π ⟨0, hk0⟩ = r := by
         by_cases h0 : r = ⟨0, hk0⟩
         · have hs0 : s ≠ ⟨0, hk0⟩ := fun h => hrs (h0.trans h.symm)
-          have h01' : (⟨0, hk0⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by have := congr_arg Fin.val h; omega
+          have h01' : (⟨0, hk0⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by have := congr_arg Fin.val h; dsimp at this; omega
           simp [π, h0, Equiv.swap_apply_of_ne_of_ne h01' hs0.symm]
         · by_cases h1 : s = ⟨0, hk0⟩
-          · have h01' : (⟨0, hk0⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by have := congr_arg Fin.val h; omega
+          · have h01' : (⟨0, hk0⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by have := congr_arg Fin.val h; dsimp at this; omega
             simp [π, h0, h1, Equiv.Perm.mul_apply, Equiv.swap_apply_of_ne_of_ne h01' h0.symm]
-          · have h01' : (⟨0, hk0⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by have := congr_arg Fin.val h; omega
+          · have h01' : (⟨0, hk0⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by have := congr_arg Fin.val h; dsimp at this; omega
             simp [π, h0, h1, Equiv.Perm.mul_apply, Equiv.swap_apply_of_ne_of_ne h01' (Ne.symm h1)]
       have hπ1 : π ⟨1, by omega⟩ = s := by
         by_cases h0 : r = ⟨0, hk0⟩
@@ -1182,11 +1237,13 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
         have hP_l : Pπi * symProjSingle k d = symProjSingle k d := by
           simp only [symProjSingle, Matrix.mul_smul, Finset.mul_sum]
           congr 1; refine Fintype.sum_equiv (Equiv.mulRight π⁻¹) _ _ fun q => ?_
-          simpa [Pπi, permMat] using permMat_mul (d := d) π⁻¹ q
+          change permMat (d := d) π⁻¹ * permMat (d := d) q = permMat (d := d) (q * π⁻¹)
+          exact permMat_mul (d := d) π⁻¹ q
         have hP_r : symProjSingle k d * Pπ = symProjSingle k d := by
           simp only [symProjSingle, Matrix.smul_mul, Finset.sum_mul]
           congr 1; refine Fintype.sum_equiv (Equiv.mulLeft π) _ _ fun q => ?_
-          simpa [Pπ, permMat] using permMat_mul (d := d) q π
+          change permMat (d := d) q * permMat (d := d) π = permMat (d := d) (π * q)
+          exact permMat_mul (d := d) q π
         have hP_inv : Pπ * Pπi = 1 := by
           rw [show Pπ * Pπi = permMat (d := d) (π⁻¹ * π) from permMat_mul π π⁻¹, inv_mul_cancel]
           ext u v; simp [permMat, Matrix.one_apply, funext_iff]
@@ -1199,7 +1256,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
           · rw [Finset.sum_eq_single u']
             · have hu : ∀ j, u j = u' (π j) := fun j => by simp [u']
               have hv : ∀ j, v' j = v (π⁻¹ j) := fun _ => rfl
-              simp only [hu, hv, ↓reduceIte, one_mul, mul_one]
+              simp only [hu, hv, implies_true, ↓reduceIte, one_mul, mul_one]
               congr 1; apply propext
               have h1 : u' (π t) = u t := by simp [u']
               have h2 : v' (π t) = v t := by simp [v']
@@ -1236,7 +1293,7 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
         ext u v
         simp only [Matrix.mul_apply, Emat, Matrix.of_apply]
         let w0 : Fin k → Fin d := fun t => if t = ⟨0, hk0⟩ then j0 else u t
-        have h01' : (⟨0, hk0⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by have := congr_arg Fin.val h; omega
+        have h01' : (⟨0, hk0⟩ : Fin k) ≠ ⟨1, by omega⟩ := fun h => by have := congr_arg Fin.val h; dsimp at this; omega
         rw [Finset.sum_eq_single w0]
         · by_cases hu0 : u ⟨0, hk0⟩ = i0
           · have h1 : w0 ⟨0, hk0⟩ = j0 := by simp [w0]
@@ -1318,51 +1375,60 @@ lemma choiApply_symJL_symJM_maxEnt (k d : ℕ) (hk : 2 ≤ k) (hd : 2 ≤ d) (l1
   have hdk1 : ((d + k - 1 : ℕ) : ℂ) = (d : ℂ) + (k : ℂ) - 1 := by
     have h1 : 1 ≤ d + k := by omega
     rw [Nat.cast_sub h1]; push_cast; ring
+  have hc_simp : (c : ℂ) * ((((d : ℝ) ^ 2 + α * (d : ℝ))⁻¹ : ℝ) : ℂ) =
+      (D_sym : ℂ) * ((wernerDenom (d : ℝ) (k : ℝ) (l1 : ℝ) (m1 : ℝ) : ℂ) / (denom_r : ℂ)) := by
+    have hreal : c * ((d : ℝ) ^ 2 + α * (d : ℝ))⁻¹ =
+        D_sym * (wernerDenom (d : ℝ) (k : ℝ) (l1 : ℝ) (m1 : ℝ) / denom_r) := by
+      dsimp only [c]; exact mul_inv_cancel_right₀ hwd_pos.ne' _
+    exact_mod_cast hreal
   have hI_coeff :
       cL0 * cM0 * (D_sym : ℂ) +
       cL1 * cM0 * (k : ℂ) * ((D_sym : ℂ) / (d : ℂ)) +
       cL0 * cM1 * (k : ℂ) * ((D_sym : ℂ) / (d : ℂ)) +
       cL1 * cM1 * ((k : ℂ) * ((k : ℂ) - 1) / ((d : ℂ) * ((d : ℂ) + 1)) * (D_sym : ℂ)) =
       (c : ℂ) * ((((d : ℝ) ^ 2 + α * (d : ℝ))⁻¹ : ℝ) : ℂ) := by
-    simp only [c, cL0, cL1, cM0, cM1, denom_r, wernerDenom]
+    rw [hc_simp]
+    simp only [cL0, cL1, cM0, cM1, denom_r, wernerDenom]
     push_cast
     rw [hdk1]
     have h1 : (d : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hd0)
     have h2 : (d : ℂ) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero d
     have h3 : (k : ℂ) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero k
     have h4' : (d : ℂ) + (k : ℂ) - 1 ≠ 0 := by
-      have : (0 : ℝ) < (d : ℝ) + (k : ℝ) - 1 := by
-        have : (2 : ℝ) ≤ d := by exact_mod_cast hd; have : (2 : ℝ) ≤ k := by exact_mod_cast hk; linarith
-      exact_mod_cast this.ne'
-    have hwd' : (d : ℂ) ^ 2 + (α : ℂ) * (d : ℂ) ≠ 0 := by exact_mod_cast hwd_pos.ne'
-    field_simp [h1, h2, h3, h4', hwd']
+      have hpos : (0 : ℝ) < (d : ℝ) + (k : ℝ) - 1 := by
+        have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
+        have hk2 : (2 : ℝ) ≤ k := by exact_mod_cast hk
+        linarith
+      exact_mod_cast hpos.ne'
+    field_simp [h1, h2, h3, h4']
     ring
   have hF_coeff :
       cL1 * cM1 * (((k : ℂ) / (d : ℂ) + (k : ℂ) * ((k : ℂ) - 1) / ((d : ℂ) * ((d : ℂ) + 1))) * (D_sym : ℂ)) =
       (c : ℂ) * ((((d : ℝ) ^ 2 + α * (d : ℝ))⁻¹ : ℝ) : ℂ) * (α : ℂ) := by
-    simp only [c, α, wernerParam, cL1, cM1, denom_r]
+    rw [hc_simp]
+    simp only [α, wernerParam, cL1, cM1, denom_r]
     push_cast
     rw [hdk1]
     have h1 : (d : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hd0)
     have h2 : (d : ℂ) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero d
     have h3 : (k : ℂ) + 1 ≠ 0 := by exact_mod_cast Nat.succ_ne_zero k
     have h4' : (d : ℂ) + (k : ℂ) - 1 ≠ 0 := by
-      have : (0 : ℝ) < (d : ℝ) + (k : ℝ) - 1 := by
-        have : (2 : ℝ) ≤ d := by exact_mod_cast hd; have : (2 : ℝ) ≤ k := by exact_mod_cast hk; linarith
-      exact_mod_cast this.ne'
+      have hpos : (0 : ℝ) < (d : ℝ) + (k : ℝ) - 1 := by
+        have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
+        have hk2 : (2 : ℝ) ≤ k := by exact_mod_cast hk
+        linarith
+      exact_mod_cast hpos.ne'
     have h5 : (wernerDenom (d : ℝ) (k : ℝ) (l1 : ℝ) (m1 : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hdenom.ne'
-    have hwd' : (d : ℂ) ^ 2 + (-(↑k * (↑d + ↑k) * (1 - ↑l1) * (1 - ↑m1)) / ↑(wernerDenom (↑d) (↑k) (↑l1) (↑m1))) * (d : ℂ) ≠ 0 := by
-      exact_mod_cast hwd_pos.ne'
-    field_simp [h1, h2, h3, h4', h5, hwd']
+    field_simp [h1, h2, h3, h4', h5]
     ring
   by_cases h1 : i0 = j0 ∧ i1 = j1 <;> by_cases h2 : i0 = j1 ∧ i1 = j0
-  · simp only [h1, h2, ↓reduceIte, mul_one, one_mul]
+  · simp only [if_pos h1, if_pos h2, mul_one, one_mul]
     linear_combination hI_coeff + hF_coeff
-  · simp only [h1, h2, ↓reduceIte, mul_one, one_mul, mul_zero, zero_mul, add_zero]
+  · simp only [if_pos h1, if_neg h2, mul_one, one_mul, mul_zero, zero_mul, add_zero]
     linear_combination hI_coeff
-  · simp only [h1, h2, ↓reduceIte, mul_one, one_mul, mul_zero, zero_mul, zero_add, add_zero]
+  · simp only [if_neg h1, if_pos h2, mul_one, one_mul, mul_zero, zero_mul, zero_add, add_zero]
     linear_combination hF_coeff
-  · simp [h1, h2]
+  · simp only [if_neg h1, if_neg h2, mul_zero, zero_mul, add_zero]
 
 end SymPower
 
