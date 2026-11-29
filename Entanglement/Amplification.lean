@@ -1,24 +1,12 @@
-/-
-Copyright (c) 2026 Prince Anand. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Prince Anand
--/
 import Entanglement.Splitting
-
-/-!
-# Section 3.2: Rescaling and Tensor-Power Amplification (Lemma 3.3)
-
-This module proves:
-- `norm_le_traceNorm_unit`: For a `1 × 1` complex matrix, `‖M () ()‖ ≤ traceNorm M`.
-- `pow_le_four_mul_pow_imp_le`: Elementary amplification lemma.
-- `lemma_3_3_amplification`: Lemma 3.3, establishing `‖z‖⁴ ≤ p00 * p01 * p10 * p11`.
--/
 
 noncomputable section
 
 open scoped Matrix ComplexOrder BigOperators
 
 namespace Entanglement
+
+/-! ### Section 3.2: Lemma 3.3 (Rescaling & Tensor-Power Amplification) and Proposition 3.4 -/
 
 /-- For a `1 × 1` complex matrix `M : Matrix Unit Unit ℂ`, `‖M () ()‖ ≤ traceNorm M`. -/
 lemma norm_le_traceNorm_unit (M : Matrix Unit Unit ℂ) :
@@ -41,9 +29,8 @@ lemma norm_le_traceNorm_unit (M : Matrix Unit Unit ℂ) :
     have hre : (Uᴴ * M).trace.re = ‖M () ()‖ := by
       have hval : (Uᴴ * M).trace = ((‖M () ()‖ : ℝ) : ℂ) := by
         simp only [Matrix.trace, Matrix.diag_apply, Matrix.mul_apply, Matrix.conjTranspose_apply,
-          Fintype.sum_unique, U, Matrix.of_apply]
-        rw [star_div₀, Complex.star_def, Complex.conj_ofReal, div_mul_eq_mul_div, mul_comm,
-          Complex.mul_conj, Complex.normSq_eq_norm_sq]
+          Fintype.sum_unique, U, Matrix.of_apply, star_div₀, Complex.star_def, Complex.conj_ofReal]
+        rw [div_mul_eq_mul_div, mul_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq]
         have hsq : ((‖M () ()‖ ^ 2 : ℝ) : ℂ) = ((‖M () ()‖ : ℝ) : ℂ) * ((‖M () ()‖ : ℝ) : ℂ) := by
           push_cast; ring
         rw [hsq, mul_div_cancel_right₀ _ hne]
@@ -423,12 +410,12 @@ lemma lemma_3_3_amplification {D d : ℕ}
       let eOutT : (Fin (t * n) → Fin d × Fin d) ≃ (Fin t → Fin n → Fin d × Fin d) :=
         { toFun := fun f r k => f (eT (r, k))
           invFun := fun g m => g (eT.symm m).1 (eT.symm m).2
-          left_inv := fun f => funext fun m => by simp [eT]
+          left_inv := fun f => funext fun m => by dsimp only; rw [Prod.mk.eta, Equiv.apply_symm_apply]
           right_inv := fun g => funext fun r => funext fun k => by simp [eT] }
       let eInT : (Fin (t * n) → Fin D × Fin D) ≃ (Fin t → Fin n → Fin D × Fin D) :=
         { toFun := fun f r k => f (eT (r, k))
           invFun := fun g m => g (eT.symm m).1 (eT.symm m).2
-          left_inv := fun f => funext fun m => by simp [eT]
+          left_inv := fun f => funext fun m => by dsimp only; rw [Prod.mk.eta, Equiv.apply_symm_apply]
           right_inv := fun g => funext fun r => funext fun k => by simp [eT] }
       have hRm_prod : ∀ p q : Fin (t * n) → Fin d × Fin d,
           choiApply (choiTensorPower (t * n) J)
@@ -487,7 +474,8 @@ lemma lemma_3_3_amplification {D d : ℕ}
         ∏ r : Fin t,
           (∑ pr : Fin n → Fin d × Fin d, (a0' (fun k => (pr k).1) * b0' (fun k => (pr k).2)) * Rn pr (q r)) *
           star (a1' (fun k => (q r k).1) * b1' (fun k => (q r k).2))) (fun q => by
-            simp only [star_mul, star_prod, ← Finset.prod_mul_distrib, eOutT, Equiv.coe_fn_mk]
+            simp only [eOutT, Equiv.coe_fn_mk, star_mul, star_prod]
+            rw [← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
             refine Finset.prod_congr rfl fun r _ => by ring)]
       rw [← Fintype.prod_sum (fun (_ : Fin t) (qr : Fin n → Fin d × Fin d) =>
         (∑ pr : Fin n → Fin d × Fin d, (a0' (fun k => (pr k).1) * b0' (fun k => (pr k).2)) * Rn pr qr) *
@@ -502,8 +490,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
           (R : Matrix (Fin m → Fin d × Fin d) (Fin m → Fin d × Fin d) ℂ),
           (Sᴴ * S * R).trace = (S * R * Sᴴ) () () := by
         intro m S R
-        rw [Matrix.mul_assoc, Matrix.trace_mul_comm, ← Matrix.mul_assoc, Matrix.trace,
-          Finset.sum_unique]
+        rw [Matrix.mul_assoc, Matrix.trace_mul_comm, Matrix.trace, Finset.sum_unique]
         rfl
       have hR_real : (((rankOneRow a' b')ᴴ * rankOneRow a' b' * Rn).trace).im = 0 := by
         have hpsd : (rankOneRow a' b' * Rn * (rankOneRow a' b')ᴴ).PosSemidef := by
@@ -527,7 +514,8 @@ lemma lemma_3_3_amplification {D d : ℕ}
       have hreal : ((((rankOneRow a' b')ᴴ * rankOneRow a' b' * Rn).trace.re : ℝ) : ℂ) =
           ((rankOneRow a' b')ᴴ * rankOneRow a' b' * Rn).trace :=
         Complex.ext rfl (by simp [hR_real])
-      rw [← hreal, ← Complex.ofReal_pow, Complex.ofReal_re]
+      conv_lhs => rw [← hreal]
+      rw [← Complex.ofReal_pow, Complex.ofReal_re]
     -- Apply `hrescale` at `m = t * n` with `s = ((p10^t * p11^t) / (p00^t * p01^t))^(1/8)` so `s^2` is the 4th root
     have hsqrt_pow : ∀ (x : ℝ), 0 ≤ x → ∀ (k : ℕ), Real.sqrt x ^ k = Real.sqrt (x ^ k) := by
       intro x hx k
@@ -555,27 +543,34 @@ lemma lemma_3_3_amplification {D d : ℕ}
     have hterm1 : s_val ^ 2 * Real.sqrt (p00 ^ t * p01 ^ t) = g ^ t := by
       rw [hs2, ← Real.sqrt_mul (by positivity), hgt_eq]
       congr 1
-      have hsq : p00 ^ t * p01 ^ t = Real.sqrt ((p00 ^ t * p01 ^ t) ^ 2) :=
-        (Real.sqrt_sq (by positivity)).symm
-      rw [hsq, ← Real.sqrt_mul (by positivity)]
-      congr 1
-      have hne : p00 ^ t * p01 ^ t ≠ 0 := by positivity
-      field_simp [hne]; ring
+      calc
+        Real.sqrt ((p10 ^ t * p11 ^ t) / (p00 ^ t * p01 ^ t)) * (p00 ^ t * p01 ^ t)
+            = Real.sqrt ((p10 ^ t * p11 ^ t) / (p00 ^ t * p01 ^ t)) * Real.sqrt ((p00 ^ t * p01 ^ t) ^ 2) := by
+              rw [Real.sqrt_sq (by positivity)]
+        _ = Real.sqrt (((p10 ^ t * p11 ^ t) / (p00 ^ t * p01 ^ t)) * (p00 ^ t * p01 ^ t) ^ 2) := by
+              rw [← Real.sqrt_mul (by positivity)]
+        _ = Real.sqrt (p00 ^ t * p01 ^ t * p10 ^ t * p11 ^ t) := by
+              congr 1; have hne : p00 ^ t * p01 ^ t ≠ 0 := by positivity; field_simp [hne]; ring
     have hterm2 : (s_val ^ 2)⁻¹ * Real.sqrt (p10 ^ t * p11 ^ t) = g ^ t := by
       rw [hs2, ← Real.sqrt_inv, ← Real.sqrt_mul (by positivity), hgt_eq]
       congr 1
-      have hsq : p10 ^ t * p11 ^ t = Real.sqrt ((p10 ^ t * p11 ^ t) ^ 2) :=
-        (Real.sqrt_sq (by positivity)).symm
-      rw [← Real.sqrt_inv, hsq, ← Real.sqrt_mul (by positivity)]
-      congr 1
-      have hne1 : p10 ^ t * p11 ^ t ≠ 0 := by positivity
-      have hne2 : p00 ^ t * p01 ^ t ≠ 0 := by positivity
-      field_simp [hne1, hne2]; ring
+      calc
+        (Real.sqrt ((p10 ^ t * p11 ^ t) / (p00 ^ t * p01 ^ t)))⁻¹ * (p10 ^ t * p11 ^ t)
+            = Real.sqrt (((p10 ^ t * p11 ^ t) / (p00 ^ t * p01 ^ t))⁻¹) * Real.sqrt ((p10 ^ t * p11 ^ t) ^ 2) := by
+              rw [← Real.sqrt_inv, Real.sqrt_sq (by positivity)]
+        _ = Real.sqrt (((p10 ^ t * p11 ^ t) / (p00 ^ t * p01 ^ t))⁻¹ * (p10 ^ t * p11 ^ t) ^ 2) := by
+              rw [← Real.sqrt_mul (by positivity)]
+        _ = Real.sqrt (p00 ^ t * p01 ^ t * p10 ^ t * p11 ^ t) := by
+              congr 1
+              have hne1 : p10 ^ t * p11 ^ t ≠ 0 := by positivity
+              have hne2 : p00 ^ t * p01 ^ t ≠ 0 := by positivity
+              field_simp [hne1, hne2]; ring
     have hterm3 : Real.sqrt (p01 ^ t * p10 ^ t) = h ^ t := by
       rw [← mul_pow, ← hsqrt_pow (p01 * p10) (by positivity) t]
     rw [hterm1, hterm2, hterm3] at hr
     have hht : h ^ t ≤ g ^ t := pow_le_pow_left₀ hh_pos.le hhg t
     linarith
+
 
 end Entanglement
 
