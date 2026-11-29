@@ -11,6 +11,7 @@ import Mathlib.Data.Finset.Interval
 
 This module proves:
 - Proposition 4.1: Universal Werner Parameter Formula and extreme corner `α_ext(d, k) < -1/d`.
+- Lemma 4.2: Multiplicity-collapse dimension arithmetic.
 - Theorem 1.2 / Lemma 4.3: Exact contingency-matrix counts `N(k) = 34k - 10`, `S(k) = 10k`,
   and `K(k) = (N(k) + S(k)) / 2 = 22k - 5` for all `k ≥ 2`.
 -/
@@ -40,11 +41,15 @@ lemma proposition_4_1_extreme_corner (d k : ℝ) (hd : 2 ≤ d) (hk : 1 ≤ k) :
   have hdk_pos : 0 < d * k + 1 := by nlinarith
   constructor
   · unfold wernerParam wernerDenom
-    have hden : 0 + d * k ^ 2 + k = k * (d * k + 1) := by ring
-    simp only [mul_zero, add_zero, sub_zero, zero_mul]
-    rw [show d * k ^ 2 + k = k * (d * k + 1) by ring]
+    have hden : d * k ^ 2 + k = k * (d * k + 1) := by ring
+    have hnum : -(k * (d + k) * (1 - 0) * (1 - 0)) = k * -(d + k) := by ring
+    have hd0 :
+        d ^ 3 * k * 0 + d ^ 3 * 0 * 0 + d ^ 2 * k ^ 2 * 0 + 2 * d ^ 2 * k * 0 * 0 -
+        d ^ 2 * k * 0 + d * k ^ 2 * 0 * 0 - d * k ^ 2 * 0 + d * k ^ 2 + d * k * 0 -
+        d * k * 0 - d * 0 * 0 + k ^ 2 * 0 - k ^ 2 * 0 - k * 0 * 0 + k = k * (d * k + 1) := by
+      ring
+    rw [hd0, hnum]
     field_simp [hk_pos.ne', hdk_pos.ne']
-    ring
   · rw [div_lt_div_iff₀ hdk_pos hd_pos]
     nlinarith
 
@@ -66,254 +71,251 @@ lemma lemma_4_2_dimension_arithmetic (k : ℕ) (hk : 2 ≤ k) :
     39 + 22 * (k - 2) = 22 * k - 5 := by
   omega
 
-/-- Outer configuration of a `4 × 4` contingency matrix: the 12 entries outside `{0, 1} × {0, 1}`,
-encoded as `(m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33)` in `Fin 2`. -/
-abbrev OuterCfg :=
-  Fin 2 × Fin 2 × Fin 2 × Fin 2 ×
-  Fin 2 × Fin 2 × Fin 2 × Fin 2 ×
-  Fin 2 × Fin 2 × Fin 2 × Fin 2
+/-- Compact outer configuration: `(c2, c3, r2, r3) ∈ (Fin 4)⁴` recording the unique column of the
+`1` in row 2 (`c2`), row 3 (`c3`), and the unique row of the `1` in column 2 (`r2`), column 3 (`r3`).
+Only `4⁴ = 256` states total, making kernel reduction instantaneous. -/
+abbrev OuterCode := Fin 4 × Fin 4 × Fin 4 × Fin 4
 
-/-- Validity of an outer configuration: rows 2, 3 and columns 2, 3 each sum to 1. -/
-def isValidOuter (c : OuterCfg) : Bool :=
-  let (m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33) := c
-  (m20.1 + m21.1 + m22.1 + m23.1 == 1) &&
-  (m30.1 + m31.1 + m32.1 + m33.1 == 1) &&
-  (m02.1 + m12.1 + m22.1 + m32.1 == 1) &&
-  (m03.1 + m13.1 + m23.1 + m33.1 == 1)
+/-- Consistency of an `OuterCode` on the lower-right `2 × 2` overlap `{2, 3} × {2, 3}`. -/
+def isValidCode (c : OuterCode) : Bool :=
+  let (c2, c3, r2, r3) := c
+  ((c2 == 2) == (r2 == 2)) &&
+  ((c2 == 3) == (r3 == 2)) &&
+  ((c3 == 2) == (r2 == 3)) &&
+  ((c3 == 3) == (r3 == 3))
 
-/-- Symmetry of an outer configuration under transposition. -/
-def isSymOuter (c : OuterCfg) : Bool :=
-  let (m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33) := c
-  (m02 == m20) && (m03 == m30) && (m12 == m21) && (m13 == m31) && (m23 == m32)
+/-- Symmetry of an `OuterCode` under matrix transposition `(c2, c3) ↔ (r2, r3)`. -/
+def isSymCode (c : OuterCode) : Bool :=
+  let (c2, c3, r2, r3) := c
+  (c2 == r2) && (c3 == r3)
 
-/-- Number of valid `M 0 0` values for an outer configuration at level `k ≥ 2`:
-equals `k + 1 - max (m02 + m03) (m20 + m30) - max ...`, i.e.,
-`min (k - m02 - m03) (k - m20 - m30) + 1 - max 0 ((k - m02 - m03) - (k - m21 - m31))`. -/
-def fiberSize (k : ℕ) (c : OuterCfg) : ℕ :=
-  let (m02, m03, m12, m13, m20, m21, _, _, m30, m31, _, _) := c
-  let u0 := k - m02.1 - m03.1
-  let v0 := k - m20.1 - m30.1
-  let v1 := k - m21.1 - m31.1
-  let lo := u0 - v1
-  let hi := min u0 v0
-  hi + 1 - lo
+/-- Outer entry `(r, s)` (outside `{0, 1} × {0, 1}`) determined by an `OuterCode`. -/
+def codeEntry (c : OuterCode) (r s : Fin 4) : ℕ :=
+  let (c2, c3, r2, r3) := c
+  if r = 2 then (if s = c2 then 1 else 0)
+  else if r = 3 then (if s = c3 then 1 else 0)
+  else if s = 2 then (if r = r2 then 1 else 0)
+  else if s = 3 then (if r = r3 then 1 else 0)
+  else 0
 
-/-- Extract the outer configuration of a contingency matrix `M`. -/
-def extractOuter {k : ℕ} (M : Matrix (Fin 4) (Fin 4) (Fin (k + 1))) : OuterCfg :=
-  (⟨min (M 0 2).1 1, by omega⟩, ⟨min (M 0 3).1 1, by omega⟩,
-   ⟨min (M 1 2).1 1, by omega⟩, ⟨min (M 1 3).1 1, by omega⟩,
-   ⟨min (M 2 0).1 1, by omega⟩, ⟨min (M 2 1).1 1, by omega⟩,
-   ⟨min (M 2 2).1 1, by omega⟩, ⟨min (M 2 3).1 1, by omega⟩,
-   ⟨min (M 3 0).1 1, by omega⟩, ⟨min (M 3 1).1 1, by omega⟩,
-   ⟨min (M 3 2).1 1, by omega⟩, ⟨min (M 3 3).1 1, by omega⟩)
+/-- Number of valid `M 0 0` values for an `OuterCode` at level `k`. -/
+def codeFiberSize (k : ℕ) (c : OuterCode) : ℕ :=
+  let u0 := k - codeEntry c 0 2 - codeEntry c 0 3
+  let v0 := k - codeEntry c 2 0 - codeEntry c 3 0
+  let v1 := k - codeEntry c 2 1 - codeEntry c 3 1
+  min u0 v0 + 1 - (u0 - v1)
 
-/-- Reconstruct a contingency matrix from a valid outer configuration `c` and `m00`. -/
-def buildContingency (k : ℕ) (c : OuterCfg) (m00 : ℕ) :
+/-- Extract the `OuterCode` of a contingency matrix `M`. -/
+def extractCode {k : ℕ} (M : Matrix (Fin 4) (Fin 4) (Fin (k + 1))) : OuterCode :=
+  let findCol (r : Fin 4) : Fin 4 :=
+    if (M r 0).1 = 1 then 0 else if (M r 1).1 = 1 then 1 else if (M r 2).1 = 1 then 2 else 3
+  let findRow (s : Fin 4) : Fin 4 :=
+    if (M 0 s).1 = 1 then 0 else if (M 1 s).1 = 1 then 1 else if (M 2 s).1 = 1 then 2 else 3
+  (findCol 2, findCol 3, findRow 2, findRow 3)
+
+/-- Reconstruct a contingency matrix from a valid `OuterCode` and `m00`. -/
+def buildFromCode (k : ℕ) (c : OuterCode) (m00 : ℕ) :
     Matrix (Fin 4) (Fin 4) (Fin (k + 1)) :=
-  let (m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33) := c
-  let u0 := k - m02.1 - m03.1
-  let v0 := k - m20.1 - m30.1
-  let v1 := k - m21.1 - m31.1
+  let u0 := k - codeEntry c 0 2 - codeEntry c 0 3
+  let v0 := k - codeEntry c 2 0 - codeEntry c 3 0
+  let v1 := k - codeEntry c 2 1 - codeEntry c 3 1
   let m01 := u0 - m00
   let m10 := v0 - m00
   let m11 := v1 - m01
-  Matrix.of fun r c' =>
+  Matrix.of fun r s =>
     let val : ℕ :=
-      match r.1, c'.1 with
-      | 0, 0 => m00
-      | 0, 1 => m01
-      | 0, 2 => m02.1
-      | 0, 3 => m03.1
-      | 1, 0 => m10
-      | 1, 1 => m11
-      | 1, 2 => m12.1
-      | 1, 3 => m13.1
-      | 2, 0 => m20.1
-      | 2, 1 => m21.1
-      | 2, 2 => m22.1
-      | 2, 3 => m23.1
-      | 3, 0 => m30.1
-      | 3, 1 => m31.1
-      | 3, 2 => m32.1
-      | _, _ => m33.1
+      if r = 0 ∧ s = 0 then m00
+      else if r = 0 ∧ s = 1 then m01
+      else if r = 1 ∧ s = 0 then m10
+      else if r = 1 ∧ s = 1 then m11
+      else codeEntry c r s
     ⟨min val k, by omega⟩
 
-/-- The `34` valid outer configurations classify into:
-- `2` with `s = 2` (fiber size `k + 1`, both symmetric),
-- `20` with fiber size `k` (`6` symmetric),
-- `12` with fiber size `k - 1` (`2` symmetric). -/
-lemma outer_cfg_counts :
-    let valid := Finset.univ.filter (fun c : OuterCfg => isValidOuter c = true)
-    let f2 := valid.filter (fun c => fiberSize 2 c = 3)
-    let f1 := valid.filter (fun c => fiberSize 2 c = 2)
-    let f0 := valid.filter (fun c => fiberSize 2 c = 1)
+/-- Kernel-checked counts on the `256`-element type `OuterCode`. -/
+lemma outer_code_counts :
+    let valid := Finset.univ.filter (fun c : OuterCode => isValidCode c = true)
     valid.card = 34 ∧
-    f2.card = 2 ∧ f1.card = 20 ∧ f0.card = 12 ∧
-    (f2.filter (fun c => isSymOuter c = true)).card = 2 ∧
-    (f1.filter (fun c => isSymOuter c = true)).card = 6 ∧
-    (f0.filter (fun c => isSymOuter c = true)).card = 2 := by
+    (∑ c ∈ valid, codeFiberSize 2 c) = 58 ∧
+    (valid.filter (fun c => isSymCode c = true)).card = 10 ∧
+    (∑ c ∈ valid.filter (fun c => isSymCode c = true), codeFiberSize 2 c) = 20 := by
   decide
 
-/-- For every valid outer configuration `c` and `k ≥ 2`, `fiberSize k c = fiberSize 2 c + (k - 2)`. -/
-lemma fiberSize_linear (k : ℕ) (hk : 2 ≤ k) (c : OuterCfg) (hc : isValidOuter c = true) :
-    fiberSize k c = fiberSize 2 c + (k - 2) := by
-  rcases c with ⟨m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33⟩
-  simp only [isValidOuter, Bool.and_eq_true, beq_iff_eq] at hc
-  simp only [fiberSize]
-  have h02 : m02.1 ≤ 1 := by omega
-  have h03 : m03.1 ≤ 1 := by omega
-  have h12 : m12.1 ≤ 1 := by omega
-  have h13 : m13.1 ≤ 1 := by omega
-  have h20 : m20.1 ≤ 1 := by omega
-  have h21 : m21.1 ≤ 1 := by omega
-  have h22 : m22.1 ≤ 1 := by omega
-  have h23 : m23.1 ≤ 1 := by omega
-  have h30 : m30.1 ≤ 1 := by omega
-  have h31 : m31.1 ≤ 1 := by omega
-  have h32 : m32.1 ≤ 1 := by omega
-  have h33 : m33.1 ≤ 1 := by omega
-  omega
+/-- For every valid `OuterCode` and `k ≥ 2`, `codeFiberSize k c = codeFiberSize 2 c + (k - 2)`. -/
+lemma codeFiberSize_linear (k : ℕ) (hk : 2 ≤ k) (c : OuterCode) (hc : isValidCode c = true) :
+    codeFiberSize k c = codeFiberSize 2 c + (k - 2) := by
+  rcases c with ⟨c2, c3, r2, r3⟩
+  fin_cases c2 <;> fin_cases c3 <;> fin_cases r2 <;> fin_cases r3 <;>
+    simp [isValidCode, codeFiberSize, codeEntry] at hc ⊢ <;> omega
 
-/-- Exact bijection between `contingencyMatrices k` and the dependent sigma finset
-over valid outer configurations `c` and `m00 ∈ Icc (u0 - v1) (min u0 v0)`. -/
+/-- **Theorem 1.2 / Lemma 4.3 (Contingency-Matrix and Hermitian Commutant Dimensions)**.
+For every `k ≥ 2`, `N(k) = 34k - 10`, `S(k) = 10k`, and `K(k) = (N(k) + S(k)) / 2 = 22k - 5`. -/
 theorem theorem_1_2_contingency_counts_proof (k : ℕ) (hk : 2 ≤ k) :
     (contingencyMatrices k).card = 34 * k - 10 ∧
     (symContingencyMatrices k).card = 10 * k ∧
     ((contingencyMatrices k).card + (symContingencyMatrices k).card) / 2 = 22 * k - 5 := by
-  let valid : Finset OuterCfg := Finset.univ.filter (fun c => isValidOuter c = true)
-  let fiber : OuterCfg → Finset ℕ := fun c =>
-    let (m02, m03, _, _, m20, m21, _, _, m30, m31, _, _) := c
-    let u0 := k - m02.1 - m03.1
-    let v0 := k - m20.1 - m30.1
-    let v1 := k - m21.1 - m31.1
+  let valid : Finset OuterCode := Finset.univ.filter (fun c => isValidCode c = true)
+  let fiber : OuterCode → Finset ℕ := fun c =>
+    let u0 := k - codeEntry c 0 2 - codeEntry c 0 3
+    let v0 := k - codeEntry c 2 0 - codeEntry c 3 0
+    let v1 := k - codeEntry c 2 1 - codeEntry c 3 1
     Finset.Icc (u0 - v1) (min u0 v0)
-  have hfiber_card : ∀ c ∈ valid, (fiber c).card = fiberSize k c := by
-    intro c hc
-    rcases c with ⟨m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33⟩
-    simp only [valid, Finset.mem_filter, Finset.mem_univ, true_and, isValidOuter,
-      Bool.and_eq_true, beq_iff_eq] at hc
-    simp only [fiber, fiberSize, Nat.card_Icc]
-  have hbij :
-      (contingencyMatrices k).card = ∑ c ∈ valid, (fiber c).card := by
+  have hfiber_card : ∀ c ∈ valid, (fiber c).card = codeFiberSize k c := by
+    intro c _; simp [fiber, codeFiberSize, Nat.card_Icc]
+  have hextract_valid : ∀ M ∈ contingencyMatrices k,
+      isValidCode (extractCode M) = true ∧
+      (∀ r s : Fin 4, ¬(r.1 < 2 ∧ s.1 < 2) → (M r s).1 = codeEntry (extractCode M) r s) := by
+    intro M hM
+    simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
+      IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM
+    rcases hM with ⟨hrow, hcol⟩
+    have hr2 := hrow 2; have hr3 := hrow 3; have hc2 := hcol 2; have hc3 := hcol 3
+    constructor
+    · simp only [isValidCode, extractCode, Bool.and_eq_true, beq_iff_eq]
+      split_ifs <;> simp_all <;> omega
+    · intro r s hrs
+      fin_cases r <;> fin_cases s <;> simp_all [extractCode, codeEntry] <;>
+        split_ifs <;> simp_all <;> omega
+  have hbij : (contingencyMatrices k).card = ∑ c ∈ valid, (fiber c).card := by
     rw [← Finset.card_sigma]
     refine Finset.card_bij
       (fun (M : Matrix (Fin 4) (Fin 4) (Fin (k + 1))) _ =>
-        (⟨extractOuter M, (M 0 0).1⟩ : Σ _ : OuterCfg, ℕ))
+        (⟨extractCode M, (M 0 0).1⟩ : Σ _ : OuterCode, ℕ))
       ?_ ?_ ?_
     · intro M hM
+      have ⟨hv, hent⟩ := hextract_valid M hM
       simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
         IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM
       rcases hM with ⟨hrow, hcol⟩
-      have hr0 := hrow 0; have hr1 := hrow 1; have hr2 := hrow 2; have hr3 := hrow 3
-      have hc0 := hcol 0; have hc1 := hcol 1; have hc2 := hcol 2; have hc3 := hcol 3
+      have hr0 := hrow 0; have hr1 := hrow 1; have hc0 := hcol 0; have hc1 := hcol 1
+      have e02 := hent 0 2 (by decide); have e03 := hent 0 3 (by decide)
+      have e20 := hent 2 0 (by decide); have e30 := hent 3 0 (by decide)
+      have e21 := hent 2 1 (by decide); have e31 := hent 3 1 (by decide)
       simp only [Finset.mem_sigma, valid, Finset.mem_filter, Finset.mem_univ, true_and,
-        isValidOuter, Bool.and_eq_true, beq_iff_eq, extractOuter, fiber, Finset.mem_Icc]
-      refine ⟨⟨⟨⟨by omega, by omega⟩, by omega⟩, by omega⟩, by omega, by omega⟩
+        fiber, Finset.mem_Icc]
+      exact ⟨hv, by omega, by omega⟩
     · intro M1 hM1 M2 hM2 heq
+      have ⟨_, hent1⟩ := hextract_valid M1 hM1
+      have ⟨_, hent2⟩ := hextract_valid M2 hM2
+      simp only [Sigma.mk.inj_iff, heq_eq_eq] at heq
+      rcases heq with ⟨hcode, h00⟩
       simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
         IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM1 hM2
       rcases hM1 with ⟨hr1, hc1⟩; rcases hM2 with ⟨hr2, hc2⟩
-      have hr1_0 := hr1 0; have hr1_1 := hr1 1; have hr1_2 := hr1 2; have hr1_3 := hr1 3
-      have hc1_0 := hc1 0; have hc1_1 := hc1 1; have hc1_2 := hc1 2; have hc1_3 := hc1 3
-      have hr2_0 := hr2 0; have hr2_1 := hr2 1; have hr2_2 := hr2 2; have hr2_3 := hr2 3
-      have hc2_0 := hc2 0; have hc2_1 := hc2 1; have hc2_2 := hc2 2; have hc2_3 := hc2 3
-      simp only [Sigma.mk.inj_iff, heq_eq_eq, extractOuter, Prod.mk.injEq, Fin.ext_iff] at heq
-      rcases heq with ⟨⟨e02, e03, e12, e13, e20, e21, e22, e23, e30, e31, e32, e33⟩, e00⟩
-      ext r c
-      fin_cases r <;> fin_cases c <;> simp only [Fin.ext_iff] <;> omega
+      have hr1_0 := hr1 0; have hr1_1 := hr1 1; have hc1_0 := hc1 0; have hc1_1 := hc1 1
+      have hr2_0 := hr2 0; have hr2_1 := hr2 1; have hc2_0 := hc2 0; have hc2_1 := hc2 1
+      have hout : ∀ r s : Fin 4, ¬(r.1 < 2 ∧ s.1 < 2) → (M1 r s).1 = (M2 r s).1 := by
+        intro r s hrs; rw [hent1 r s hrs, hent2 r s hrs, hcode]
+      have h02 := hout 0 2 (by decide); have h03 := hout 0 3 (by decide)
+      have h12 := hout 1 2 (by decide); have h13 := hout 1 3 (by decide)
+      have h20 := hout 2 0 (by decide); have h30 := hout 3 0 (by decide)
+      have h21 := hout 2 1 (by decide); have h31 := hout 3 1 (by decide)
+      ext r s
+      by_cases hrs : r.1 < 2 ∧ s.1 < 2
+      · fin_cases r <;> fin_cases s <;> simp_all [Fin.ext_iff] <;> omega
+      · exact Fin.ext (hout r s hrs)
     · intro ⟨c, m00⟩ hcm
       simp only [Finset.mem_sigma, valid, Finset.mem_filter, Finset.mem_univ, true_and,
         fiber, Finset.mem_Icc] at hcm
-      rcases c with ⟨m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33⟩
-      simp only [isValidOuter, Bool.and_eq_true, beq_iff_eq] at hcm
-      rcases hcm with ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, hlo, hhi⟩
-      refine ⟨buildContingency k (m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33) m00,
-        ?_, ?_⟩
+      rcases hcm with ⟨hv, hlo, hhi⟩
+      refine ⟨buildFromCode k c m00, ?_, ?_⟩
       · simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
-          IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal, buildContingency,
+          IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal, buildFromCode,
           Matrix.of_apply]
-        constructor
-        · intro r; fin_cases r <;> simp <;> omega
-        · intro c'; fin_cases c' <;> simp <;> omega
-      · simp only [Sigma.mk.inj_iff, heq_eq_eq, extractOuter, buildContingency, Matrix.of_apply,
-          Prod.mk.injEq, Fin.ext_iff]
-        refine ⟨⟨by omega, by omega, by omega, by omega, by omega, by omega,
-          by omega, by omega, by omega, by omega, by omega, by omega⟩, by omega⟩
+        rcases c with ⟨c2, c3, r2, r3⟩
+        fin_cases c2 <;> fin_cases c3 <;> fin_cases r2 <;> fin_cases r3 <;>
+          simp [isValidCode, codeEntry] at hv hlo hhi ⊢ <;>
+          constructor <;> intro x <;> fin_cases x <;> simp <;> omega
+      · simp only [Sigma.mk.inj_iff, heq_eq_eq]
+        rcases c with ⟨c2, c3, r2, r3⟩
+        fin_cases c2 <;> fin_cases c3 <;> fin_cases r2 <;> fin_cases r3 <;>
+          simp [isValidCode, codeEntry, extractCode, buildFromCode] at hv hlo hhi ⊢ <;> omega
   have hsym_bij :
       (symContingencyMatrices k).card =
-        ∑ c ∈ valid.filter (fun c => isSymOuter c = true), (fiber c).card := by
+        ∑ c ∈ valid.filter (fun c => isSymCode c = true), (fiber c).card := by
     rw [← Finset.card_sigma]
     refine Finset.card_bij
       (fun (M : Matrix (Fin 4) (Fin 4) (Fin (k + 1))) _ =>
-        (⟨extractOuter M, (M 0 0).1⟩ : Σ _ : OuterCfg, ℕ))
+        (⟨extractCode M, (M 0 0).1⟩ : Σ _ : OuterCode, ℕ))
       ?_ ?_ ?_
     · intro M hM
-      simp only [symContingencyMatrices, contingencyMatrices, Finset.mem_filter, Finset.mem_univ,
-        true_and, IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM
-      rcases hM with ⟨⟨hrow, hcol⟩, hsym⟩
-      have hr0 := hrow 0; have hr1 := hrow 1; have hr2 := hrow 2; have hr3 := hrow 3
-      have hc0 := hcol 0; have hc1 := hcol 1; have hc2 := hcol 2; have hc3 := hcol 3
-      have hs02 : M 2 0 = M 0 2 := congr_fun (congr_fun hsym 0) 2
-      have hs03 : M 3 0 = M 0 3 := congr_fun (congr_fun hsym 0) 3
-      have hs12 : M 2 1 = M 1 2 := congr_fun (congr_fun hsym 1) 2
-      have hs13 : M 3 1 = M 1 3 := congr_fun (congr_fun hsym 1) 3
-      have hs23 : M 3 2 = M 2 3 := congr_fun (congr_fun hsym 2) 3
+      simp only [symContingencyMatrices, Finset.mem_filter] at hM
+      rcases hM with ⟨hMc, hsym⟩
+      have ⟨hv, hent⟩ := hextract_valid M hMc
+      simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
+        IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hMc
+      rcases hMc with ⟨hrow, hcol⟩
+      have hr0 := hrow 0; have hc0 := hcol 0; have hc1 := hcol 1
+      have e02 := hent 0 2 (by decide); have e03 := hent 0 3 (by decide)
+      have e20 := hent 2 0 (by decide); have e30 := hent 3 0 (by decide)
+      have e21 := hent 2 1 (by decide); have e31 := hent 3 1 (by decide)
+      have hsym_code : isSymCode (extractCode M) = true := by
+        have h20 : M 0 2 = M 2 0 := (congr_fun (congr_fun hsym 0) 2).symm
+        have h21 : M 1 2 = M 2 1 := (congr_fun (congr_fun hsym 1) 2).symm
+        have h22 : M 2 2 = M 2 2 := rfl
+        have h30 : M 0 3 = M 3 0 := (congr_fun (congr_fun hsym 0) 3).symm
+        have h31 : M 1 3 = M 3 1 := (congr_fun (congr_fun hsym 1) 3).symm
+        have h32 : M 2 3 = M 3 2 := (congr_fun (congr_fun hsym 2) 3).symm
+        simp only [isSymCode, extractCode, Bool.and_eq_true, beq_iff_eq, h20, h21, h30, h31, h32]
+        exact ⟨rfl, rfl⟩
       simp only [Finset.mem_sigma, valid, Finset.mem_filter, Finset.mem_univ, true_and,
-        isValidOuter, isSymOuter, Bool.and_eq_true, beq_iff_eq, extractOuter, fiber,
-        Finset.mem_Icc, Fin.ext_iff] at hs02 hs03 hs12 hs13 hs23 ⊢
-      refine ⟨⟨⟨⟨⟨by omega, by omega⟩, by omega⟩, by omega⟩,
-        ⟨⟨⟨⟨by omega, by omega⟩, by omega⟩, by omega⟩, by omega⟩⟩, by omega, by omega⟩
+        fiber, Finset.mem_Icc]
+      exact ⟨⟨hv, hsym_code⟩, by omega, by omega⟩
     · intro M1 hM1 M2 hM2 heq
-      simp only [symContingencyMatrices, contingencyMatrices, Finset.mem_filter, Finset.mem_univ,
-        true_and, IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM1 hM2
-      rcases hM1 with ⟨⟨hr1, hc1⟩, _⟩; rcases hM2 with ⟨⟨hr2, hc2⟩, _⟩
-      have hr1_0 := hr1 0; have hr1_1 := hr1 1; have hr1_2 := hr1 2; have hr1_3 := hr1 3
-      have hc1_0 := hc1 0; have hc1_1 := hc1 1; have hc1_2 := hc1 2; have hc1_3 := hc1 3
-      have hr2_0 := hr2 0; have hr2_1 := hr2 1; have hr2_2 := hr2 2; have hr2_3 := hr2 3
-      have hc2_0 := hc2 0; have hc2_1 := hc2 1; have hc2_2 := hc2 2; have hc2_3 := hc2 3
-      simp only [Sigma.mk.inj_iff, heq_eq_eq, extractOuter, Prod.mk.injEq, Fin.ext_iff] at heq
-      rcases heq with ⟨⟨e02, e03, e12, e13, e20, e21, e22, e23, e30, e31, e32, e33⟩, e00⟩
-      ext r c
-      fin_cases r <;> fin_cases c <;> simp only [Fin.ext_iff] <;> omega
+      have hM1c := (Finset.mem_filter.mp hM1).1
+      have hM2c := (Finset.mem_filter.mp hM2).1
+      have ⟨_, hent1⟩ := hextract_valid M1 hM1c
+      have ⟨_, hent2⟩ := hextract_valid M2 hM2c
+      simp only [Sigma.mk.inj_iff, heq_eq_eq] at heq
+      rcases heq with ⟨hcode, h00⟩
+      simp only [contingencyMatrices, Finset.mem_filter, Finset.mem_univ, true_and,
+        IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal] at hM1c hM2c
+      rcases hM1c with ⟨hr1, hc1⟩; rcases hM2c with ⟨hr2, hc2⟩
+      have hr1_0 := hr1 0; have hr1_1 := hr1 1; have hc1_0 := hc1 0; have hc1_1 := hc1 1
+      have hr2_0 := hr2 0; have hr2_1 := hr2 1; have hc2_0 := hc2 0; have hc2_1 := hc2 1
+      have hout : ∀ r s : Fin 4, ¬(r.1 < 2 ∧ s.1 < 2) → (M1 r s).1 = (M2 r s).1 := by
+        intro r s hrs; rw [hent1 r s hrs, hent2 r s hrs, hcode]
+      have h02 := hout 0 2 (by decide); have h03 := hout 0 3 (by decide)
+      have h12 := hout 1 2 (by decide); have h13 := hout 1 3 (by decide)
+      have h20 := hout 2 0 (by decide); have h30 := hout 3 0 (by decide)
+      have h21 := hout 2 1 (by decide); have h31 := hout 3 1 (by decide)
+      ext r s
+      by_cases hrs : r.1 < 2 ∧ s.1 < 2
+      · fin_cases r <;> fin_cases s <;> simp_all [Fin.ext_iff] <;> omega
+      · exact Fin.ext (hout r s hrs)
     · intro ⟨c, m00⟩ hcm
       simp only [Finset.mem_sigma, valid, Finset.mem_filter, Finset.mem_univ, true_and,
         fiber, Finset.mem_Icc] at hcm
-      rcases c with ⟨m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33⟩
-      simp only [isValidOuter, isSymOuter, Bool.and_eq_true, beq_iff_eq] at hcm
-      rcases hcm with ⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ⟨⟨⟨⟨s1, s2⟩, s3⟩, s4⟩, s5⟩⟩, hlo, hhi⟩
-      refine ⟨buildContingency k (m02, m03, m12, m13, m20, m21, m22, m23, m30, m31, m32, m33) m00,
-        ?_, ?_⟩
+      rcases hcm with ⟨⟨hv, hsymc⟩, hlo, hhi⟩
+      refine ⟨buildFromCode k c m00, ?_, ?_⟩
       · simp only [symContingencyMatrices, contingencyMatrices, Finset.mem_filter, Finset.mem_univ,
-          true_and, IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal, buildContingency,
+          true_and, IsContingencyMatrix, Fin.sum_univ_four, contingencyMarginal, buildFromCode,
           Matrix.of_apply]
-        refine ⟨⟨?_, ?_⟩, ?_⟩
-        · intro r; fin_cases r <;> simp <;> omega
-        · intro c'; fin_cases c' <;> simp <;> omega
-        · ext r c'; fin_cases r <;> fin_cases c' <;>
-            simp only [Matrix.transpose_apply, Matrix.of_apply, Fin.ext_iff] <;>
-            simp only [Fin.ext_iff] at s1 s2 s3 s4 s5 <;> omega
-      · simp only [Sigma.mk.inj_iff, heq_eq_eq, extractOuter, buildContingency, Matrix.of_apply,
-          Prod.mk.injEq, Fin.ext_iff]
-        refine ⟨⟨by omega, by omega, by omega, by omega, by omega, by omega,
-          by omega, by omega, by omega, by omega, by omega, by omega⟩, by omega⟩
+        rcases c with ⟨c2, c3, r2, r3⟩
+        fin_cases c2 <;> fin_cases c3 <;> fin_cases r2 <;> fin_cases r3 <;>
+          simp [isValidCode, isSymCode, codeEntry] at hv hsymc hlo hhi ⊢ <;>
+          refine ⟨⟨?_, ?_⟩, ?_⟩
+        all_goals (try (intro x; fin_cases x <;> simp <;> omega))
+        all_goals (ext r s; fin_cases r <;> fin_cases s <;> simp [Matrix.transpose_apply] <;> omega)
+      · simp only [Sigma.mk.inj_iff, heq_eq_eq]
+        rcases c with ⟨c2, c3, r2, r3⟩
+        fin_cases c2 <;> fin_cases c3 <;> fin_cases r2 <;> fin_cases r3 <;>
+          simp [isValidCode, isSymCode, codeEntry, extractCode, buildFromCode] at hv hsymc hlo hhi ⊢ <;> omega
   have hsum_N : ∑ c ∈ valid, (fiber c).card = 34 * k - 10 := by
-    have h1 : ∑ c ∈ valid, (fiber c).card = ∑ c ∈ valid, (fiberSize 2 c + (k - 2)) := by
+    have h1 : ∑ c ∈ valid, (fiber c).card = ∑ c ∈ valid, (codeFiberSize 2 c + (k - 2)) := by
       refine Finset.sum_congr rfl fun c hc => ?_
-      rw [hfiber_card c hc, fiberSize_linear k hk c (Finset.mem_filter.mp hc).2]
-    rw [h1, Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul]
-    have hval2 : ∑ c ∈ valid, fiberSize 2 c = 58 := by decide
-    have hcard : valid.card = 34 := outer_cfg_counts.1
-    rw [hval2, hcard]; omega
-  have hsum_S : ∑ c ∈ valid.filter (fun c => isSymOuter c = true), (fiber c).card = 10 * k := by
-    have h1 : ∑ c ∈ valid.filter (fun c => isSymOuter c = true), (fiber c).card =
-        ∑ c ∈ valid.filter (fun c => isSymOuter c = true), (fiberSize 2 c + (k - 2)) := by
+      rw [hfiber_card c hc, codeFiberSize_linear k hk c (Finset.mem_filter.mp hc).2]
+    rw [h1, Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul,
+      outer_code_counts.2.1, outer_code_counts.1]
+    omega
+  have hsum_S : ∑ c ∈ valid.filter (fun c => isSymCode c = true), (fiber c).card = 10 * k := by
+    have h1 : ∑ c ∈ valid.filter (fun c => isSymCode c = true), (fiber c).card =
+        ∑ c ∈ valid.filter (fun c => isSymCode c = true), (codeFiberSize 2 c + (k - 2)) := by
       refine Finset.sum_congr rfl fun c hc => ?_
-      have hcv : c ∈ valid := (Finset.mem_filter.mp hc).1
-      rw [hfiber_card c hcv, fiberSize_linear k hk c (Finset.mem_filter.mp hcv).2]
-    rw [h1, Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul]
-    have hval2 : ∑ c ∈ valid.filter (fun c => isSymOuter c = true), fiberSize 2 c = 20 := by decide
-    have hcard : (valid.filter (fun c => isSymOuter c = true)).card = 10 := by decide
-    rw [hval2, hcard]; omega
+      have hcv := (Finset.mem_filter.mp hc).1
+      rw [hfiber_card c hcv, codeFiberSize_linear k hk c (Finset.mem_filter.mp hcv).2]
+    rw [h1, Finset.sum_add_distrib, Finset.sum_const, smul_eq_mul,
+      outer_code_counts.2.2.2, outer_code_counts.2.2.1]
+    omega
   rw [hbij, hsym_bij, hsum_N, hsum_S]
   omega
 

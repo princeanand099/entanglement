@@ -11,7 +11,9 @@ import Entanglement.Basic
 
 This module proves:
 - `lemma_2_6_tensorPower_sandwich`: Tensor-power sandwich positivity (`J ± Q ⪰ 0 → J^{⊗ n} - Q^{⊗ n} ⪰ 0`).
-- `traceNorm` and `lemma_2_5_block_traceNorm`: The `2 × 2` PSD block trace-norm inequality.
+- `traceNorm` (variational definition over `Matrix.unitaryGroup ι ℂ`), triangle inequality,
+  supermultiplicativity under tensor powers, and `lemma_2_5_block_traceNorm`:
+  the `2 × 2` PSD block trace-norm inequality.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -131,9 +133,14 @@ lemma lemma_2_6_tensorPower_sandwich {ι : Type*} [Fintype ι] [DecidableEq ι]
             (finSuccEquiv n) (finSuccEquiv n) := by ext a b; simp [Matrix.submatrix]
       rw [hback]; exact haddK.submatrix (finSuccEquiv n)
 
-/-- Trace norm `‖A‖₁ = Tr(√(Aᴴ A))` of a square complex matrix. -/
+/-- Variational trace norm `‖A‖₁ = sup { Re Tr(Uᴴ A) | U ∈ U(ι) }`. -/
 def traceNorm {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) : ℝ :=
-  ((Matrix.posSemidef_conjTranspose_mul_self A).sqrt.trace).re
+  sSup { r : ℝ | ∃ U : Matrix ι ι ℂ, U ∈ Matrix.unitaryGroup ι ℂ ∧ r = (Uᴴ * A).trace.re }
+
+/-- The set defining `traceNorm A` is nonempty (witnessed by `U = 1`). -/
+lemma traceNorm_set_nonempty {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) :
+    { r : ℝ | ∃ U : Matrix ι ι ℂ, U ∈ Matrix.unitaryGroup ι ℂ ∧ r = (Uᴴ * A).trace.re }.Nonempty :=
+  ⟨A.trace.re, 1, OneMemClass.one_mem _, by simp⟩
 
 /-- Core trace inequality for any `2 × 2` PSD block matrix and any unitary `U`:
 `(Re Tr(Uᴴ G₁₂))² ≤ (Tr G₁₁).re * (Tr G₂₂).re`. -/
@@ -143,104 +150,198 @@ lemma block_psd_trace_unitary_bound {ι : Type*} [Fintype ι] [DecidableEq ι]
     (hU : U ∈ Matrix.unitaryGroup ι ℂ) :
     ((Uᴴ * G12).trace.re) ^ 2 ≤ G11.trace.re * G22.trace.re := by
   have hU_mul : Uᴴ * U = 1 := Matrix.mem_unitaryGroup_iff'.mp hU
-  have hU_mul' : U * Uᴴ = 1 := Matrix.mem_unitaryGroup_iff.mp hU
   have hG_herm : (Matrix.fromBlocks G11 G12 G21 G22).IsHermitian := hG.isHermitian
   have h21 : G21 = G12ᴴ := by
     have h := congr_arg Matrix.toBlocks₂₁ hG_herm.eq
     simpa [Matrix.fromBlocks_conjTranspose] using h.symm
-  -- For every real `t`, `M(t) = [t I, -Uᴴ] G [t I; -U] ⪰ 0`, so `Tr(M(t)).re ≥ 0`.
+  have hG11_psd : G11.PosSemidef := by
+    let E1 : Matrix (ι ⊕ ι) ι ℂ := Matrix.of fun x j =>
+      match x with | Sum.inl i => if i = j then 1 else 0 | Sum.inr _ => 0
+    have hE : (E1ᴴ * Matrix.fromBlocks G11 G12 G21 G22 * E1).PosSemidef := by
+      simpa [Matrix.mul_assoc] using hG.conjTranspose_mul_mul_same E1
+    have heq : E1ᴴ * Matrix.fromBlocks G11 G12 G21 G22 * E1 = G11 := by
+      ext i j
+      simp [Matrix.mul_apply, Matrix.conjTranspose_apply, Fintype.sum_sum_type, E1]
+    rwa [heq] at hE
+  have hG22_psd : G22.PosSemidef := by
+    let E2 : Matrix (ι ⊕ ι) ι ℂ := Matrix.of fun x j =>
+      match x with | Sum.inl _ => 0 | Sum.inr i => if i = j then 1 else 0
+    have hE : (E2ᴴ * Matrix.fromBlocks G11 G12 G21 G22 * E2).PosSemidef := by
+      simpa [Matrix.mul_assoc] using hG.conjTranspose_mul_mul_same E2
+    have heq : E2ᴴ * Matrix.fromBlocks G11 G12 G21 G22 * E2 = G22 := by
+      ext i j
+      simp [Matrix.mul_apply, Matrix.conjTranspose_apply, Fintype.sum_sum_type, E2]
+    rwa [heq] at hE
+  have ha0 : 0 ≤ G11.trace.re := (Complex.le_def.mp hG11_psd.trace_nonneg).1
+  have hc0 : 0 ≤ G22.trace.re := (Complex.le_def.mp hG22_psd.trace_nonneg).1
   have hquad : ∀ t : ℝ, 0 ≤ t ^ 2 * G11.trace.re - 2 * t * (Uᴴ * G12).trace.re + G22.trace.re := by
     intro t
     let V : Matrix (ι ⊕ ι) ι ℂ := Matrix.of fun x j =>
       match x with
       | Sum.inl i => if i = j then (t : ℂ) else 0
-      | Sum.inr i => -U i j
+      | Sum.inr i => -(Uᴴ) i j
     have hVGV : (Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V).PosSemidef := by
       simpa [Matrix.mul_assoc] using hG.conjTranspose_mul_mul_same V
-    have htr_nonneg : 0 ≤ (Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V).trace.re := by
-      have h0 : (0 : ℂ) ≤ (Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V).trace := hVGV.trace_nonneg
-      exact (Complex.le_def.mp h0).1
-    have htr_eq : (Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V).trace =
-        ((t : ℂ) ^ 2) * G11.trace - (t : ℂ) * (G12 * U).trace - (t : ℂ) * (Uᴴ * G21).trace +
-          (Uᴴ * G22 * U).trace := by
-      -- Compute trace directly via `Matrix.trace`
-      have hprod : Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V =
-          ((t : ℂ) ^ 2) • G11 - (t : ℂ) • (G12 * U) - (t : ℂ) • (Uᴴ * G21) + Uᴴ * G22 * U := by
-        ext i j
-        simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, Matrix.sub_apply, Matrix.add_apply,
-          Matrix.smul_apply, smul_eq_mul, Fintype.sum_sum_type, V, Matrix.of_apply,
-          Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₁₂, Matrix.fromBlocks_apply₂₁,
-          Matrix.fromBlocks_apply₂₂]
-        simp only [Finset.sum_add_distrib, Finset.mul_sum, Finset.sum_mul, mul_add, add_mul,
-          ite_mul, zero_mul, mul_ite, mul_zero, neg_mul, mul_neg, neg_neg, star_neg,
-          Complex.star_def, Complex.conj_ofReal]
-        simp only [Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-        have hsum1 : ∑ x : ι, G11 i x * (if x = j then (t : ℂ) else 0) = G11 i j * (t : ℂ) := by
-          simp
-        have hsum2 : ∑ x : ι, (t : ℂ) * G11 i x * (if x = j then (t : ℂ) else 0) =
-            (t : ℂ) * G11 i j * (t : ℂ) := by
-          simp
-        have hsum3 : ∑ x : ι, (t : ℂ) * G12 i x * -U x j = -((t : ℂ) * ∑ x : ι, G12 i x * U x j) := by
-          rw [Finset.mul_sum, ← Finset.sum_neg_distrib]
-          congr 1; ext x; ring
-        have hsum4 : ∑ x : ι, -(star (U x i)) * G21 x j * (t : ℂ) =
-            -((t : ℂ) * ∑ x : ι, star (U x i) * G21 x j) := by
-          rw [Finset.mul_sum, ← Finset.sum_neg_distrib]
-          congr 1; ext x; ring
-        -- Expand `∑ x, (a x + b x) * c x`
-        have hA : ∑ x : ι,
-            ((if i = x then (t : ℂ) else 0) * G11 x j + -(star (U x i)) * G21 x j) =
-            (t : ℂ) * G11 i j - ∑ x : ι, star (U x i) * G21 x j := by
-          rw [Finset.sum_add_distrib]
-          simp [Finset.sum_neg_distrib, sub_eq_add_neg]
-        -- Let's simplify the LHS cleanly:
-        have hlhs :
-            ∑ x : ι,
-              ((∑ y : ι, (if y = i then (t : ℂ) else 0) * G11 y x) +
-                ∑ y : ι, -(star (U y i)) * G21 y x) * (if x = j then (t : ℂ) else 0) +
-            ∑ x : ι,
-              ((∑ y : ι, (if y = i then (t : ℂ) else 0) * G12 y x) +
-                ∑ y : ι, -(star (U y i)) * G22 y x) * (-U x j) =
-            (t : ℂ) ^ 2 * G11 i j - (t : ℂ) * (∑ x : ι, G12 i x * U x j) -
-              (t : ℂ) * (∑ y : ι, star (U y i) * G21 y j) +
-              ∑ x : ι, (∑ y : ι, star (U y i) * G22 y x) * U x j := by
-          simp only [Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte,
-            add_mul, Finset.sum_add_distrib, Finset.sum_neg_distrib, neg_mul, mul_neg, neg_neg]
-          simp only [Finset.mul_sum, Finset.sum_mul]
-          simp only [Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-          have hc1 : ∑ y : ι, -(star (U y i) * G21 y j * (t : ℂ)) =
-              -(∑ y : ι, (t : ℂ) * (star (U y i) * G21 y j)) := by
-            rw [← Finset.sum_neg_distrib]; congr 1; ext y; ring
-          have hc2 : ∑ x : ι, -((t : ℂ) * G12 i x * U x j) =
-              -(∑ x : ι, (t : ℂ) * (G12 i x * U x j)) := by
-            rw [← Finset.sum_neg_distrib]; congr 1; ext x; ring
-          have hc3 : ∑ x : ι, ∑ y : ι, star (U y i) * G22 y x * U x j =
-              ∑ x : ι, ∑ y : ι, star (U y i) * G22 y x * U x j := rfl
-          rw [hc1, hc2]
-          ring
-        -- Match the exact shape after simp
-        have hgoal :
-            (∑ x : ι, (t : ℂ) * G11 i x * (if x = j then (t : ℂ) else 0) +
-              ∑ x : ι, (∑ y : ι, -(star (U y i) * G21 y x)) * (if x = j then (t : ℂ) else 0)) +
-            (∑ x : ι, -((t : ℂ) * G12 i x * U x j) +
-              ∑ x : ι, -((∑ y : ι, -(star (U y i) * G22 y x)) * U x j)) =
-            (t : ℂ) ^ 2 * G11 i j - (t : ℂ) * ∑ x : ι, G12 i x * U x j -
-              (t : ℂ) * ∑ x : ι, star (U x i) * G21 x j +
-              ∑ x : ι, (∑ y : ι, star (U y i) * G22 y x) * U x j := by
-          simp only [Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte,
-            Finset.sum_neg_distrib, neg_mul, neg_neg, Finset.mul_sum]
-          ring
-        simpa [Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte] using hgoal
+    have htr_nonneg : 0 ≤ (Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V).trace.re :=
+      (Complex.le_def.mp hVGV.trace_nonneg).1
+    have hprod : Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V =
+        ((t : ℂ) ^ 2) • G11 - (t : ℂ) • (G12 * Uᴴ) - (t : ℂ) • (U * G21) + U * G22 * Uᴴ := by
+      ext i j
+      simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, Matrix.sub_apply, Matrix.add_apply,
+        Matrix.smul_apply, smul_eq_mul, Fintype.sum_sum_type, V, Matrix.of_apply,
+        Matrix.fromBlocks_apply₁₁, Matrix.fromBlocks_apply₁₂, Matrix.fromBlocks_apply₂₁,
+        Matrix.fromBlocks_apply₂₂]
+      simp only [Finset.sum_add_distrib, Finset.mul_sum, Finset.sum_mul, mul_add, add_mul,
+        ite_mul, zero_mul, mul_ite, mul_zero, neg_mul, mul_neg, neg_neg, star_neg,
+        Complex.star_def, Complex.conj_ofReal, star_star]
+      simp only [Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte,
+        Finset.sum_neg_distrib]
+      have h1 : ∑ x : ι, ∑ y : ι, U i y * G22 y x * star (U j x) =
+          ∑ x : ι, (∑ y : ι, U i y * G22 y x) * star (U j x) := by
+        congr 1; ext x; rw [Finset.sum_mul]
+      have h2 : ∑ y : ι, U i y * G21 y j * (t : ℂ) = (t : ℂ) * ∑ y : ι, U i y * G21 y j := by
+        rw [Finset.mul_sum]; congr 1; ext y; ring
+      have h3 : ∑ x : ι, (t : ℂ) * G12 i x * star (U j x) =
+          (t : ℂ) * ∑ x : ι, G12 i x * star (U j x) := by
+        rw [Finset.mul_sum]; congr 1; ext x; ring
+      rw [h1, h2, h3]
+      ring
+    have htrU : (U * G22 * Uᴴ).trace = G22.trace := by
+      rw [Matrix.trace_mul_cycle, hU_mul, one_mul]
+    have htr12 : (G12 * Uᴴ).trace = (Uᴴ * G12).trace := Matrix.trace_mul_comm G12 Uᴴ
+    have htr21 : (U * G21).trace = star (Uᴴ * G12).trace := by
+      rw [h21, ← Matrix.conjTranspose_conjTranspose U, ← Matrix.conjTranspose_mul,
+        Matrix.trace_conjTranspose, Matrix.conjTranspose_conjTranspose]
+    have hre : (Vᴴ * Matrix.fromBlocks G11 G12 G21 G22 * V).trace.re =
+        t ^ 2 * G11.trace.re - 2 * t * (Uᴴ * G12).trace.re + G22.trace.re := by
       rw [hprod]
-      simp [Matrix.trace_add, Matrix.trace_sub, Matrix.trace_smul, smul_eq_mul]
-    have htrU : (Uᴴ * G22 * U).trace = G22.trace := by
-      rw [Matrix.trace_mul_cycle, hU_mul', one_mul]
-    have htr12 : ((G12 * U).trace + (Uᴴ * G21).trace).re = 2 * (Uᴴ * G12).trace.re := by
-      -- Note: `(Uᴴ * G21).trace = (Uᴴ * G12ᴴ).trace = ((G12 * U)ᴴ).trace = star ((G12 * U).trace)`
-      -- Wait: `(G12 * U).trace` vs `(Uᴴ * G12).trace`: we used `-U` in V, so let's replace `U` by `Uᴴ`!
-      sorry
-    sorry
-  sorry
+      simp only [Matrix.trace_add, Matrix.trace_sub, Matrix.trace_smul, smul_eq_mul,
+        htrU, htr12, htr21, Complex.add_re, Complex.sub_re, Complex.mul_re,
+        Complex.ofReal_re, Complex.ofReal_im, Complex.star_def, Complex.conj_re, Complex.conj_im,
+        sq]
+      ring
+    linarith
+  set a := G11.trace.re
+  set b := (Uᴴ * G12).trace.re
+  set c := G22.trace.re
+  by_cases ha : a = 0
+  · by_cases hb : b = 0
+    · simp [hb, ha]
+    · have h0 := hquad ((c + 1) / (2 * b))
+      rw [ha] at h0
+      have : 2 * ((c + 1) / (2 * b)) * b = c + 1 := by field_simp [hb]
+      linarith
+  · have ha_pos : 0 < a := lt_of_le_of_ne ha0 (Ne.symm ha)
+    have h0 := hquad (b / a)
+    have hsimp : (b / a) ^ 2 * a - 2 * (b / a) * b + c = c - b ^ 2 / a := by
+      field_simp [ha_pos.ne']; ring
+    rw [hsimp] at h0
+    have hle : b ^ 2 / a ≤ c := by linarith
+    exact (div_le_iff₀ ha_pos).mp hle |>.trans_eq (mul_comm c a)
+
+/-- The set defining `traceNorm A` is bounded above (by applying `block_psd_trace_unitary_bound`
+to `fromBlocks (A * Aᴴ) A Aᴴ 1 ⪰ 0`). -/
+lemma traceNorm_set_bddAbove {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) :
+    BddAbove { r : ℝ | ∃ U : Matrix ι ι ℂ, U ∈ Matrix.unitaryGroup ι ℂ ∧ r = (Uᴴ * A).trace.re } := by
+  let M : Matrix (ι ⊕ ι) ι ℂ := Matrix.of fun x j =>
+    match x with | Sum.inl i => A i j | Sum.inr i => if i = j then 1 else 0
+  have hG : (Matrix.fromBlocks (A * Aᴴ) A Aᴴ (1 : Matrix ι ι ℂ)).PosSemidef := by
+    have hM : (M * Mᴴ).PosSemidef := Matrix.posSemidef_mul_conjTranspose_self M
+    have heq : M * Mᴴ = Matrix.fromBlocks (A * Aᴴ) A Aᴴ 1 := by
+      ext (i | i) (j | j) <;>
+        simp [Matrix.mul_apply, Matrix.conjTranspose_apply, M, Matrix.one_apply]
+    rwa [heq] at hM
+  refine ⟨Real.sqrt ((A * Aᴴ).trace.re * (1 : Matrix ι ι ℂ).trace.re), ?_⟩
+  rintro r ⟨U, hU, rfl⟩
+  have hsq := block_psd_trace_unitary_bound (A * Aᴴ) A Aᴴ 1 U hG hU
+  exact Real.le_sqrt_of_sq_le hsq
+
+/-- `traceNorm` is nonnegative (since `U = 1` and `U = -1` are unitary). -/
+lemma traceNorm_nonneg {ι : Type*} [Fintype ι] [DecidableEq ι] (A : Matrix ι ι ℂ) :
+    0 ≤ traceNorm A := by
+  have h1 : A.trace.re ≤ traceNorm A :=
+    le_csSup (traceNorm_set_bddAbove A) ⟨1, OneMemClass.one_mem _, by simp⟩
+  have hnegU : (-1 : Matrix ι ι ℂ) ∈ Matrix.unitaryGroup ι ℂ := by
+    rw [Matrix.mem_unitaryGroup_iff]; simp
+  have h2 : -(A.trace.re) ≤ traceNorm A :=
+    le_csSup (traceNorm_set_bddAbove A) ⟨-1, hnegU, by simp⟩
+  linarith
+
+/-- Triangle inequality for `traceNorm`. -/
+lemma traceNorm_add_le {ι : Type*} [Fintype ι] [DecidableEq ι] (A B : Matrix ι ι ℂ) :
+    traceNorm (A + B) ≤ traceNorm A + traceNorm B := by
+  apply csSup_le (traceNorm_set_nonempty (A + B))
+  rintro r ⟨U, hU, rfl⟩
+  have hA : (Uᴴ * A).trace.re ≤ traceNorm A :=
+    le_csSup (traceNorm_set_bddAbove A) ⟨U, hU, rfl⟩
+  have hB : (Uᴴ * B).trace.re ≤ traceNorm B :=
+    le_csSup (traceNorm_set_bddAbove B) ⟨U, hU, rfl⟩
+  have hsplit : (Uᴴ * (A + B)).trace.re = (Uᴴ * A).trace.re + (Uᴴ * B).trace.re := by
+    rw [mul_add, Matrix.trace_add, Complex.add_re]
+  linarith
+
+/-- Positive homogeneity of `traceNorm`. -/
+lemma traceNorm_smul_of_nonneg {ι : Type*} [Fintype ι] [DecidableEq ι]
+    {c : ℝ} (hc : 0 ≤ c) (A : Matrix ι ι ℂ) :
+    traceNorm ((c : ℂ) • A) = c * traceNorm A := by
+  by_cases hc0 : c = 0
+  · subst hc0
+    have h0 : traceNorm (0 : Matrix ι ι ℂ) = 0 := by
+      apply le_antisymm
+      · apply csSup_le (traceNorm_set_nonempty 0); rintro _ ⟨U, _, rfl⟩; simp
+      · exact traceNorm_nonneg 0
+    simpa using h0
+  · have hc_pos : 0 < c := lt_of_le_of_ne hc (Ne.symm hc0)
+    apply le_antisymm
+    · apply csSup_le (traceNorm_set_nonempty _)
+      rintro r ⟨U, hU, rfl⟩
+      have hA : (Uᴴ * A).trace.re ≤ traceNorm A :=
+        le_csSup (traceNorm_set_bddAbove A) ⟨U, hU, rfl⟩
+      have hre : (Uᴴ * ((c : ℂ) • A)).trace.re = c * (Uᴴ * A).trace.re := by
+        rw [Matrix.mul_smul, Matrix.trace_smul, smul_eq_mul, Complex.mul_re,
+          Complex.ofReal_re, Complex.ofReal_im]; ring
+      rw [hre]; exact mul_le_mul_of_nonneg_left hA hc
+    · rw [← div_le_iff₀' hc_pos]
+      apply csSup_le (traceNorm_set_nonempty A)
+      rintro r ⟨U, hU, rfl⟩
+      rw [le_div_iff₀' hc_pos]
+      have hre : c * (Uᴴ * A).trace.re = (Uᴴ * ((c : ℂ) • A)).trace.re := by
+        rw [Matrix.mul_smul, Matrix.trace_smul, smul_eq_mul, Complex.mul_re,
+          Complex.ofReal_re, Complex.ofReal_im]; ring
+      rw [hre]
+      exact le_csSup (traceNorm_set_bddAbove _) ⟨U, hU, rfl⟩
+
+/-- **Lemma 2.5 (Block Trace-Norm Inequality)**.
+If `G = fromBlocks G11 G12 G21 G22 ⪰ 0` and `D00, D11 ⪰ 0`, then
+`‖D00^{1/2} G12 D11^{1/2}‖₁ ≤ √((Tr (D00 * G11)).re * (Tr (D11 * G22)).re)`. -/
+lemma lemma_2_5_block_traceNorm {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (G11 G12 G21 G22 D00 D11 : Matrix ι ι ℂ)
+    (hG : (Matrix.fromBlocks G11 G12 G21 G22).PosSemidef)
+    (hD00 : D00.PosSemidef) (hD11 : D11.PosSemidef) :
+    traceNorm (hD00.sqrt * G12 * hD11.sqrt) ≤
+      Real.sqrt ((D00 * G11).trace.re * (D11 * G22).trace.re) := by
+  let S : Matrix (ι ⊕ ι) (ι ⊕ ι) ℂ := Matrix.fromBlocks hD00.sqrt 0 0 hD11.sqrt
+  have hSh : Sᴴ = S := by
+    simp [S, Matrix.fromBlocks_conjTranspose, hD00.posSemidef_sqrt.isHermitian.eq,
+      hD11.posSemidef_sqrt.isHermitian.eq]
+  have hG' : (Sᴴ * Matrix.fromBlocks G11 G12 G21 G22 * S).PosSemidef := by
+    simpa [Matrix.mul_assoc] using hG.conjTranspose_mul_mul_same S
+  have hG'_eq : Sᴴ * Matrix.fromBlocks G11 G12 G21 G22 * S =
+      Matrix.fromBlocks
+        (hD00.sqrt * G11 * hD00.sqrt) (hD00.sqrt * G12 * hD11.sqrt)
+        (hD11.sqrt * G21 * hD00.sqrt) (hD11.sqrt * G22 * hD11.sqrt) := by
+    rw [hSh]
+    simp [S, Matrix.fromBlocks_multiply, Matrix.mul_assoc]
+  rw [hG'_eq] at hG'
+  have htr11 : (hD00.sqrt * G11 * hD00.sqrt).trace = (D00 * G11).trace := by
+    rw [Matrix.trace_mul_cycle, hD00.sqrt_mul_self]
+  have htr22 : (hD11.sqrt * G22 * hD11.sqrt).trace = (D11 * G22).trace := by
+    rw [Matrix.trace_mul_cycle, hD11.sqrt_mul_self]
+  apply csSup_le (traceNorm_set_nonempty _)
+  rintro r ⟨U, hU, rfl⟩
+  have hsq := block_psd_trace_unitary_bound _ _ _ _ U hG' hU
+  rw [htr11, htr22] at hsq
+  exact Real.le_sqrt_of_sq_le hsq
 
 end Entanglement
 
