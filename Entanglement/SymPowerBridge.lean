@@ -7,10 +7,11 @@ import Entanglement.SymPowerAlgebra
 import Entanglement.SchurWeyl
 
 /-!
-# Symmetric-Power Channel Bridge (`bipartiteChoi_symJL_symJM_eq`)
+# Symmetric-Power Channel Bridge (`bipartiteChoi_symJL_symJM_eq` & `choiApply_symJL_symJM_maxEnt`)
 
 Bridges the local symmetric-power Choi operators `symJL k d l1` and `symJM k d hk m1`
-to the double-coset basis `symOp` (4-term expansion).
+to the double-coset basis `symOp` (4-term expansion) and evaluates their action on the
+maximally entangled input `|Φ⁺_{d^k}⟩⟨Φ⁺_{d^k}|` to recover `wernerState d (wernerParam d k l1 m1)`.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -139,8 +140,8 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
         simpa [hs, r.2] using hi
   change symProjNext k d = ((1 / ((k : ℂ) + 1)) : ℂ) • P0 + (((k : ℂ) / ((k : ℂ) + 1)) : ℂ) • (P0 * swap0LastMat k d hk * P0)
   rw [hP0_sub, hS_sub, symProjNext,
-    ← Matrix.submatrix_mul_equiv _ _ _ (snocEquiv k d),
-    ← Matrix.submatrix_mul_equiv _ _ _ (snocEquiv k d),
+    submatrix_mul_equiv_eq (snocEquiv k d),
+    submatrix_mul_equiv_eq (snocEquiv k d),
     ← Matrix.submatrix_smul, ← Matrix.submatrix_smul, ← Matrix.submatrix_add]
   congr 1
   have hprod :
@@ -228,7 +229,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
           extPerm k pq.2 * s0k * extPerm k pq.1 = σ), permMat (d := d) σ :=
         Finset.sum_congr rfl fun pq hpq => by
           simp only [Finset.mem_filter] at hpq; rw [hpq.2]
-      rw [this, Finset.sum_const, nsmul_eq_smul_cast ℂ]
+      rw [this, Finset.sum_const, ← Nat.cast_smul_eq_nsmul ℂ]
     rw [hconst_val]
     congr 1
     norm_cast
@@ -259,7 +260,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
       let τ : Equiv.Perm (Fin (k + 1)) := (extPerm k q * s0k)⁻¹ * σ
       have hτk : τ ⟨k, by omega⟩ = ⟨k, by omega⟩ := by
         simp only [τ, Equiv.Perm.mul_apply]
-        rw [Equiv.Perm.inv_eq_iff_eq]
+        rw [Equiv.Perm.inv_def, Equiv.symm_apply_eq]
         simp only [Equiv.Perm.mul_apply, s0k, Equiv.swap_apply_right, extPerm, Equiv.coe_fn_mk,
           hk, ↓reduceDIte, hq]
         exact Fin.ext rfl
@@ -275,7 +276,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
       have hτinv_lt : ∀ i : Fin k, (τ⁻¹ ⟨i.1, by omega⟩).1 < k := by
         intro i
         have hτinvk : τ⁻¹ ⟨k, by omega⟩ = ⟨k, by omega⟩ := by
-          rw [Equiv.Perm.inv_eq_iff_eq]; exact hτk.symm
+          rw [Equiv.Perm.inv_def, Equiv.symm_apply_eq]; exact hτk.symm
         have hne : τ⁻¹ ⟨i.1, by omega⟩ ≠ ⟨k, by omega⟩ := by
           intro h
           have hinj := τ⁻¹.injective (h.trans hτinvk.symm)
@@ -292,7 +293,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
         ext i
         by_cases h : i.1 < k
         · simp [extPerm, p, h]
-        · have hik : i = ⟨k, by omega⟩ := Fin.ext (by omega)
+        · have hik : i = ⟨k, by omega⟩ := Fin.ext (by dsimp; omega)
           subst hik; simp [extPerm, hτk]
       refine ⟨(p, q), ?_, rfl⟩
       simp only [Finset.mem_filter, Finset.mem_univ, true_and]
@@ -316,7 +317,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
       have hσinv_lt : ∀ i : Fin k, (σ⁻¹ ⟨i.1, by omega⟩).1 < k := by
         intro i
         have hσinvk : σ⁻¹ ⟨k, by omega⟩ = ⟨k, by omega⟩ := by
-          rw [Equiv.Perm.inv_eq_iff_eq]; exact hσ.symm
+          rw [Equiv.Perm.inv_def, Equiv.symm_apply_eq]; exact hσ.symm
         have hne : σ⁻¹ ⟨i.1, by omega⟩ ≠ ⟨k, by omega⟩ := by
           intro h; have := congr_arg Fin.val (σ⁻¹.injective (h.trans hσinvk.symm)); omega
         have := (σ⁻¹ ⟨i.1, by omega⟩).2
@@ -331,7 +332,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
       ext i
       by_cases h : i.1 < k
       · simp [extPerm, p, h]
-      · have hik : i = ⟨k, by omega⟩ := Fin.ext (by omega)
+      · have hik : i = ⟨k, by omega⟩ := Fin.ext (by dsimp; omega)
         subst hik; simp [extPerm, hσ]
   rw [hsum_ne, hsum_eq, smul_smul]
   have hc1 : (1 / ((k : ℂ) + 1)) * (1 / (Nat.factorial k : ℂ)) = 1 / (Nat.factorial (k + 1) : ℂ) := by
@@ -406,31 +407,28 @@ lemma bipartiteChoi_P0_P0 (k d : ℕ) :
        ((eK k d).symm x).2.1 = ((eK k d).symm y).2.1 ∧
        ((eK k d).symm x).2.2 = ((eK k d).symm y).2.2) ↔
       (∀ m : Fin (2 * k + 2),
-        (match symDual k m, symDual k (embedH k p q⁻¹ m) with
-          | false, false => x m = y (embedH k p q⁻¹ m)
-          | true, true => y m = x (embedH k p q⁻¹ m)
-          | false, true => y m = y (embedH k p q⁻¹ m)
-          | true, false => x m = x (embedH k p q⁻¹ m))) := by
+        ((if symDual k m then y m else x m) =
+         (if symDual k (embedH k p q⁻¹ m) then x (embedH k p q⁻¹ m) else y (embedH k p q⁻¹ m)))) := by
     constructor
     · rintro ⟨hp, hq, hi0, hi1⟩ m
       rw [symDual_embedH]
       by_cases h1 : m.1 < k
       · have hdm : symDual k m = false := by simp [symDual]; omega
-        rw [hdm]
+        rw [hdm]; simp only [Bool.false_eq_true, ↓reduceIte]
         have := hp ⟨m.1, h1⟩
         simpa [eK, embedH, h1] using this
       · by_cases h2 : m.1 < 2 * k
         · have hdm : symDual k m = true := by simp [symDual]; omega
-          rw [hdm]
+          rw [hdm]; simp only [↓reduceIte]
           have hq' := hq (q⁻¹ ⟨m.1 - k, by omega⟩)
           simp only [Equiv.apply_symm_apply] at hq'
           simpa [eK, embedH, h1, h2] using hq'.symm
         · have hdm : symDual k m = false := by simp [symDual]; omega
-          rw [hdm]
+          rw [hdm]; simp only [Bool.false_eq_true, ↓reduceIte]
           by_cases h3 : m.1 = 2 * k
           · have hm : m = ⟨2 * k, by omega⟩ := Fin.ext h3
             subst hm; simpa [eK, embedH, h1, h2] using hi0
-          · have hm : m = ⟨2 * k + 1, by omega⟩ := Fin.ext (by omega)
+          · have hm : m = ⟨2 * k + 1, by omega⟩ := Fin.ext (by dsimp; omega)
             subst hm; simpa [eK, embedH, h1, h2] using hi1
     · intro h
       refine ⟨fun i => ?_, fun i => ?_, ?_, ?_⟩
@@ -479,7 +477,7 @@ lemma eContraCore_apply (k d : ℕ) (hk : 0 < k) (a b : (Fin k → Fin d) × Fin
       · rintro ⟨hb0, hbr⟩
         refine ⟨hb0, fun r hr => ?_⟩
         have := hbr ⟨r.1 - 1, by omega⟩
-        have hr_eq : (⟨r.1 - 1 + 1, by omega⟩ : Fin k) = r := Fin.ext (by omega)
+        have hr_eq : (⟨r.1 - 1 + 1, by omega⟩ : Fin k) = r := Fin.ext (by dsimp; omega)
         simpa [w0, hr_eq] using this.symm
       · rintro ⟨hb0, hbr⟩
         refine ⟨hb0, fun j => (hbr ⟨j.1 + 1, by omega⟩ (by omega)).symm⟩
@@ -561,15 +559,14 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
       symProj k d * ((bipartiteChoi A B).submatrix (eK k d).symm (eK k d).symm) * symProj k d := by
     intro A B
     rw [bipartiteChoi_mul, bipartiteChoi_mul,
-      Matrix.submatrix_mul_equiv _ _ _ (eK k d).symm,
-      Matrix.submatrix_mul_equiv _ _ _ (eK k d).symm, hP0_eq]
+      ← submatrix_mul_equiv_eq (eK k d).symm,
+      ← submatrix_mul_equiv_eq (eK k d).symm, hP0_eq]
   have hT_I : (bipartiteChoi P0 P0).submatrix (eK k d).symm (eK k d).symm = symOp k d 1 1 := by
     rw [hP0_eq, symOp, show ((1 : ℚ) : ℂ) = 1 by norm_num, one_smul]
     have h1 : wbOp (d := d) (symDual k) 1 = 1 := by
       ext x y; simp only [wbOp, Matrix.of_apply, Matrix.one_apply, Equiv.Perm.one_apply]
-      have hiff : (∀ m : Fin (2 * k + 2), match symDual k m, symDual k m with
-          | false, false => x m = y m | true, true => y m = x m
-          | false, true => y m = y m | true, false => x m = x m) ↔ x = y := by
+      have hiff : (∀ m : Fin (2 * k + 2),
+          (if symDual k m then y m else x m) = (if symDual k m then x m else y m)) ↔ x = y := by
         constructor
         · intro h; funext m; have hm := h m; cases hdm : symDual k m <;> simp [hdm] at hm <;> [exact hm; exact hm.symm]
         · rintro rfl m; cases symDual k m <;> rfl
@@ -585,9 +582,7 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
           ∀ r : Fin k, r.1 ≠ 0 → ((eK k d).symm x).1.1 r = ((eK k d).symm y).1.1 r) ∧
          (((eK k d).symm x).1.2 = ((eK k d).symm y).1.2 ∧ ((eK k d).symm x).2.2 = ((eK k d).symm y).2.2)) ↔
         (∀ m : Fin (2 * k + 2),
-          match symDual k m, symDual k (πS m) with
-          | false, false => x m = y (πS m) | true, true => y m = x (πS m)
-          | false, true => y m = y (πS m) | true, false => x m = x (πS m)) := by
+          (if symDual k m then y m else x m) = (if symDual k (πS m) then x (πS m) else y (πS m))) := by
       constructor
       · rintro ⟨⟨h0, h2k, hrest⟩, ⟨ha1, hi1⟩⟩ m
         by_cases hm0 : m = ⟨0, by omega⟩
@@ -598,15 +593,15 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
             rw [hfix]
             by_cases h1 : m.1 < k
             · have hdm : symDual k m = false := by simp [symDual]; omega
-              rw [hdm]; exact hrest ⟨m.1, h1⟩ (fun h => hm0 (Fin.ext h))
+              rw [hdm]; simp only [Bool.false_eq_true, ↓reduceIte]; exact hrest ⟨m.1, h1⟩ (fun h => hm0 (Fin.ext h))
             · by_cases h2 : m.1 < 2 * k
               · have hdm : symDual k m = true := by simp [symDual]; omega
-                rw [hdm]
+                rw [hdm]; simp only [↓reduceIte]
                 have := congr_fun ha1 ⟨m.1 - k, by omega⟩
                 have hmk : k + (m.1 - k) = m.1 := by omega
                 simpa [eK, hmk] using this.symm
               · have hdm : symDual k m = false := by simp [symDual]; omega
-                rw [hdm]
+                rw [hdm]; simp only [Bool.false_eq_true, ↓reduceIte]
                 have hm : m = ⟨2 * k + 1, by omega⟩ := Fin.ext (by
                   have := m.2; have hne : m.1 ≠ 2 * k := fun h => hm2k (Fin.ext h); omega)
                 subst hm; simpa [eK] using hi1
@@ -654,35 +649,33 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
           ((eK k d).symm y).1.2 ⟨0, hk⟩ = ((eK k d).symm y).2.2 ∧
           ∀ r : Fin k, r.1 ≠ 0 → ((eK k d).symm x).1.2 r = ((eK k d).symm y).1.2 r)) ↔
         (∀ m : Fin (2 * k + 2),
-          match symDual k m, symDual k (πE m) with
-          | false, false => x m = y (πE m) | true, true => y m = x (πE m)
-          | false, true => y m = y (πE m) | true, false => x m = x (πE m)) := by
+          (if symDual k m then y m else x m) = (if symDual k (πE m) then x (πE m) else y (πE m))) := by
       constructor
       · rintro ⟨⟨ha0, hi0⟩, ⟨hx0, hy0, hrest⟩⟩ m
         by_cases hmk : m = ⟨k, by omega⟩
         · subst hmk
           have hdm : symDual k ⟨k, by omega⟩ = true := by simp [symDual]; omega
           have hdm' : symDual k (πE ⟨k, by omega⟩) = false := by simp [πE, symDual]
-          rw [hdm, hdm']; simpa [πE, eK] using hx0
+          rw [hdm, hdm']; simp only [↓reduceIte, Bool.false_eq_true]; simpa [πE, eK] using hy0
         · by_cases hm2k1 : m = ⟨2 * k + 1, by omega⟩
           · subst hm2k1
             have hdm : symDual k ⟨2 * k + 1, by omega⟩ = false := by simp [symDual]
             have hdm' : symDual k (πE ⟨2 * k + 1, by omega⟩) = true := by simp [πE, symDual]; omega
-            rw [hdm, hdm']; simpa [πE, eK] using hy0.symm
+            rw [hdm, hdm']; simp only [↓reduceIte, Bool.false_eq_true]; simpa [πE, eK] using hx0.symm
           · have hfix : πE m = m := Equiv.swap_apply_of_ne_of_ne hmk hm2k1
             rw [hfix]
             by_cases h1 : m.1 < k
             · have hdm : symDual k m = false := by simp [symDual]; omega
-              rw [hdm]; exact congr_fun ha0 ⟨m.1, h1⟩
+              rw [hdm]; simp only [Bool.false_eq_true, ↓reduceIte]; exact congr_fun ha0 ⟨m.1, h1⟩
             · by_cases h2 : m.1 < 2 * k
               · have hdm : symDual k m = true := by simp [symDual]; omega
-                rw [hdm]
-                have hne : m.1 - k ≠ 0 := fun h => hmk (Fin.ext (by omega))
+                rw [hdm]; simp only [↓reduceIte]
+                have hne : m.1 - k ≠ 0 := fun h => hmk (Fin.ext (by dsimp; omega))
                 have := hrest ⟨m.1 - k, by omega⟩ hne
                 have hmk' : k + (m.1 - k) = m.1 := by omega
                 simpa [eK, hmk'] using this.symm
               · have hdm : symDual k m = false := by simp [symDual]; omega
-                rw [hdm]
+                rw [hdm]; simp only [Bool.false_eq_true, ↓reduceIte]
                 have hm : m = ⟨2 * k, by omega⟩ := Fin.ext (by
                   have := m.2; have hne : m.1 ≠ 2 * k + 1 := fun h => hm2k1 (Fin.ext h); omega)
                 subst hm; simpa [eK] using hi0
@@ -704,14 +697,14 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
           have hfix : πE ⟨2 * k, by omega⟩ = ⟨2 * k, by omega⟩ := Equiv.swap_apply_of_ne_of_ne hne1 hne2
           have hdm : symDual k ⟨2 * k, by omega⟩ = false := by simp [symDual]
           rw [hfix, hdm] at hm; simpa [eK] using hm
-        · have hm := h ⟨k, by omega⟩
-          have hdm : symDual k ⟨k, by omega⟩ = true := by simp [symDual]; omega
-          have hdm' : symDual k (πE ⟨k, by omega⟩) = false := by simp [πE, symDual]
-          rw [hdm, hdm'] at hm; simpa [πE, eK] using hm
         · have hm := h ⟨2 * k + 1, by omega⟩
           have hdm : symDual k ⟨2 * k + 1, by omega⟩ = false := by simp [symDual]
           have hdm' : symDual k (πE ⟨2 * k + 1, by omega⟩) = true := by simp [πE, symDual]; omega
           rw [hdm, hdm'] at hm; simpa [πE, eK] using hm.symm
+        · have hm := h ⟨k, by omega⟩
+          have hdm : symDual k ⟨k, by omega⟩ = true := by simp [symDual]; omega
+          have hdm' : symDual k (πE ⟨k, by omega⟩) = false := by simp [πE, symDual]
+          rw [hdm, hdm'] at hm; simpa [πE, eK] using hm
         · have hm := h ⟨k + r.1, by omega⟩
           have hne1 : (⟨k + r.1, by omega⟩ : Fin (2 * k + 2)) ≠ ⟨k, by omega⟩ := fun h' => hr (by
             have := congr_arg Fin.val h'; omega)
@@ -730,7 +723,7 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
   have hSE_wb : (bipartiteChoi S0 E0).submatrix (eK k d).symm (eK k d).symm = wbOp (symDual k) (πS * πE) := by
     have hmul : bipartiteChoi S0 E0 = bipartiteChoi S0 1 * bipartiteChoi 1 E0 := by
       rw [← bipartiteChoi_mul, Matrix.mul_one, Matrix.one_mul]
-    rw [hmul, Matrix.submatrix_mul_equiv _ _ _ (eK k d).symm, hS_wb, hE_wb]
+    rw [hmul, ← submatrix_mul_equiv_eq (eK k d).symm, hS_wb, hE_wb]
     ext x y
     simp only [wbOp, Matrix.mul_apply, Matrix.of_apply]
     let z0 : Fin (2 * k + 2) → Fin d := fun m =>
@@ -739,9 +732,7 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
       else x m
     rw [Finset.sum_eq_single z0]
     · have hz0_S : ∀ m : Fin (2 * k + 2),
-          match symDual k m, symDual k (πS m) with
-          | false, false => x m = z0 (πS m) | true, true => z0 m = x (πS m)
-          | false, true => z0 m = z0 (πS m) | true, false => x m = x (πS m) := by
+          (if symDual k m then z0 m else x m) = (if symDual k (πS m) then x (πS m) else z0 (πS m)) := by
         intro m
         by_cases hm0 : m = ⟨0, by omega⟩
         · subst hm0; simp [πS, symDual, hk, z0]
@@ -859,9 +850,7 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
               simp [hd1, hd2, hz_m, hz_Em] at hm ⊢ <;> exact hm
     · intro z _ hne
       have hnot : ¬ ∀ m : Fin (2 * k + 2),
-          match symDual k m, symDual k (πS m) with
-          | false, false => x m = z (πS m) | true, true => z m = x (πS m)
-          | false, true => z m = z (πS m) | true, false => x m = x (πS m) := by
+          (if symDual k m then z m else x m) = (if symDual k (πS m) then x (πS m) else z (πS m)) := by
         intro h; apply hne; funext m
         by_cases hm0 : m = ⟨0, by omega⟩
         · subst hm0; have := h ⟨2 * k, by omega⟩; simpa [πS, symDual, hk, z0] using this.symm

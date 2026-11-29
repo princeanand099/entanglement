@@ -3,7 +3,7 @@ Copyright (c) 2026 Prince Anand. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
-import Entanglement.SymPowerBridge
+import Entanglement.SymPowerChannel
 
 /-!
 # Fast Integer-Factored SOS Positivity & Affine Annihilation Engine
@@ -39,11 +39,8 @@ lemma symProj_apply_constZero (k d : ℕ) (hd : 0 < d) (j : Fin d × Fin d)
     simp only [wbOp, Matrix.of_apply]
     have hiff :
         (∀ m : Fin (2 * k + 2),
-          match symDual k m, symDual k (embedH k p0 p1 m) with
-          | false, false => w m = z0 (embedH k p0 p1 m)
-          | true, true => z0 m = w (embedH k p0 p1 m)
-          | false, true => z0 m = z0 (embedH k p0 p1 m)
-          | true, false => w m = w (embedH k p0 p1 m)) ↔ w = z0 := by
+          (if symDual k m then z0 m else w m) =
+          (if symDual k (embedH k p0 p1 m) then w (embedH k p0 p1 m) else z0 (embedH k p0 p1 m))) ↔ w = z0 := by
       have hz_inv : ∀ m : Fin (2 * k + 2), z0 (embedH k p0 p1 m) = z0 m := by
         intro m
         by_cases h0 : m.1 < k
@@ -59,7 +56,7 @@ lemma symProj_apply_constZero (k d : ℕ) (hd : 0 < d) (j : Fin d × Fin d)
         have hm := h m
         rw [symDual_embedH] at hm
         cases hdm : symDual k m
-        · rw [hdm] at hm; exact hm.trans (hz_inv m)
+        · rw [hdm] at hm; simp only [Bool.false_eq_true, ↓reduceIte] at hm; exact hm.trans (hz_inv m)
         · have hcancel : embedH k p0 p1 ((embedH k p0 p1)⁻¹ m) = m := by
             rw [← Equiv.Perm.mul_apply, mul_inv_cancel, Equiv.Perm.one_apply]
           have hm' := h ((embedH k p0 p1)⁻¹ m)
@@ -67,7 +64,7 @@ lemma symProj_apply_constZero (k d : ℕ) (hd : 0 < d) (j : Fin d × Fin d)
           have hdm' : symDual k ((embedH k p0 p1)⁻¹ m) = true := by
             have := symDual_embedH k p0 p1 ((embedH k p0 p1)⁻¹ m)
             rw [hcancel] at this; exact this.symm.trans hdm
-          rw [hdm'] at hm'
+          rw [hdm'] at hm'; simp only [↓reduceIte] at hm'
           have hz' := hz_inv ((embedH k p0 p1)⁻¹ m)
           rw [hcancel] at hz'
           exact hm'.symm.trans hz'
@@ -123,25 +120,22 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
   · simp only [wbOp, Matrix.of_apply, maxEntVec]
     have hiff :
         (∀ m : Fin (2 * k + 2),
-          match symDual k m, symDual k (swap01Perm k m) with
-          | false, false => eKFin k d (b, j) m = z0 (swap01Perm k m)
-          | true, true => z0 m = eKFin k d (b, j) (swap01Perm k m)
-          | false, true => z0 m = z0 (swap01Perm k m)
-          | true, false => eKFin k d (b, j) m = eKFin k d (b, j) (swap01Perm k m)) ↔ b.1 = b.2 := by
+          (if symDual k m then z0 m else eKFin k d (b, j) m) =
+          (if symDual k (swap01Perm k m) then eKFin k d (b, j) (swap01Perm k m) else z0 (swap01Perm k m))) ↔ b.1 = b.2 := by
       constructor
       · intro h
         apply (finPowEquiv k d).injective
         funext r
-        have hm := h ⟨k + r.1, by omega⟩
-        have h1 : symDual k ⟨k + r.1, by omega⟩ = true := by simp [symDual]; omega
-        have h2 : swap01Perm k ⟨k + r.1, by omega⟩ = ⟨r.1, by omega⟩ := by
-          ext; simp [swap01Perm, show ¬ (k + r.1 < k) by omega, show k + r.1 < 2 * k by omega]
-        have h3 : symDual k ⟨r.1, by omega⟩ = false := by simp [symDual]; omega
+        have hm := h ⟨r.1, by omega⟩
+        have h1 : symDual k ⟨r.1, by omega⟩ = false := by simp [symDual]; omega
+        have h2 : swap01Perm k ⟨r.1, by omega⟩ = ⟨k + r.1, by omega⟩ := by
+          ext; simp [swap01Perm, r.2]
+        have h3 : symDual k ⟨k + r.1, by omega⟩ = true := by simp [symDual]; omega
         rw [h1, h2, h3] at hm
         have hlt1 : ¬ (k + r.1 < k) := by omega
         have hlt2 : k + r.1 < 2 * k := by omega
         have hsub : k + r.1 - k = r.1 := by omega
-        simpa [eKFin, eK, hlt1, hlt2, hsub, r.2] using hm.symm
+        simpa [eKFin, eK, hlt1, hlt2, hsub, r.2] using hm
       · intro hb m
         by_cases h1 : m.1 < k
         · have hd1 : symDual k m = false := by simp [symDual]; omega
@@ -150,14 +144,15 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
           rw [hd1, hd2, hsw]
           have hlt1 : ¬ (k + m.1 < k) := by omega
           have hlt2 : k + m.1 < 2 * k := by omega
-          simp [z0, eK, h1, hlt1, hlt2]
+          have hsub : k + m.1 - k = m.1 := by omega
+          simp [eKFin, eK, h1, hlt1, hlt2, hsub, hb]
         · by_cases h2 : m.1 < 2 * k
           · have hd1 : symDual k m = true := by simp [symDual]; omega
             have hsw : swap01Perm k m = ⟨m.1 - k, by omega⟩ := by ext; simp [swap01Perm, h1, h2]
             have hd2 : symDual k (swap01Perm k m) = false := by rw [hsw]; simp [symDual]; omega
             rw [hd1, hd2, hsw]
             have hlt : m.1 - k < k := by omega
-            simp [eKFin, eK, h1, h2, hlt, hb]
+            simp [z0, eK, h1, h2, hlt]
           · have hd1 : symDual k m = false := by simp [symDual]; omega
             have hsw : swap01Perm k m = m := by ext; simp [swap01Perm, h1, h2]
             rw [hd1, hsw]
@@ -170,11 +165,8 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
       rw [h0', mul_zero]
     simp only [wbOp, Matrix.of_apply]
     suffices hnot : ¬ ∀ m : Fin (2 * k + 2),
-        match symDual k m, symDual k (swap01Perm k m) with
-        | false, false => eKFin k d (b, j') m = z0 (swap01Perm k m)
-        | true, true => z0 m = eKFin k d (b, j') (swap01Perm k m)
-        | false, true => z0 m = z0 (swap01Perm k m)
-        | true, false => eKFin k d (b, j') m = eKFin k d (b, j') (swap01Perm k m) by simp [hnot]
+        (if symDual k m then z0 m else eKFin k d (b, j') m) =
+        (if symDual k (swap01Perm k m) then eKFin k d (b, j') (swap01Perm k m) else z0 (swap01Perm k m)) by simp [hnot]
     intro h
     apply hj'; apply Prod.ext
     · have hm := h ⟨2 * k, by omega⟩
