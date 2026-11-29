@@ -20,7 +20,8 @@ lemma norm_le_traceNorm_unit (M : Matrix Unit Unit ℂ) :
       rw [Matrix.mem_unitaryGroup_iff]
       ext ⟨⟩ ⟨⟩
       simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, Matrix.one_apply, ↓reduceIte,
-        Fintype.sum_unique, U, Matrix.of_apply]
+        Fintype.sum_unique]
+      change (M () () / ((‖M () ()‖ : ℝ) : ℂ)) * star (M () () / ((‖M () ()‖ : ℝ) : ℂ)) = 1
       rw [star_div₀, Complex.star_def, Complex.conj_ofReal, div_mul_div_comm, Complex.mul_conj,
         Complex.normSq_eq_norm_sq]
       have hsq : ((‖M () ()‖ ^ 2 : ℝ) : ℂ) = ((‖M () ()‖ : ℝ) : ℂ) * ((‖M () ()‖ : ℝ) : ℂ) := by
