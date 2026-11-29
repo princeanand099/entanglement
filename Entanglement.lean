@@ -12,3 +12,6 @@ import Entanglement.ChoiOps
 import Entanglement.Splitting
 import Entanglement.Amplification
 import Entanglement.ChoiSandwich
+import Entanglement.WalledBrauer31
+import Entanglement.WalledBrauer31Bridge
+import Entanglement.WalledBrauerCert
