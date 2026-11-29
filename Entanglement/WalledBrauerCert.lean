@@ -181,7 +181,6 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       have hdne : ((polyEval d4Poly t : ℤ) : ℂ) ≠ 0 := by
         exact_mod_cast (show (polyEval d4Poly t : ℝ) ≠ 0 from hd4_pos.ne')
       field_simp [hqne, hdne]
-      ring
     rw [bipartiteChoi_wbJL_wbJM_eq]
     have hsub :
         (∑ k : Fin 24, ((jBaseCoeff k : ℤ) : ℂ) • wbOp (d := 8 + t) dual31 (perm24 k)).submatrix
@@ -270,7 +269,6 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       have hdne : ((polyEval d4Poly t : ℤ) : ℂ) ≠ 0 := by
         exact_mod_cast (show (polyEval d4Poly t : ℝ) ≠ 0 from hd4_pos.ne')
       field_simp [hqne, hdne]
-      ring
     rw [hpt_eq]
     exact (hsos.smul hscale).submatrix fSwap
   -- 4. Affine constraint `(J - Q)(|Φ⁺⟩ ⊗ I) = 0` from `jm_affine_groups_ok`
@@ -304,7 +302,7 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
                 wbOp (d := 8 + t) dual31 (perm24 k) ![a0, a1, i0, i1] ![b0, b0, j0, j1] := by
         intro b0
         rw [Finset.sum_eq_single b0]
-        · simp only [↓reduceIte, Q, wbPolyMat, Matrix.submatrix, Matrix.smul_apply,
+        · simp only [↓reduceIte, Q, wbPolyMat, Matrix.submatrix, Matrix.of_apply, Matrix.smul_apply,
             Matrix.sum_apply, smul_eq_mul, e4Equiv, Equiv.coe_fn_mk, Finset.mul_sum,
             ← Finset.sum_sub_distrib]
           refine Finset.sum_congr rfl fun k _ => ?_
@@ -354,8 +352,7 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       have z4 := hg 4 18 20 23 g4
       have z5 := hg 5 19 21 22 g5
       rw [Fin.sum_univ_def]
-      simp only [List.finRange, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
-        add_zero, contractHasLoop, contractGroup]
+      simp [List.finRange, contractHasLoop, contractGroup]
       push_cast at z0 z1 z2 z3 z4 z5 ⊢
       linear_combination
         (if contractPred a0 a1 i0 i1 j0 j1 0 then (1 : ℂ) else 0) * z0 +
