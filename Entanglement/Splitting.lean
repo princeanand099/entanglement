@@ -1,19 +1,5 @@
-/-
-Copyright (c) 2026 Prince Anand. All rights reserved.
-Released under Apache 2.0 license as described in the file LICENSE.
-Authors: Prince Anand
--/
 import Entanglement.ChoiOps
 import Mathlib.Analysis.Matrix.Spectrum
-
-/-!
-# Section 3.1: Spectral Splitting Construction (Lemma 3.2)
-
-This module proves:
-- `psd_pair_spectral_split`: Simultaneous-diagonalization spectral splitting of a pair of PSD matrices.
-- `lemma_3_2_splitting`: Lemma 3.2, decomposing `|u_{D,n}⟩ = |v⟩ + |w⟩` with zero cross terms and
-  opposite orderings on `X0` vs. `X1`.
--/
 
 noncomputable section
 
@@ -130,7 +116,11 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
               have hsq : Real.sqrt (ev k) * Real.sqrt (ev k) = ev k := Real.mul_self_sqrt hpos.le
               have hsne : Real.sqrt (ev k) ≠ 0 := (Real.sqrt_pos.mpr hpos).ne'
               have : (Real.sqrt (ev k))⁻¹ * ev k * (Real.sqrt (ev k))⁻¹ = 1 := by
-                rw [← hsq]; field_simp [hsne]
+                calc
+                  (Real.sqrt (ev k))⁻¹ * ev k * (Real.sqrt (ev k))⁻¹
+                      = (Real.sqrt (ev k))⁻¹ * (Real.sqrt (ev k) * Real.sqrt (ev k)) * (Real.sqrt (ev k))⁻¹ := by
+                        rw [hsq]
+                  _ = 1 := by field_simp [hsne]
               exact_mod_cast this
   let E0' : Matrix ι ι ℂ := N * E0 * N
   let E1' : Matrix ι ι ℂ := N * E1 * N
@@ -255,7 +245,7 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
     simp only [← Matrix.mul_sub, ← Matrix.sub_mul]
     congr 2; ext i j
     by_cases h : i = j
-    · subst h; simp [Complex.ofReal_sub]
+    · subst h; simp only [Matrix.sub_apply, Matrix.diagonal_apply_eq, Complex.ofReal_sub, Complex.ofReal_one]
     · simp [h]
   have hPDP : (P * D * P).PosSemidef := by
     rw [hDspec, hVdiag_mul, hVdiag_mul]
@@ -265,6 +255,7 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
       simp only [R, Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose,
         Matrix.diagonal_conjTranspose, Matrix.mul_assoc]
       rw [← Matrix.mul_assoc (Matrix.diagonal _) (Matrix.diagonal _), Matrix.diagonal_mul_diagonal]
+      simp only [Pi.star_apply]
       have hdeq : Matrix.diagonal (fun k => (((dP k * μ k) * dP k : ℝ) : ℂ)) =
           Matrix.diagonal (fun k => star (dS k : ℂ) * (dS k : ℂ)) := by
         congr 1; ext k
@@ -276,10 +267,11 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
     rw [heq]; exact Matrix.posSemidef_conjTranspose_mul_self R
   have h1PD1P : ((1 - P) * (E1' - E0') * (1 - P)).PosSemidef := by
     have hnegD : E1' - E0' = V * Matrix.diagonal (fun k => ((-μ k : ℝ) : ℂ)) * Vᴴ := by
-      have : E1' - E0' = -D := by simp [D]
-      rw [this, hDspec]
-      ext i j
-      simp [Matrix.mul_apply, Finset.sum_neg_distrib]
+      have hdm : Matrix.diagonal (fun k => ((-μ k : ℝ) : ℂ)) =
+          -Matrix.diagonal (fun k => (μ k : ℂ)) := by
+        ext i j; by_cases h : i = j <;> simp [h]
+      rw [hdm, Matrix.mul_neg, Matrix.neg_mul, ← hDspec]
+      simp [D]
     rw [h1P_eq, hnegD, hVdiag_mul, hVdiag_mul]
     let dS : ι → ℝ := fun k => Real.sqrt ((1 - dP k) * (-μ k) * (1 - dP k))
     let R : Matrix ι ι ℂ := Matrix.diagonal (fun k => (dS k : ℂ)) * Vᴴ
@@ -288,6 +280,7 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
       simp only [R, Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose,
         Matrix.diagonal_conjTranspose, Matrix.mul_assoc]
       rw [← Matrix.mul_assoc (Matrix.diagonal _) (Matrix.diagonal _), Matrix.diagonal_mul_diagonal]
+      simp only [Pi.star_apply]
       have hdeq : Matrix.diagonal (fun k => ((((1 - dP k) * (-μ k)) * (1 - dP k) : ℝ) : ℂ)) =
           Matrix.diagonal (fun k => star (dS k : ℂ) * (dS k : ℂ)) := by
         congr 1; ext k
@@ -299,8 +292,8 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
     rw [heq]; exact Matrix.posSemidef_conjTranspose_mul_self R
   have h1PDP : (1 - P) * D * P = 0 := by
     rw [h1P_eq, hDspec, hVdiag_mul, hVdiag_mul]
-    have h0 : (fun k => ((((1 - dP k) * μ k) * dP k : ℝ) : ℂ)) = 0 := by
-      ext k; simp only [dP, Pi.zero_apply]; split_ifs <;> simp
+    have h0 : (fun k => ((((1 - dP k) * μ k) * dP k : ℝ) : ℂ)) = fun _ => 0 := by
+      ext k; simp only [dP]; split_ifs <;> simp
     rw [h0, Matrix.diagonal_zero, Matrix.mul_zero, Matrix.zero_mul]
   have h1Pi_D : (1 - Pi) * D = 0 := by
     simp only [D, mul_sub, hkerE0, hkerE1, sub_self]
@@ -312,7 +305,7 @@ lemma psd_pair_spectral_split {ι : Type*} [Fintype ι] [DecidableEq ι]
       congr 2; congr 1; ext k; simp only [dInv, dP]
       by_cases h : 0 ≤ μ k
       · simp [h]
-      · simp only [h, ↓reduceIte]
+      · simp only [h, ↓reduceIte, sub_zero]
         have hne : μ k ≠ 0 := by linarith
         exact_mod_cast mul_inv_cancel₀ hne
     rw [← hDK, ← Matrix.mul_assoc, h1Pi_D, Matrix.zero_mul]
@@ -390,12 +383,13 @@ lemma lemma_3_2_splitting {D d : ℕ}
                  (choiAdjoint (choiTensorPower n JM) Y)).submatrix eIn.symm eIn.symm := by
       ext b a
       simp only [choiAdjoint, choiTensorPower, J, bipartiteChoi, Dmat, kronMat,
-        Matrix.submatrix_apply, Matrix.of_apply, eIn, eOut, choiPowEquiv, Equiv.coe_fn_symm_mk]
-      rw [Fintype.sum_equiv eOut.symm _ (fun i : (Fin n → Fin d) × (Fin n → Fin d) =>
+        Matrix.submatrix_apply, Matrix.of_apply]
+      refine Eq.trans (Fintype.sum_equiv eOut.symm _ (fun i : (Fin n → Fin d) × (Fin n → Fin d) =>
         ∑ j : Fin n → Fin d × Fin d,
           (∏ k : Fin n, JL ((a k).1, i.1 k) ((b k).1, (j k).1) *
                         JM ((a k).2, i.2 k) ((b k).2, (j k).2)) *
-          (X (fun k => (j k).1) i.1 * Y (fun k => (j k).2) i.2)) (fun _ => rfl)]
+          (X (fun k => (j k).1) i.1 * Y (fun k => (j k).2) i.2)) (fun _ => by
+        simp only [eOut, choiPowEquiv, Equiv.coe_fn_symm_mk])) ?_
       have hinner : ∀ i : (Fin n → Fin d) × (Fin n → Fin d),
           ∑ j : Fin n → Fin d × Fin d,
             (∏ k : Fin n, JL ((a k).1, i.1 k) ((b k).1, (j k).1) *
@@ -606,6 +600,7 @@ lemma lemma_3_2_splitting {D d : ℕ}
           (choiAdjoint (choiTensorPower n JM) Y)).PosSemidef :=
         kronMat_posSemidef (by simpa [Matrix.mul_assoc] using h1PD1P.conjTranspose_mul_mul_same Ninv) hFY_psd
       exact (Complex.le_def.mp (hpsd.dotProduct_mulVec_nonneg (u ∘ eIn))).1
+
 
 end Entanglement
 
