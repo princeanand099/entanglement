@@ -93,8 +93,11 @@ lemma symDual_embedH (k : ℕ) (p0 p1 : Equiv.Perm (Fin k)) (m : Fin (2 * k + 2)
     exact iff_of_false (by omega) (by omega)
   · by_cases h1 : m.1 < 2 * k
     · have hp := (p1 ⟨m.1 - k, by omega⟩).2
-      simp only [h0, h1, ↓reduceDIte, decide_eq_decide]
-      exact iff_of_true ⟨by dsimp; omega, by dsimp; omega⟩ ⟨by omega, by omega⟩
+      simp only [h0, h1, ↓reduceDIte]
+      have hL : k ≤ k + (p1 ⟨m.1 - k, by omega⟩).1 ∧ k + (p1 ⟨m.1 - k, by omega⟩).1 < 2 * k :=
+        ⟨by omega, by omega⟩
+      have hR : k ≤ m.1 ∧ m.1 < 2 * k := ⟨by omega, by omega⟩
+      simp [hL, hR]
     · simp only [h0, h1, ↓reduceDIte]
 
 lemma embedH_mul (k : ℕ) (p0 p1 q0 q1 : Equiv.Perm (Fin k)) :
@@ -467,7 +470,8 @@ lemma wbOp_embedH_mul_any (k d : ℕ) (p0 p1 : Equiv.Perm (Fin k))
       · rw [hd1, hdm] at hm
         simp only [↓reduceIte] at hm ⊢
         have h0inv : (embedH k p0 1)⁻¹ m = m := by
-          have h1 := congrArg (embedH k p0 1)⁻¹ (h0_dual m hdm)
+          have h1 : (embedH k p0 1)⁻¹ (embedH k p0 1 m) = (embedH k p0 1)⁻¹ m :=
+            congrArg _ (h0_dual m hdm)
           rw [← Equiv.Perm.mul_apply, inv_mul_cancel, Equiv.Perm.one_apply] at h1
           exact h1.symm
         rw [h0inv] at hm
@@ -541,7 +545,7 @@ def eK (k d : ℕ) : ((Fin k → Fin d) × (Fin k → Fin d)) × (Fin d × Fin d
     · have h1 : ¬ (k + i.1 < k) := by omega
       have h2 : k + i.1 < 2 * k := by have := i.2; omega
       simp only [h1, h2, ↓reduceDIte]
-      congr 1; apply Fin.ext; dsimp; omega
+      exact congrArg a1 (Fin.ext (by dsimp; omega))
     · have h1 : ¬ (2 * k < k) := by omega
       have h2 : ¬ (2 * k < 2 * k) := by omega
       simp [h1, h2]
@@ -791,7 +795,8 @@ lemma partialTransposeIn_conj_symOp (k d : ℕ) (scale : ℚ) (π : Equiv.Perm (
     intro α s f; ext i j; simp [Matrix.sum_apply]
   rw [hsymProj_expand π, hsymProj_expand (swap01Perm k * π * swap01Perm k)]
   simp only [Matrix.submatrix_smul, hsub_sum, hlin, hsum_lin]
-  refine congrArg (fun M => (((scale / (((Nat.factorial k : ℚ) * (Nat.factorial k : ℚ)) ^ 2) : ℚ) : ℂ)) • M) ?_
+  refine congrArg (fun M : Matrix ((Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d)) ((Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d)) ℂ =>
+    (((scale / (((Nat.factorial k : ℚ) * (Nat.factorial k : ℚ)) ^ 2) : ℚ) : ℂ)) • M) ?_
   refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun p => ?_
   refine Fintype.sum_equiv (Equiv.prodComm (Equiv.Perm (Fin k)) (Equiv.Perm (Fin k))) _ _ fun q => ?_
   rw [partialTransposeIn_conj_wbOp]

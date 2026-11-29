@@ -109,12 +109,15 @@ private lemma q_polys_pos_ok :
     qJMPoly.all (fun c => decide (0 ≤ c)) = true ∧ 0 < qJMPoly.headD 0 ∧
     qQPTPoly.all (fun c => decide (0 ≤ c)) = true ∧ 0 < qQPTPoly.headD 0 := by decide
 
+set_option maxRecDepth 200000 in
 private lemma jp_sos_eq : ∀ k : Fin 24, polyEq (jpTarget k) (sosTotalCoeff jpSOSTerms k) = true := by
   decide
 
+set_option maxRecDepth 200000 in
 private lemma jm_sos_eq : ∀ k : Fin 24, polyEq (jmTarget k) (sosTotalCoeff jmSOSTerms k) = true := by
   decide
 
+set_option maxRecDepth 200000 in
 private lemma qpt_sos_eq : ∀ k : Fin 24, polyEq (qptTarget k) (sosTotalCoeff qptSOSTerms k) = true := by
   decide
 
@@ -168,14 +171,17 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
         (polyEvalC d4Poly t)⁻¹ • wbPolyMat t qRawCoeffs := by
       unfold wbPolyMat jpTarget
       rw [Finset.smul_sum, Finset.smul_sum, ← Finset.sum_add_distrib]
-      congr 1; ext k
+      refine Finset.sum_congr rfl fun k _ => ?_
       rw [smul_smul, smul_smul, ← add_smul]
       congr 1
       simp only [polyEvalC, polyEval_mul, polyEval_add, polyEval_scale]
       push_cast
-      have hqne : ((polyEval qJPPoly t : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hqjp_pos.ne'
-      have hdne : ((polyEval d4Poly t : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hd4_pos.ne'
+      have hqne : ((polyEval qJPPoly t : ℤ) : ℂ) ≠ 0 := by
+        exact_mod_cast (show (polyEval qJPPoly t : ℝ) ≠ 0 from hqjp_pos.ne')
+      have hdne : ((polyEval d4Poly t : ℤ) : ℂ) ≠ 0 := by
+        exact_mod_cast (show (polyEval d4Poly t : ℝ) ≠ 0 from hd4_pos.ne')
       field_simp [hqne, hdne]
+      ring
     rw [bipartiteChoi_wbJL_wbJM_eq]
     have hsub :
         (∑ k : Fin 24, ((jBaseCoeff k : ℤ) : ℂ) • wbOp (d := 8 + t) dual31 (perm24 k)).submatrix
@@ -196,13 +202,15 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
         (polyEvalC d4Poly t)⁻¹ • wbPolyMat t qRawCoeffs := by
       unfold wbPolyMat jmTarget
       rw [Finset.smul_sum, Finset.smul_sum, ← Finset.sum_sub_distrib]
-      congr 1; ext k
+      refine Finset.sum_congr rfl fun k _ => ?_
       rw [smul_smul, smul_smul, ← sub_smul]
       congr 1
       simp only [polyEvalC, polyEval_mul, polyEval_add, polyEval_scale]
       push_cast
-      have hqne : ((polyEval qJMPoly t : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hqjm_pos.ne'
-      have hdne : ((polyEval d4Poly t : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hd4_pos.ne'
+      have hqne : ((polyEval qJMPoly t : ℤ) : ℂ) ≠ 0 := by
+        exact_mod_cast (show (polyEval qJMPoly t : ℝ) ≠ 0 from hqjm_pos.ne')
+      have hdne : ((polyEval d4Poly t : ℤ) : ℂ) ≠ 0 := by
+        exact_mod_cast (show (polyEval d4Poly t : ℝ) ≠ 0 from hd4_pos.ne')
       field_simp [hqne, hdne]
       ring
     rw [bipartiteChoi_wbJL_wbJM_eq]
@@ -243,7 +251,7 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
         rw [h]
       rw [hreidx]
       have hptNoInv_invol : ∀ k : Fin 24, invIdx24 (ptConjIdx24 (invIdx24 (ptConjIdx24 k))) = k := by decide
-      have hq_pt_eq : ∀ k : Fin 24, qRawCoeffs (invIdx24 (ptConjIdx24 k)) = qRawCoeffs (ptConjIdx24 k) := by decide
+      have hq_pt_eq2 : ∀ k : Fin 24, qRawCoeffs (ptConjIdx24 (invIdx24 (ptConjIdx24 k))) = qRawCoeffs k := by decide
       let ePT : Fin 24 ≃ Fin 24 :=
         { toFun := fun k => invIdx24 (ptConjIdx24 k)
           invFun := fun k => invIdx24 (ptConjIdx24 k)
@@ -253,12 +261,14 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
         (polyEvalC d4Poly t)⁻¹ *
           (polyEvalC (qRawCoeffs (ptConjIdx24 k)) t *
             wbOp (d := 8 + t) dual31 (perm24 k) (fSwap a) (fSwap b)))
-        (fun k => by simp [ePT, hptNoInv_invol, hq_pt_eq])]
-      congr 1; ext k
+        (fun k => by simp [ePT, hq_pt_eq2])]
+      refine Finset.sum_congr rfl fun k _ => ?_
       simp only [polyEvalC, polyEval_mul]
       push_cast
-      have hqne : ((polyEval qQPTPoly t : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hqqpt_pos.ne'
-      have hdne : ((polyEval d4Poly t : ℝ) : ℂ) ≠ 0 := by exact_mod_cast hd4_pos.ne'
+      have hqne : ((polyEval qQPTPoly t : ℤ) : ℂ) ≠ 0 := by
+        exact_mod_cast (show (polyEval qQPTPoly t : ℝ) ≠ 0 from hqqpt_pos.ne')
+      have hdne : ((polyEval d4Poly t : ℤ) : ℂ) ≠ 0 := by
+        exact_mod_cast (show (polyEval d4Poly t : ℝ) ≠ 0 from hd4_pos.ne')
       field_simp [hqne, hdne]
       ring
     rw [hpt_eq]
@@ -297,16 +307,18 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
         · simp only [↓reduceIte, Q, wbPolyMat, Matrix.submatrix, Matrix.smul_apply,
             Matrix.sum_apply, smul_eq_mul, e4Equiv, Equiv.coe_fn_mk, Finset.mul_sum,
             ← Finset.sum_sub_distrib]
-          congr 1; ext k
+          refine Finset.sum_congr rfl fun k _ => ?_
           simp only [polyEvalC, polyEval_add, polyEval_scale]
           push_cast
-          field_simp [hd4_ne]
+          have hdne : ((polyEval d4Poly t : ℤ) : ℂ) ≠ 0 := by
+            exact_mod_cast (show (polyEval d4Poly t : ℝ) ≠ 0 from hd4_pos.ne')
+          field_simp [hdne]
           ring
         · intro b1 _ hb1; simp [Ne.symm hb1]
         · intro h; exact absurd (Finset.mem_univ _) h
       simp_rw [hinner]
       rw [← Finset.mul_sum, Finset.sum_comm]
-      congr 1; ext k; rw [← Finset.mul_sum]
+      congr 1; refine Finset.sum_congr rfl fun k _ => ?_; rw [← Finset.mul_sum]
     rw [hdiag]
     have hzero :
         ∑ k : Fin 24,
@@ -326,13 +338,13 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
           polyEvalC (polyAdd (polyScale (jBaseCoeff f) d4Poly) (polyScale (-1) (qRawCoeffs f))) t = 0 := by
         intro a b e f h
         have hv := polyEval_eq_of_polyEq h t
-        simp only [polyEval_add, polyEval_mul, polyEval] at hv
-        have hvC : ((polyEval (polyAdd (polyScale (jBaseCoeff a) d4Poly) (polyScale (-1) (qRawCoeffs a))) t +
-            polyEval (polyAdd (polyScale (jBaseCoeff b) d4Poly) (polyScale (-1) (qRawCoeffs b))) t * (8 + (t : ℤ) * 1) +
-            (polyEval (polyAdd (polyScale (jBaseCoeff e) d4Poly) (polyScale (-1) (qRawCoeffs e))) t +
-             polyEval (polyAdd (polyScale (jBaseCoeff f) d4Poly) (polyScale (-1) (qRawCoeffs f))) t) : ℤ) : ℂ) = 0 := by
-          exact_mod_cast (by linarith : _ = (0 : ℤ))
-        simp only [polyEvalC]
+        simp only [polyEval_add, polyEval_mul, polyEval, mul_one, mul_zero, add_zero] at hv
+        have hvC : (((polyEval (polyScale (jBaseCoeff a) d4Poly) t + polyEval (polyScale (-1) (qRawCoeffs a)) t) +
+            (polyEval (polyScale (jBaseCoeff b) d4Poly) t + polyEval (polyScale (-1) (qRawCoeffs b)) t) * (8 + (t : ℤ)) +
+            ((polyEval (polyScale (jBaseCoeff e) d4Poly) t + polyEval (polyScale (-1) (qRawCoeffs e)) t) +
+             (polyEval (polyScale (jBaseCoeff f) d4Poly) t + polyEval (polyScale (-1) (qRawCoeffs f)) t)) : ℤ) : ℂ) = 0 := by
+          exact_mod_cast hv
+        simp only [polyEvalC, polyEval_add]
         push_cast at hvC ⊢
         linear_combination hvC
       have z0 := hg 0 6 8 11 g0
@@ -342,8 +354,9 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       have z4 := hg 4 18 20 23 g4
       have z5 := hg 5 19 21 22 g5
       rw [Fin.sum_univ_def]
-      simp only [List.finRange, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil, add_zero]
-      simp [contractHasLoop, contractGroup]
+      simp only [List.finRange, List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+        add_zero, contractHasLoop, contractGroup]
+      push_cast at z0 z1 z2 z3 z4 z5 ⊢
       linear_combination
         (if contractPred a0 a1 i0 i1 j0 j1 0 then (1 : ℂ) else 0) * z0 +
         (if contractPred a0 a1 i0 i1 j0 j1 1 then (1 : ℂ) else 0) * z1 +
