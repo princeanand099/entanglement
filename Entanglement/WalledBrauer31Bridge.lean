@@ -230,11 +230,12 @@ lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
   by_cases hp : contractPred a0 a1 i0 i1 j0 j1 (contractGroup k)
   · simp only [hp, ↓reduceIte, mul_one]
     fin_cases k <;>
-    · simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
+    · dsimp [contractHasLoop, contractGroup, contractPred] at hp ⊢
+      simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
         Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
-        contractHasLoop, contractGroup, contractPred, Bool.false_eq_true, ↓reduceIte] at hp ⊢
+        Bool.false_eq_true, ↓reduceIte] at hp ⊢
       first
-      | (rcases hp with ⟨rfl, rfl, rfl⟩; simp)
+      | (rcases hp with ⟨rfl, rfl, rfl⟩; simp; done)
       | (rcases hp with ⟨h1, h2, h3⟩
          try subst h1; try subst h2; try subst h3
          first
@@ -246,14 +247,16 @@ lemma wbOp_contract_maxEnt (d : ℕ) (k : Fin 24) (a0 a1 i0 i1 j0 j1 : Fin d) :
          | (rw [Finset.sum_eq_single j1] <;> simp_all [eq_comm]))
   · simp only [hp, ↓reduceIte, mul_zero]
     fin_cases k <;>
-    · simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
+    · dsimp [contractGroup, contractPred] at hp
+      simp only [wbOp, Matrix.of_apply, forall_fin_four, dual31, perm24, mkPerm4,
         Equiv.coe_fn_mk, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
-        contractGroup, contractPred, Bool.false_eq_true, ↓reduceIte] at hp ⊢
+        Bool.false_eq_true, ↓reduceIte]
       apply Finset.sum_eq_zero
       intro x _
-      split_ifs with h
-      · exfalso; apply hp; simp_all
-      · rfl
+      rw [if_neg]
+      intro h
+      apply hp
+      simp_all
 
 /-- Channel evaluation: `Φ_{J_L, J_M}(|Φ⁺_d⟩⟨Φ⁺_d|) = d(5d² + 7d - 6) · ρ(d, -6 / (5d + 7))`. -/
 lemma choiApply_wbJL_wbJM_maxEnt (d : ℕ) (hd : 2 ≤ d) :
@@ -381,11 +384,8 @@ lemma choiApply_wbJL_wbJM_maxEnt (d : ℕ) (hd : 2 ≤ d) :
     exact_mod_cast hscalar_R
   have hden1C : (5 * (d : ℂ) + 7) ≠ 0 := by exact_mod_cast hden1
   rw [← mul_assoc, hscalar]
-  by_cases h1 : i0 = j0 ∧ i1 = j1 <;> by_cases h2 : i0 = j1 ∧ i1 = j0 <;>
-    simp only [h1, h2, ↓reduceIte, mul_one, mul_zero, add_zero, zero_add, sub_zero, zero_sub]
-  · push_cast; field_simp [hden1C]; ring
-  · ring
-  · push_cast; field_simp [hden1C]; ring
-  · ring
+  push_cast
+  field_simp [hden1C]
+  ring
 
 end Entanglement
