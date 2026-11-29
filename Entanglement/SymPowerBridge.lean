@@ -613,7 +613,7 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
           (if symDual k ((1 : Equiv.Perm (Fin (2 * k + 2))) m) then x ((1 : Equiv.Perm (Fin (2 * k + 2))) m) else y ((1 : Equiv.Perm (Fin (2 * k + 2))) m))) ↔ x = y := by
         constructor
         · intro h; funext m; have hm := h m; simp only [Equiv.Perm.one_apply] at hm; cases hdm : symDual k m <;> simp [hdm] at hm <;> [exact hm; exact hm.symm]
-        · rintro rfl m; simp only [Equiv.Perm.one_apply]; split_ifs <;> rfl
+        · rintro rfl m; simp only [Equiv.Perm.one_apply]; cases symDual k m <;> simp
       by_cases h : x = y
       · rw [if_pos h, if_pos (hiff.mpr h)]
       · rw [if_neg h, if_neg (fun hm => h (hiff.mp hm))]
