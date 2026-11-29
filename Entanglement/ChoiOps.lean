@@ -429,7 +429,7 @@ lemma lemma_3_1_block_positivity {D d : ℕ}
     have h := congr_fun (congr_fun h2J.eq a) b
     simp only [Matrix.conjTranspose_apply, Matrix.smul_apply, smul_eq_mul, star_mul,
       Complex.star_def, Complex.conj_ofReal] at h ⊢
-    rw [Complex.star_def, h]; ring
+    rw [h]; ring
   have hQherm : Q.IsHermitian := by
     have h2Q : (J + Q - (J - Q)).IsHermitian := hplus.1.sub hminus.1
     have heq : Q = ((1 / 2 : ℝ) : ℂ) • (J + Q - (J - Q)) := by
@@ -439,7 +439,7 @@ lemma lemma_3_1_block_positivity {D d : ℕ}
     have h := congr_fun (congr_fun h2Q.eq a) b
     simp only [Matrix.conjTranspose_apply, Matrix.smul_apply, smul_eq_mul, star_mul,
       Complex.star_def, Complex.conj_ofReal] at h ⊢
-    rw [Complex.star_def, h]; ring
+    rw [h]; ring
   have haff_R : ∀ (a : Fin D × Fin D) (i j : Fin d × Fin d),
       ∑ b : Fin D × Fin D, J (a, i) (b, j) * maxEntVec D b =
       ∑ b : Fin D × Fin D, Q (a, i) (b, j) * maxEntVec D b := by
