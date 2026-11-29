@@ -49,8 +49,7 @@ theorem proposition_3_4_choi_sandwich {D d : ℕ}
     simp only [kronMat_mul, Matrix.mul_assoc, Matrix.conjTranspose_mul,
       Matrix.conjTranspose_conjTranspose, Matrix.one_mul, Matrix.mul_one]
     have h1 : U * (Uᴴ * E.A r) = E.A r := by rw [← Matrix.mul_assoc, hUUh, Matrix.one_mul]
-    have h2 : (E.A r)ᴴ * U * Uᴴ = (E.A r)ᴴ := by rw [Matrix.mul_assoc, hUUh, Matrix.mul_one]
-    rw [h1, h2]
+    rw [← Matrix.mul_assoc (kronMat U 1), kronMat_mul, Matrix.one_mul, h1, hUUh, Matrix.mul_one]
   have hU1_unit : U1ᴴ * U1 = 1 := by
     simp only [U1, kronMat_conjTranspose, Matrix.conjTranspose_one, kronMat_mul, hUhU,
       Matrix.one_mul, kronMat_one]
@@ -369,6 +368,7 @@ theorem proposition_3_4_choi_sandwich {D d : ℕ}
       smul_eq_mul, hdot_inv, ← htr_real]
     rw [← Complex.ofReal_inv, Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im,
       zero_mul, sub_zero, hφ_eval]
+    simp only [Complex.ofReal_re]
     ring
   -- `τ` is Hermitian so `(τ (1, 1) (0, 0)).re = (τ (0, 0) (1, 1)).re`
   have hτ_herm_re : (τ (1, 1) (0, 0)).re = (τ (0, 0) (1, 1)).re := by
