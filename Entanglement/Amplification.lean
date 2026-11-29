@@ -20,7 +20,8 @@ lemma norm_le_traceNorm_unit (M : Matrix Unit Unit ℂ) :
       rw [Matrix.mem_unitaryGroup_iff]
       ext ⟨⟩ ⟨⟩
       simp only [Matrix.mul_apply, Matrix.conjTranspose_apply, Matrix.one_apply, ↓reduceIte,
-        Fintype.sum_unique, U, Matrix.of_apply]
+        Fintype.sum_unique, U]
+      dsimp only [Matrix.of_apply]
       rw [star_div₀, Complex.star_def, Complex.conj_ofReal, div_mul_div_comm, Complex.mul_conj,
         Complex.normSq_eq_norm_sq]
       have hsq : ((‖M () ()‖ ^ 2 : ℝ) : ℂ) = ((‖M () ()‖ : ℝ) : ℂ) * ((‖M () ()‖ : ℝ) : ℂ) := by
@@ -184,6 +185,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
           traceNorm (rankOneRow a0 b0 * Rww * (rankOneRow a1 b1)ᴴ) +
           traceNorm (rankOneRow a0 b0 * Rwv * (rankOneRow a1 b1)ᴴ) +
           traceNorm (rankOneRow a0 b0 * Rvw * (rankOneRow a1 b1)ᴴ) := by
+        dsimp only [Rm, J]
         rw [hRm_eq]
         simp only [mul_add, add_mul]
         calc
@@ -334,7 +336,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
             dsimp only at h1
             change ‖z‖ ≤ _ * Real.sqrt (p00 * p01) + _ * Real.sqrt (p10 * p11) +
               2 * Real.sqrt (p01 * p10) at h1
-            rw [hp01_0, mul_zero, zero_mul, Real.sqrt_zero, mul_zero, zero_add, add_zero] at h1
+            simp only [hp01_0, mul_zero, zero_mul, Real.sqrt_zero, zero_add, add_zero] at h1
             have hsq : Real.sqrt (Real.sqrt (p10 * p11) / ‖z‖ + 1) ^ 2 =
                 Real.sqrt (p10 * p11) / ‖z‖ + 1 := Real.sq_sqrt (by positivity)
             rw [hsq] at h1
@@ -351,7 +353,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
           dsimp only at h1
           change ‖z‖ ≤ _ * Real.sqrt (p00 * p01) + _ * Real.sqrt (p10 * p11) +
             2 * Real.sqrt (p01 * p10) at h1
-          rw [hp10_0, zero_mul, mul_zero, Real.sqrt_zero, mul_zero, add_zero, add_zero] at h1
+          simp only [hp10_0, zero_mul, mul_zero, Real.sqrt_zero, add_zero] at h1
           have hsq : (Real.sqrt (Real.sqrt (p00 * p01) / ‖z‖ + 1)⁻¹) ^ 2 =
               (Real.sqrt (p00 * p01) / ‖z‖ + 1)⁻¹ := by
             rw [inv_pow, Real.sq_sqrt (by positivity)]
@@ -459,7 +461,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
       simp_rw [hRm_prod]
       have hsum_p : ∀ q : Fin (t * n) → Fin d × Fin d,
           ∑ p : Fin (t * n) → Fin d × Fin d,
-            ((∏ r : Fin t, a0' (fun k => (eOutT p r k).1)) * (∏ r : Fin t, b0' (fun k => (eOutT p r k).2))) *
+            ((∏ r : Fin t, a0' (fun k => (p (eT (r, k))).1)) * (∏ r : Fin t, b0' (fun k => (p (eT (r, k))).2))) *
             ∏ r : Fin t, Rn (eOutT p r) (eOutT q r) =
           ∏ r : Fin t, ∑ pr : Fin n → Fin d × Fin d,
             (a0' (fun k => (pr k).1) * b0' (fun k => (pr k).2)) * Rn pr (eOutT q r) := by
@@ -490,7 +492,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
           (R : Matrix (Fin m → Fin d × Fin d) (Fin m → Fin d × Fin d) ℂ),
           (Sᴴ * S * R).trace = (S * R * Sᴴ) () () := by
         intro m S R
-        rw [Matrix.mul_assoc, Matrix.trace_mul_comm, Matrix.trace, Finset.sum_unique]
+        rw [Matrix.mul_assoc, Matrix.trace_mul_comm, Matrix.trace, Fintype.sum_unique]
         rfl
       have hR_real : (((rankOneRow a' b')ᴴ * rankOneRow a' b' * Rn).trace).im = 0 := by
         have hpsd : (rankOneRow a' b' * Rn * (rankOneRow a' b')ᴴ).PosSemidef := by
@@ -550,7 +552,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
         _ = Real.sqrt (((p10 ^ t * p11 ^ t) / (p00 ^ t * p01 ^ t)) * (p00 ^ t * p01 ^ t) ^ 2) := by
               rw [← Real.sqrt_mul (by positivity)]
         _ = Real.sqrt (p00 ^ t * p01 ^ t * p10 ^ t * p11 ^ t) := by
-              congr 1; have hne : p00 ^ t * p01 ^ t ≠ 0 := by positivity; field_simp [hne]; ring
+              congr 1; have hne : p00 ^ t * p01 ^ t ≠ 0 := by positivity; field_simp [hne]
     have hterm2 : (s_val ^ 2)⁻¹ * Real.sqrt (p10 ^ t * p11 ^ t) = g ^ t := by
       rw [hs2, ← Real.sqrt_inv, ← Real.sqrt_mul (by positivity), hgt_eq]
       congr 1
@@ -564,7 +566,7 @@ lemma lemma_3_3_amplification {D d : ℕ}
               congr 1
               have hne1 : p10 ^ t * p11 ^ t ≠ 0 := by positivity
               have hne2 : p00 ^ t * p01 ^ t ≠ 0 := by positivity
-              field_simp [hne1, hne2]; ring
+              field_simp [hne1, hne2]
     have hterm3 : Real.sqrt (p01 ^ t * p10 ^ t) = h ^ t := by
       rw [← mul_pow, ← hsqrt_pow (p01 * p10) (by positivity) t]
     rw [hterm1, hterm2, hterm3] at hr
