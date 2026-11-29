@@ -351,28 +351,29 @@ theorem proposition_5_2_walled_brauer_d_ge_8 (d : ℕ) (hd : 8 ≤ d) :
       have z3 := hg 3 13 15 16 g3
       have z4 := hg 4 18 20 23 g4
       have z5 := hg 5 19 21 22 g5
+      set c0 : ℂ := if contractPred a0 a1 i0 i1 j0 j1 0 then 1 else 0
+      set c1 : ℂ := if contractPred a0 a1 i0 i1 j0 j1 1 then 1 else 0
+      set c2 : ℂ := if contractPred a0 a1 i0 i1 j0 j1 2 then 1 else 0
+      set c3 : ℂ := if contractPred a0 a1 i0 i1 j0 j1 3 then 1 else 0
+      set c4 : ℂ := if contractPred a0 a1 i0 i1 j0 j1 4 then 1 else 0
+      set c5 : ℂ := if contractPred a0 a1 i0 i1 j0 j1 5 then 1 else 0
       have hind : ∀ k : Fin 24,
           (if contractPred a0 a1 i0 i1 j0 j1 (contractGroup k) then (1 : ℂ) else 0) =
           match contractGroup k with
-          | 0 => if contractPred a0 a1 i0 i1 j0 j1 0 then 1 else 0
-          | 1 => if contractPred a0 a1 i0 i1 j0 j1 1 then 1 else 0
-          | 2 => if contractPred a0 a1 i0 i1 j0 j1 2 then 1 else 0
-          | 3 => if contractPred a0 a1 i0 i1 j0 j1 3 then 1 else 0
-          | 4 => if contractPred a0 a1 i0 i1 j0 j1 4 then 1 else 0
-          | 5 => if contractPred a0 a1 i0 i1 j0 j1 5 then 1 else 0 := fun k => by
+          | 0 => c0
+          | 1 => c1
+          | 2 => c2
+          | 3 => c3
+          | 4 => c4
+          | 5 => c5 := fun k => by
         generalize contractGroup k = g
         fin_cases g <;> rfl
       simp_rw [hind]
+      clear_value c0 c1 c2 c3 c4 c5
       rw [Fin.sum_univ_def]
       simp [List.finRange, contractHasLoop, contractGroup]
       push_cast at z0 z1 z2 z3 z4 z5 ⊢
-      linear_combination
-        (if contractPred a0 a1 i0 i1 j0 j1 0 then (1 : ℂ) else 0) * z0 +
-        (if contractPred a0 a1 i0 i1 j0 j1 1 then (1 : ℂ) else 0) * z1 +
-        (if contractPred a0 a1 i0 i1 j0 j1 2 then (1 : ℂ) else 0) * z2 +
-        (if contractPred a0 a1 i0 i1 j0 j1 3 then (1 : ℂ) else 0) * z3 +
-        (if contractPred a0 a1 i0 i1 j0 j1 4 then (1 : ℂ) else 0) * z4 +
-        (if contractPred a0 a1 i0 i1 j0 j1 5 then (1 : ℂ) else 0) * z5
+      linear_combination c0 * z0 + c1 * z1 + c2 * z2 + c3 * z3 + c4 * z4 + c5 * z5
     rw [hzero, mul_zero]
   -- 5. Apply `proposition_3_4_choi_sandwich`!
   have hc_pos : 0 < ((8 + t : ℕ) : ℝ) * (5 * ((8 + t : ℕ) : ℝ) ^ 2 + 7 * ((8 + t : ℕ) : ℝ) - 6) := by
