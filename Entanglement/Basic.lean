@@ -8,8 +8,8 @@ import ChallengeDefs
 /-!
 # Section 2.1–2.2: Werner States, Partial Transposition, and Local Depolarizing Monotonicity
 
-This module proves the basic spectral properties of Werner states `ρ(d, α)` (Definition 2.3)
-and the local depolarizing monotonicity lemma (Lemma 2.4).
+This module proves the basic spectral properties of Werner states `ρ(d, α)` (Definition 2.3),
+Kronecker-product identities, and the local depolarizing monotonicity lemma (Lemma 2.4).
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -18,23 +18,80 @@ noncomputable section
 
 namespace Entanglement
 
+/-- `kronMat` is bilinear in multiplication: `(A ⊗ B) * (C ⊗ D) = (A * C) ⊗ (B * D)`. -/
+lemma kronMat_mul {m₁ k₁ n₁ m₂ k₂ n₂ : Type*} [Fintype k₁] [Fintype k₂]
+    (A : Matrix m₁ k₁ ℂ) (B : Matrix m₂ k₂ ℂ)
+    (C : Matrix k₁ n₁ ℂ) (D : Matrix k₂ n₂ ℂ) :
+    kronMat A B * kronMat C D = kronMat (A * C) (B * D) := by
+  ext ⟨i₁, i₂⟩ ⟨j₁, j₂⟩
+  simp only [Matrix.mul_apply, kronMat, Matrix.of_apply, Fintype.sum_prod_type]
+  calc
+    ∑ a : k₁, ∑ b : k₂, (A i₁ a * B i₂ b) * (C a j₁ * D b j₂)
+        = ∑ a : k₁, ∑ b : k₂, (A i₁ a * C a j₁) * (B i₂ b * D b j₂) := by
+          congr 1; ext a; congr 1; ext b; ring
+    _ = (∑ a : k₁, A i₁ a * C a j₁) * (∑ b : k₂, B i₂ b * D b j₂) := by
+          rw [Finset.sum_mul]
+          congr 1; ext a
+          rw [Finset.mul_sum]
+
+/-- Conjugate transpose of a Kronecker product: `(A ⊗ B)ᴴ = Aᴴ ⊗ Bᴴ`. -/
+lemma kronMat_conjTranspose {m₁ n₁ m₂ n₂ : Type*}
+    (A : Matrix m₁ n₁ ℂ) (B : Matrix m₂ n₂ ℂ) :
+    (kronMat A B)ᴴ = kronMat Aᴴ Bᴴ := by
+  ext ⟨i₁, i₂⟩ ⟨j₁, j₂⟩
+  simp [kronMat, Matrix.conjTranspose_apply, mul_comm]
+
+/-- Trace of a Kronecker product: `Tr(A ⊗ B) = Tr(A) * Tr(B)`. -/
+lemma kronMat_trace {m₁ m₂ : Type*} [Fintype m₁] [Fintype m₂]
+    (A : Matrix m₁ m₁ ℂ) (B : Matrix m₂ m₂ ℂ) :
+    (kronMat A B).trace = A.trace * B.trace := by
+  simp only [Matrix.trace, Matrix.diag_apply, kronMat, Matrix.of_apply, Fintype.sum_prod_type]
+  rw [Finset.sum_mul]
+  congr 1; ext i
+  rw [Finset.mul_sum]
+
+/-- Kronecker product of identities is the identity. -/
+lemma kronMat_one {m₁ m₂ : Type*} [DecidableEq m₁] [DecidableEq m₂] :
+    kronMat (1 : Matrix m₁ m₁ ℂ) (1 : Matrix m₂ m₂ ℂ) = 1 := by
+  ext ⟨i₁, i₂⟩ ⟨j₁, j₂⟩
+  simp [kronMat, Matrix.one_apply, Prod.mk.injEq]
+  split_ifs <;> simp_all
+
+/-- Kronecker product of positive semidefinite matrices is positive semidefinite. -/
+lemma kronMat_posSemidef {m₁ m₂ : Type*} [Fintype m₁] [Fintype m₂]
+    [DecidableEq m₁] [DecidableEq m₂]
+    {A : Matrix m₁ m₁ ℂ} {B : Matrix m₂ m₂ ℂ}
+    (hA : A.PosSemidef) (hB : B.PosSemidef) :
+    (kronMat A B).PosSemidef := by
+  have hAsq : hA.sqrtᴴ * hA.sqrt = A := by
+    rw [hA.posSemidef_sqrt.isHermitian.eq, hA.sqrt_mul_self]
+  have hBsq : hB.sqrtᴴ * hB.sqrt = B := by
+    rw [hB.posSemidef_sqrt.isHermitian.eq, hB.sqrt_mul_self]
+  have h : kronMat A B = (kronMat hA.sqrt hB.sqrt)ᴴ * kronMat hA.sqrt hB.sqrt := by
+    rw [kronMat_conjTranspose, kronMat_mul, hAsq, hBsq]
+  rw [h]
+  exact Matrix.posSemidef_conjTranspose_mul_self _
+
 /-- `swapMatrix d` is Hermitian. -/
 lemma swapMatrix_isHermitian (d : ℕ) : (swapMatrix d).IsHermitian := by
   ext ⟨i, j⟩ ⟨i', j'⟩
-  simp [swapMatrix, Matrix.conjTranspose_apply, and_comm, eq_comm]
+  simp only [swapMatrix, Matrix.conjTranspose_apply, Matrix.of_apply]
+  split_ifs with h1 h2
+  · simp
+  · exfalso; exact h2 ⟨h1.2.symm, h1.1.symm⟩
+  · exfalso; exact h1 ⟨h2.2.symm, h2.1.symm⟩
+  · simp
 
 /-- `swapMatrix d` squares to the identity. -/
 lemma swapMatrix_sq (d : ℕ) : swapMatrix d * swapMatrix d = 1 := by
   ext ⟨i, j⟩ ⟨i', j'⟩
   simp only [Matrix.mul_apply, swapMatrix, Matrix.of_apply, Matrix.one_apply, Prod.mk.injEq]
   rw [Finset.sum_eq_single (j, i)]
-  · simp [eq_comm]
+  · simp [eq_comm, and_comm]
   · intro ⟨a, b⟩ _ hab
-    simp only [mul_ite, mul_one, mul_zero, ite_mul, one_mul, zero_mul]
-    split_ifs with h1 h2
+    split_ifs with h1
     · exfalso; apply hab; exact Prod.ext h1.2.symm h1.1.symm
-    · rfl
-    · rfl
+    · simp
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- Trace of `swapMatrix d` equals `d`. -/
@@ -51,17 +108,15 @@ lemma swapMatrix_trace (d : ℕ) : (swapMatrix d).trace = (d : ℂ) := by
 /-- Trace of `wernerState d α` equals `1` for `d ≥ 2` and `α ≥ -1`. -/
 lemma wernerState_trace (d : ℕ) (hd : 2 ≤ d) (α : ℝ) (hα_lo : -1 ≤ α) :
     (wernerState d α).trace = 1 := by
-  have hd_pos : (0 : ℝ) < d := by positivity
-  have hden_real : (0 : ℝ) < (d : ℝ) ^ 2 + α * (d : ℝ) := by
-    have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
-    nlinarith
+  have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
+  have hden_real : (0 : ℝ) < (d : ℝ) ^ 2 + α * (d : ℝ) := by nlinarith
   have hden : (d : ℂ) ^ 2 + (α : ℂ) * (d : ℂ) ≠ 0 := by
     exact_mod_cast hden_real.ne'
   simp only [wernerState, Matrix.trace_smul, Matrix.trace_add, Matrix.trace_one,
     Fintype.card_prod, Fintype.card_fin, swapMatrix_trace, smul_eq_mul]
   have hcard : ((d * d : ℕ) : ℂ) = (d : ℂ) ^ 2 := by push_cast; ring
   rw [hcard]
-  field_simp [hden]
+  exact inv_mul_cancel₀ hden
 
 /-- `wernerState d α` is positive semidefinite for `d ≥ 2` and `α ∈ [-1, 1]`. -/
 lemma wernerState_posSemidef (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
@@ -119,7 +174,7 @@ lemma wernerState_isNPT (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
   intro hpsd
   let u : Fin d × Fin d → ℂ := fun (i, j) => if i = j then 1 else 0
   have hnonneg : 0 ≤ (star u ⬝ᵥ (partialTransposeB (wernerState d α)).mulVec u).re := by
-    have h0 := hpsd.2 u
+    have h0 := hpsd.dotProduct_mulVec_nonneg u
     exact (Complex.le_def.mp h0).1
   have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
   have hd_pos : (0 : ℝ) < d := by linarith
@@ -168,7 +223,7 @@ lemma wernerState_isNPT (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
             · intro h; exact absurd (Finset.mem_univ _) h
           simp_rw [hy]
           rw [← Finset.mul_sum, Finset.sum_add_distrib]
-          simp
+          simp [mul_comm]
         · intro j _ hji; simp [Ne.symm hji]
         · intro h; exact absurd (Finset.mem_univ _) h
       simp_rw [hinner]
@@ -181,6 +236,45 @@ lemma wernerState_isNPT (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
   have hneg : (d : ℝ) * (1 + α * (d : ℝ)) / ((d : ℝ) ^ 2 + α * (d : ℝ)) < 0 :=
     div_neg_of_neg_of_pos (mul_neg_of_pos_of_neg hd_pos h1ad_neg) hden_pos
   linarith
+
+/-- Convex combination identity in Lemma 2.4: mixing `ρ(d, α_*)` with `I_{d²}/d²`
+using weight `t = α (d + α_*) / (α_* (d + α))` reproduces `ρ(d, α)`. -/
+lemma wernerState_depolarize_eq (d : ℕ) (hd : 2 ≤ d) (αstar α : ℝ)
+    (hlo : -1 ≤ αstar) (hstar_neg : αstar < 0)
+    (hα_lo : αstar ≤ α) (hα_hi : α ≤ 0) :
+    let t : ℝ := α * ((d : ℝ) + αstar) / (αstar * ((d : ℝ) + α))
+    0 ≤ t ∧ t ≤ 1 ∧
+    wernerState d α =
+      (t : ℂ) • wernerState d αstar +
+      (((1 - t) / (d : ℝ) ^ 2 : ℝ) : ℂ) • (1 : Matrix (Fin d × Fin d) (Fin d × Fin d) ℂ) := by
+  have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
+  have hda : (0 : ℝ) < (d : ℝ) + α := by linarith
+  have hds : (0 : ℝ) < (d : ℝ) + αstar := by linarith
+  have hden_neg : αstar * ((d : ℝ) + α) < 0 := mul_neg_of_neg_of_pos hstar_neg hda
+  set t : ℝ := α * ((d : ℝ) + αstar) / (αstar * ((d : ℝ) + α))
+  have ht0 : 0 ≤ t := by
+    apply div_nonneg_of_nonpos
+    · exact mul_nonpos_of_nonpos_of_nonneg hα_hi hds.le
+    · exact hden_neg.le
+  have ht1 : t ≤ 1 := by
+    rw [div_le_one_of_neg₀ hden_neg]
+    nlinarith
+  refine ⟨ht0, ht1, ?_⟩
+  have hd_ne : (d : ℂ) ≠ 0 := by exact_mod_cast (by linarith : (0 : ℝ) < d).ne'
+  have hda_ne : (d : ℂ) + (α : ℂ) ≠ 0 := by exact_mod_cast hda.ne'
+  have hds_ne : (d : ℂ) + (αstar : ℂ) ≠ 0 := by exact_mod_cast hds.ne'
+  have hstar_ne : (αstar : ℂ) ≠ 0 := by exact_mod_cast hstar_neg.ne
+  have hd2a_ne : (d : ℂ) ^ 2 + (α : ℂ) * (d : ℂ) ≠ 0 := by
+    have : (d : ℂ) ^ 2 + (α : ℂ) * (d : ℂ) = (d : ℂ) * ((d : ℂ) + (α : ℂ)) := by ring
+    rw [this]; exact mul_ne_zero hd_ne hda_ne
+  have hd2s_ne : (d : ℂ) ^ 2 + (αstar : ℂ) * (d : ℂ) ≠ 0 := by
+    have : (d : ℂ) ^ 2 + (αstar : ℂ) * (d : ℂ) = (d : ℂ) * ((d : ℂ) + (αstar : ℂ)) := by ring
+    rw [this]; exact mul_ne_zero hd_ne hds_ne
+  ext i j
+  simp only [wernerState, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, t]
+  push_cast
+  field_simp [hd_ne, hda_ne, hds_ne, hstar_ne, hd2a_ne, hd2s_ne]
+  ring
 
 end Entanglement
 

@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
 import Entanglement.Basic
+import Entanglement.MatrixInequalities
 import Entanglement.SchurWeyl
 import Entanglement.WalledBrauer
 
