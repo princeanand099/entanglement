@@ -86,27 +86,22 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
         ∑ p : Equiv.Perm (Fin k), permMat (d := d) (extPerm k p)).submatrix
         (snocEquiv k d) (snocEquiv k d) := by
     ext ⟨x, a⟩ ⟨y, b⟩
-    simp only [P0, kronMat, symProjSingle, permMat, extPerm, snocEquiv, Matrix.submatrix_apply,
-      Matrix.smul_apply, Matrix.sum_apply, Matrix.of_apply, Matrix.one_apply, smul_eq_mul,
-      Equiv.coe_fn_mk]
+    simp only [P0, kronMat, symProjSingle, permMat, Matrix.submatrix_apply,
+      Matrix.smul_apply, Matrix.sum_apply, Matrix.of_apply, Matrix.one_apply, smul_eq_mul]
     rw [mul_assoc, Finset.sum_mul]
     congr 1
     refine Finset.sum_congr rfl fun p _ => ?_
     have hiff : ((∀ i : Fin k, x i = y (p i)) ∧ a = b) ↔
-        (∀ i : Fin (k + 1),
-          (if h : i.1 < k then x ⟨i.1, h⟩ else a) =
-          (if h : (if h' : i.1 < k then (⟨(p ⟨i.1, h'⟩).1, by omega⟩ : Fin (k + 1)) else i).1 < k
-           then y ⟨(if h' : i.1 < k then (⟨(p ⟨i.1, h'⟩).1, by omega⟩ : Fin (k + 1)) else i).1, h⟩
-           else b)) := by
+        (∀ i : Fin (k + 1), snocEquiv k d (x, a) i = snocEquiv k d (y, b) (extPerm k p i)) := by
       constructor
       · rintro ⟨hx, rfl⟩ i
         by_cases h : i.1 < k
-        · have hp := (p ⟨i.1, h⟩).2; simp [h, hp, hx]
-        · simp [h]
+        · have hp := (p ⟨i.1, h⟩).2; simp [snocEquiv, extPerm, h, hp, hx]
+        · simp [snocEquiv, extPerm, h]
       · intro h
         refine ⟨fun i => ?_, ?_⟩
-        · have hi := h ⟨i.1, by omega⟩; have hp := (p i).2; simpa [i.2, hp] using hi
-        · simpa using h ⟨k, by omega⟩
+        · have hi := h ⟨i.1, by omega⟩; have hp := (p i).2; simpa [snocEquiv, extPerm, i.2, hp] using hi
+        · simpa [snocEquiv, extPerm] using h ⟨k, by omega⟩
     by_cases h1 : ∀ i : Fin k, x i = y (p i)
     · by_cases h2 : a = b
       · rw [if_pos h1, if_pos h2, if_pos (hiff.mp ⟨h1, h2⟩), mul_one]
@@ -573,9 +568,17 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
     ext ⟨⟨a1, a2⟩, ⟨i1, i2⟩⟩ ⟨⟨b1, b2⟩, ⟨j1, j2⟩⟩
     simp only [bipartiteChoi, Matrix.of_apply, Matrix.add_apply, Matrix.smul_apply, smul_eq_mul]
     push_cast; ring
-  rw [hexp, Matrix.submatrix_add, Matrix.submatrix_add, Matrix.submatrix_add,
-    Matrix.submatrix_smul, Matrix.submatrix_smul, Matrix.submatrix_smul, Matrix.submatrix_smul,
-    Matrix.submatrix_smul, Matrix.submatrix_smul, Matrix.submatrix_smul]
+  have hsub_lin4 :
+      ∀ (a1 a2 a3 a4 s2 s3 s4 : ℂ)
+        (M1 M2 M3 M4 : Matrix (((Fin k → Fin d) × (Fin k → Fin d)) × (Fin d × Fin d))
+                              (((Fin k → Fin d) × (Fin k → Fin d)) × (Fin d × Fin d)) ℂ),
+        (a1 • M1 + a2 • (s2 • M2) + a3 • (s3 • M3) + a4 • (s4 • M4)).submatrix (eK k d).symm (eK k d).symm =
+        a1 • M1.submatrix (eK k d).symm (eK k d).symm +
+        a2 • (s2 • M2.submatrix (eK k d).symm (eK k d).symm) +
+        a3 • (s3 • M3.submatrix (eK k d).symm (eK k d).symm) +
+        a4 • (s4 • M4.submatrix (eK k d).symm (eK k d).symm) := by
+    intros; ext i j; simp [Matrix.submatrix_apply]
+  rw [hexp, hsub_lin4]
   have hP0_sq : P0 * P0 = P0 := by
     simp only [P0, kronMat_mul, symProjSingle_sq, Matrix.one_mul]
   have hP0_eq : (bipartiteChoi P0 P0).submatrix (eK k d).symm (eK k d).symm = symProj k d :=
