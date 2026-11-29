@@ -130,11 +130,45 @@ lemma wbCheckPath_imp_wbReach {n : ℕ} (dual : Fin n → Bool) (π σ : Equiv.P
       List.mem_finRange, true_and, Bool.and_eq_true]
     exact Or.inr ⟨k, m, h.1, ih (k, m) v h.2⟩
 
-/-- Compact multiplication witness for a pair `(i, j) : Fin 24 × Fin 24` in `B_{3,1}(d)`. -/
+/-- Deterministic O(1) `π`-edge step in `B_{3,1}(d)`. -/
+private def wbStep1_31 (π : Equiv.Perm (Fin 4)) (u : WBVert 4) : WBVert 4 :=
+  if u.1 == 0 then
+    if dual31 u.2 then
+      let m := π.symm u.2
+      if dual31 m then (2, m) else (0, m)
+    else
+      let y := π u.2
+      if dual31 y then (0, y) else (2, y)
+  else
+    if dual31 u.2 then
+      let y := π u.2
+      if dual31 y then (0, y) else (2, y)
+    else
+      let m := π.symm u.2
+      if dual31 m then (2, m) else (0, m)
+
+/-- Deterministic O(1) `σ`-edge step in `B_{3,1}(d)`. -/
+private def wbStep2_31 (σ : Equiv.Perm (Fin 4)) (u : WBVert 4) : WBVert 4 :=
+  if u.1 == 1 then
+    if dual31 u.2 then
+      let y := σ u.2
+      if dual31 y then (2, y) else (1, y)
+    else
+      let m := σ.symm u.2
+      if dual31 m then (1, m) else (2, m)
+  else
+    if dual31 u.2 then
+      let m := σ.symm u.2
+      if dual31 m then (1, m) else (2, m)
+    else
+      let y := σ u.2
+      if dual31 y then (2, y) else (1, y)
+
+/-- O(1) neighbor list (size 1 or 2, zero graph scanning). -/
 private def wbNeighbors31 (π σ : Equiv.Perm (Fin 4)) (u : WBVert 4) : List (WBVert 4) :=
-  (List.finRange 3).flatMap fun k =>
-    (List.finRange 4).filterMap fun m =>
-      if wbAdjBool dual31 π σ u (k, m) then some (k, m) else none
+  if u.1 == 0 then [wbStep1_31 π u]
+  else if u.1 == 1 then [wbStep2_31 σ u]
+  else [wbStep1_31 π u, wbStep2_31 σ u]
 
 private def wbWalk31 (π σ : Equiv.Perm (Fin 4)) :
     ℕ → WBVert 4 → WBVert 4 → WBVert 4 → Option (List (WBVert 4))
@@ -159,13 +193,27 @@ private def wbFindPath31 (π σ : Equiv.Perm (Fin 4)) (u v : WBVert 4) : List (W
     | some p => p
     | none => []
 
+private def wbWalkToAOut (π σ : Equiv.Perm (Fin 4)) :
+    ℕ → WBVert 4 → WBVert 4 → Option (Fin 4)
+  | 0, _, curr =>
+    if curr.1 == 0 && !dual31 curr.2 then some curr.2
+    else if curr.1 == 1 && dual31 curr.2 then some curr.2
+    else none
+  | fuel + 1, prev, curr =>
+    if curr.1 == 0 && !dual31 curr.2 then some curr.2
+    else if curr.1 == 1 && dual31 curr.2 then some curr.2
+    else
+      match (wbNeighbors31 π σ curr).find? (fun w => w != prev) with
+      | none => none
+      | some nxt => wbWalkToAOut π σ fuel curr nxt
+
 private def wbLabel31 (π σ : Equiv.Perm (Fin 4)) (u : WBVert 4) : Fin 5 :=
-  match (List.finRange 4).find? (fun m =>
-    let tgt := wbAOut dual31 m
-    let p := wbFindPath31 π σ u tgt
-    p.length ≤ 4 && wbCheckPath dual31 π σ u p tgt) with
-  | some m => ⟨m.1, by omega⟩
-  | none => 4
+  if u.1 == 0 && !dual31 u.2 then ⟨u.2.1, by omega⟩
+  else if u.1 == 1 && dual31 u.2 then ⟨u.2.1, by omega⟩
+  else
+    match (wbNeighbors31 π σ u).findSome? (fun w => wbWalkToAOut π σ 4 u w) with
+    | some m => ⟨m.1, by omega⟩
+    | none => 4
 
 /-- Product index in `Fin 24` for `B_i * B_j`. -/
 def wbProdIdx (i j : Fin 24) : Fin 24 :=
@@ -288,9 +336,13 @@ private def wbCheckEntry (i j : Fin 24) : Bool :=
     p.length ≤ 4 && wbCheckPath dual31 π σ (2, m) p canon
   okBound && okAout && okBout && okLoop && okPi && okSigma && okPTau && okPX
 
+set_option maxHeartbeats 800000 in
 private lemma wbCheckAll_0 : ∀ (i : Fin 6) (j : Fin 24), wbCheckEntry ⟨i.1, by omega⟩ j = true := by decide
+set_option maxHeartbeats 800000 in
 private lemma wbCheckAll_1 : ∀ (i : Fin 6) (j : Fin 24), wbCheckEntry ⟨i.1 + 6, by omega⟩ j = true := by decide
+set_option maxHeartbeats 800000 in
 private lemma wbCheckAll_2 : ∀ (i : Fin 6) (j : Fin 24), wbCheckEntry ⟨i.1 + 12, by omega⟩ j = true := by decide
+set_option maxHeartbeats 800000 in
 private lemma wbCheckAll_3 : ∀ (i : Fin 6) (j : Fin 24), wbCheckEntry ⟨i.1 + 18, by omega⟩ j = true := by decide
 
 private lemma wbCheckAll (i j : Fin 24) : wbCheckEntry i j = true := by
