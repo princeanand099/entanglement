@@ -429,7 +429,7 @@ lemma bipartiteChoi_P0_P0 (k d : ℕ) :
         · have hdm : symDual k m = true := by simp only [symDual, decide_eq_true_eq]; omega
           rw [hdm]; simp only [↓reduceIte]
           have hq' := hq (q⁻¹ ⟨m.1 - k, by omega⟩)
-          simp only [Equiv.Perm.apply_inv_self] at hq'
+          simp only [Equiv.Perm.inv_def, Equiv.apply_symm_apply] at hq'
           simpa [eK, embedH, h1, h2] using hq'.symm
         · have hdm : symDual k m = false := by simp only [symDual, decide_eq_false_iff_not]; omega
           rw [hdm]; simp only [Bool.false_eq_true, ↓reduceIte]
@@ -439,7 +439,7 @@ lemma bipartiteChoi_P0_P0 (k d : ℕ) :
             have h1' : ¬ (2 * k < k) := by omega
             have h2' : ¬ (2 * k < 2 * k) := by omega
             simpa [eK, embedH, h1', h2'] using hi0
-          · have hm : m = ⟨2 * k + 1, by omega⟩ := Fin.ext (by have := m.2; omega)
+          · have hm : m = ⟨2 * k + 1, by omega⟩ := Fin.ext (by dsimp; have := m.2; omega)
             rw [hm]
             have h1' : ¬ (2 * k + 1 < k) := by omega
             have h2' : ¬ (2 * k + 1 < 2 * k) := by omega
@@ -449,12 +449,12 @@ lemma bipartiteChoi_P0_P0 (k d : ℕ) :
       · have hm := h ⟨i.1, by omega⟩
         rw [symDual_embedH] at hm
         have hdm : symDual k ⟨i.1, by omega⟩ = false := by
-          simp only [symDual, decide_eq_false_iff_not]; dsimp; have := i.2; omega
+          simp only [symDual, decide_eq_false_iff_not]; have := i.2; omega
         rw [hdm] at hm; simpa [eK, embedH, i.2] using hm
       · have hm := h ⟨k + (q i).1, by omega⟩
         rw [symDual_embedH] at hm
         have hdm : symDual k ⟨k + (q i).1, by omega⟩ = true := by
-          simp only [symDual, decide_eq_true_eq]; dsimp; have := (q i).2; omega
+          simp only [symDual, decide_eq_true_eq]; have := (q i).2; omega
         rw [hdm] at hm
         have h1 : ¬ k + (q i).1 < k := by omega
         have h2 : k + (q i).1 < 2 * k := by omega
@@ -463,14 +463,14 @@ lemma bipartiteChoi_P0_P0 (k d : ℕ) :
       · have hm := h ⟨2 * k, by omega⟩
         rw [symDual_embedH] at hm
         have hdm : symDual k ⟨2 * k, by omega⟩ = false := by
-          simp only [symDual, decide_eq_false_iff_not]; dsimp; omega
+          simp only [symDual, decide_eq_false_iff_not]; omega
         have h1' : ¬ (2 * k < k) := by omega
         have h2' : ¬ (2 * k < 2 * k) := by omega
         rw [hdm] at hm; simpa [eK, embedH, h1', h2'] using hm
       · have hm := h ⟨2 * k + 1, by omega⟩
         rw [symDual_embedH] at hm
         have hdm : symDual k ⟨2 * k + 1, by omega⟩ = false := by
-          simp only [symDual, decide_eq_false_iff_not]; dsimp; omega
+          simp only [symDual, decide_eq_false_iff_not]; omega
         have h1' : ¬ (2 * k + 1 < k) := by omega
         have h2' : ¬ (2 * k + 1 < 2 * k) := by omega
         rw [hdm] at hm; simpa [eK, embedH, h1', h2'] using hm
@@ -609,7 +609,7 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
           (if symDual k ((1 : Equiv.Perm (Fin (2 * k + 2))) m) then x ((1 : Equiv.Perm (Fin (2 * k + 2))) m) else y ((1 : Equiv.Perm (Fin (2 * k + 2))) m))) ↔ x = y := by
         constructor
         · intro h; funext m; have hm := h m; simp only [Equiv.Perm.one_apply] at hm; cases hdm : symDual k m <;> simp [hdm] at hm <;> [exact hm; exact hm.symm]
-        · rintro rfl m; simp only [Equiv.Perm.one_apply, ite_self]
+        · rintro rfl m; simp [Equiv.Perm.one_apply]
       by_cases h : x = y
       · rw [if_pos h, if_pos (hiff.mpr h)]
       · rw [if_neg h, if_neg (fun hm => h (hiff.mp hm))]
