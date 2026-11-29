@@ -300,7 +300,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
         ext i
         by_cases h : i.1 < k
         · simp [extPerm, p, h]
-        · have hik : i = ⟨k, by omega⟩ := Fin.ext (by have := i.2; omega)
+        · have hik : i = ⟨k, by omega⟩ := Fin.ext (by dsimp; have := i.2; omega)
           rw [hik]; simp [extPerm, hτk]
       refine ⟨(p, q), ?_, rfl⟩
       simp only [Finset.mem_filter, Finset.mem_univ, true_and]
@@ -339,7 +339,7 @@ lemma symProjNext_eq_kron_add_swap (k d : ℕ) (hk : 0 < k) :
       ext i
       by_cases h : i.1 < k
       · simp [extPerm, p, h]
-      · have hik : i = ⟨k, by omega⟩ := Fin.ext (by have := i.2; omega)
+      · have hik : i = ⟨k, by omega⟩ := Fin.ext (by dsimp; have := i.2; omega)
         rw [hik]; simp [extPerm, hσ]
   rw [hsum_ne, hsum_eq, smul_smul]
   have hc1 : (1 / ((k : ℂ) + 1)) * (1 / (Nat.factorial k : ℂ)) = 1 / (Nat.factorial (k + 1) : ℂ) := by
@@ -392,18 +392,19 @@ lemma bipartiteChoi_P0_P0 (k d : ℕ) :
   simp only [bipartiteChoi, P0, kronMat, symProjSingle, symProj, Matrix.submatrix_apply,
     Matrix.of_apply, Matrix.smul_apply, Matrix.sum_apply, Matrix.one_apply, smul_eq_mul,
     Fintype.sum_prod_type]
-  have halg : ∀ {α β : Type*} [Fintype α] [Fintype β] (c : ℂ) (f : α → ℂ) (g : β → ℂ) (a b : ℂ),
-      (c * (∑ p, f p) * a) * (c * (∑ q, g q) * b) =
+  have halg : ∀ (c : ℂ) (f g : Equiv.Perm (Fin k) → ℂ) (a b : ℂ),
+      ((c * ∑ p, f p) * a) * ((c * ∑ q, g q) * b) =
       (c * c) * ∑ p, ∑ q, f p * g q * a * b := by
-    intro α β _ _ c f g a b
-    rw [show (c * (∑ p, f p) * a) * (c * (∑ q, g q) * b) =
+    intro c f g a b
+    rw [show ((c * ∑ p, f p) * a) * ((c * ∑ q, g q) * b) =
       (c * c) * (((∑ p, f p) * (∑ q, g q)) * (a * b)) by ring]
     congr 1
     rw [Finset.sum_mul, Finset.sum_mul]
     refine Finset.sum_congr rfl fun p _ => ?_
     rw [Finset.mul_sum, Finset.sum_mul]
     refine Finset.sum_congr rfl fun q _ => by ring
-  refine Eq.trans (by rw [halg, one_div_mul_one_div]) ?_
+  refine Eq.trans (halg _ _ _ _ _) ?_
+  rw [one_div_mul_one_div]
   congr 1
   refine Finset.sum_congr rfl fun p _ => ?_
   refine Fintype.sum_equiv (Equiv.inv (Equiv.Perm (Fin k))) _ _ fun q => ?_
@@ -506,7 +507,7 @@ lemma eContraCore_apply (k d : ℕ) (hk : 0 < k) (a b : (Fin k → Fin d) × Fin
     · by_cases h2 : b.1 ⟨0, hk⟩ = b.2 ∧ ∀ r : Fin k, r.1 ≠ 0 → a.1 r = b.1 r
       · rw [if_pos ⟨h1, ha⟩, if_pos (hiff.mpr h2), if_pos ⟨h1, h2⟩]; simp
       · rw [if_pos ⟨h1, ha⟩, if_neg (fun h => h2 (hiff.mp h)), if_neg (fun h => h2 h.2)]; simp
-    · simp only [h1, false_and, ↓reduceIte, zero_mul]
+    · simp only [h1, false_and, ↓reduceIte, star_zero, zero_mul]
   · intro w _ hne
     have hnot : ¬ ∀ j : Fin (k - 1), a.1 ⟨j.1 + 1, by omega⟩ = w j := by
       intro h; apply hne; funext j; exact (h j).symm
@@ -563,9 +564,9 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
       (bipartiteChoi A B).submatrix (eK k d).symm (eK k d).symm := by
     intro A B; ext x y
     simp only [bipartiteChoi, eKFin, Matrix.submatrix_apply, Matrix.of_apply]
-    rcases (eK k d).symm x with ⟨⟨a1, a2⟩, ⟨i1, i2⟩⟩
-    rcases (eK k d).symm y with ⟨⟨b1, b2⟩, ⟨j1, j2⟩⟩
-    simp
+    rcases hx : (eK k d).symm x with ⟨⟨a1, a2⟩, ⟨i1, i2⟩⟩
+    rcases hy : (eK k d).symm y with ⟨⟨b1, b2⟩, ⟨j1, j2⟩⟩
+    simp [hx, hy]
   rw [hJL_eq, hJM_eq, hsub_fin]
   have hexp :
       bipartiteChoi (((cL0 : ℚ) : ℂ) • P0 + ((cL1 : ℚ) : ℂ) • ((k : ℂ) • (P0 * S0 * P0)))
@@ -608,7 +609,7 @@ lemma bipartiteChoi_symJL_symJM_eq (k d : ℕ) (hk : 0 < k) (l1 m1 : ℚ) :
           (if symDual k ((1 : Equiv.Perm (Fin (2 * k + 2))) m) then x ((1 : Equiv.Perm (Fin (2 * k + 2))) m) else y ((1 : Equiv.Perm (Fin (2 * k + 2))) m))) ↔ x = y := by
         constructor
         · intro h; funext m; have hm := h m; simp only [Equiv.Perm.one_apply] at hm; cases hdm : symDual k m <;> simp [hdm] at hm <;> [exact hm; exact hm.symm]
-        · rintro rfl m; simp only [Equiv.Perm.one_apply]; cases symDual k m <;> rfl
+        · rintro rfl m; simp only [Equiv.Perm.one_apply, ite_self]
       by_cases h : x = y
       · rw [if_pos h, if_pos (hiff.mpr h)]
       · rw [if_neg h, if_neg (fun hm => h (hiff.mp hm))]
