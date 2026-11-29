@@ -12,8 +12,9 @@ This module proves the basic spectral properties of Werner states `ρ(d, α)` (D
 and the local depolarizing monotonicity lemma (Lemma 2.4).
 -/
 
-open scoped Matrix BigOperators
-open Entanglement
+open scoped Matrix BigOperators ComplexOrder
+
+noncomputable section
 
 namespace Entanglement
 
@@ -47,11 +48,12 @@ lemma swapMatrix_trace (d : ℕ) : (swapMatrix d).trace = (d : ℂ) := by
   rw [h1]
   simp
 
-/-- Trace of `wernerState d α` equals `1` for `d ≥ 2` and `α ∈ [-1, 1]`. -/
+/-- Trace of `wernerState d α` equals `1` for `d ≥ 2` and `α ≥ -1`. -/
 lemma wernerState_trace (d : ℕ) (hd : 2 ≤ d) (α : ℝ) (hα_lo : -1 ≤ α) :
     (wernerState d α).trace = 1 := by
   have hd_pos : (0 : ℝ) < d := by positivity
   have hden_real : (0 : ℝ) < (d : ℝ) ^ 2 + α * (d : ℝ) := by
+    have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
     nlinarith
   have hden : (d : ℂ) ^ 2 + (α : ℂ) * (d : ℂ) ≠ 0 := by
     exact_mod_cast hden_real.ne'
@@ -65,13 +67,10 @@ lemma wernerState_trace (d : ℕ) (hd : 2 ≤ d) (α : ℝ) (hα_lo : -1 ≤ α)
 lemma wernerState_posSemidef (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
     (hα_lo : -1 ≤ α) (hα_hi : α ≤ 1) :
     (wernerState d α).PosSemidef := by
-  have hd_pos : (0 : ℝ) < d := by positivity
+  have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
   have hden_pos : (0 : ℝ) < (d : ℝ) ^ 2 + α * (d : ℝ) := by nlinarith
   have hS_herm : (swapMatrix d).IsHermitian := swapMatrix_isHermitian d
   have hS_sq : swapMatrix d * swapMatrix d = 1 := swapMatrix_sq d
-  -- Write `I + α S = ((1 + α)/2) (I + S)ᴴ (I + S) + ((1 - α)/2) (I - S)ᴴ (I - S)`
-  -- Wait: `(I + S)ᴴ (I + S) = 2 (I + S)` and `(I - S)ᴴ (I - S) = 2 (I - S)`.
-  -- So `I + α S = ((1 + α)/4) (I + S)ᴴ (I + S) + ((1 - α)/4) (I - S)ᴴ (I - S)`.
   set P := (1 : Matrix (Fin d × Fin d) (Fin d × Fin d) ℂ) + swapMatrix d
   set Q := (1 : Matrix (Fin d × Fin d) (Fin d × Fin d) ℂ) - swapMatrix d
   have hP : Pᴴ * P = (2 : ℂ) • P := by
@@ -118,13 +117,12 @@ lemma wernerState_isNPT (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
     (hα_lo : -1 ≤ α) (hα_hi : α < -(1 : ℝ) / (d : ℝ)) :
     IsNPT (wernerState d α) := by
   intro hpsd
-  -- Evaluate `⟨u_d | ρ^Γ | u_d⟩ = d (1 + α d) / (d² + α d) < 0`
   let u : Fin d × Fin d → ℂ := fun (i, j) => if i = j then 1 else 0
   have hnonneg : 0 ≤ (star u ⬝ᵥ (partialTransposeB (wernerState d α)).mulVec u).re := by
     have h0 := hpsd.2 u
-    -- `hpsd.2 u` gives `0 ≤ star u ⬝ᵥ ...` in `ℂ` (via `RCLike` / `Complex.le_def` or `star_dotProduct`)
     exact (Complex.le_def.mp h0).1
-  have hd_pos : (0 : ℝ) < d := by positivity
+  have hd2 : (2 : ℝ) ≤ d := by exact_mod_cast hd
+  have hd_pos : (0 : ℝ) < d := by linarith
   have hden_pos : (0 : ℝ) < (d : ℝ) ^ 2 + α * (d : ℝ) := by nlinarith
   have h1ad_neg : 1 + α * (d : ℝ) < 0 := by
     have hmul := mul_lt_mul_of_pos_right hα_hi hd_pos
@@ -185,3 +183,5 @@ lemma wernerState_isNPT (d : ℕ) (hd : 2 ≤ d) (α : ℝ)
   linarith
 
 end Entanglement
+
+end

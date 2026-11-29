@@ -4,11 +4,11 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
 import Mathlib.Analysis.Complex.Basic
-import Mathlib.Data.Complex.Basic
+import Mathlib.Analysis.Complex.Order
+import Mathlib.Analysis.Real.Sqrt
 import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Fintype.Card
 import Mathlib.Data.Matrix.Basic
-import Mathlib.Data.Real.Sqrt
 import Mathlib.LinearAlgebra.Matrix.PosDef
 import Mathlib.LinearAlgebra.Matrix.Trace
 import Mathlib.LinearAlgebra.UnitaryGroup
@@ -21,7 +21,9 @@ This file defines all mathematical objects required to state the principal theor
 using only Lean core and Mathlib.
 -/
 
-open scoped Matrix BigOperators
+open scoped Matrix BigOperators ComplexOrder
+
+noncomputable section
 
 namespace Entanglement
 
@@ -125,3 +127,5 @@ def symContingencyMatrices (k : ℕ) : Finset (Matrix (Fin 4) (Fin 4) (Fin (k + 
   (contingencyMatrices k).filter (fun M => Mᵀ = M)
 
 end Entanglement
+
+end
