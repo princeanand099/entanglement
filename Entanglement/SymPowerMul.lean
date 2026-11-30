@@ -191,34 +191,59 @@ def permOfPair {m : ℕ} (f g : Fin m → Fin m) (h : isPermPair f g = true) : E
 def verifySingleHStep {k N : ℕ} (π : Fin N → Equiv.Perm (Fin (2 * k + 2)))
     (a b c : Fin N) (h0 h1 : Equiv.Perm (Fin k)) (L : ℕ) : Bool :=
   let dual := symDual k
-  let π1 := π a
-  let π2 := embedH k 1 h1 * π b * embedH k h0 1
-  let fwdList := (List.finRange (2 * k + 2)).map (wbComputeFwd dual π1 π2)
-  let bwdList := (List.finRange (2 * k + 2)).map (wbComputeBwd dual π1 π2)
-  let fwd : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => fwdList.getD m.1 ⟨0, by omega⟩
-  let bwd : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => bwdList.getD m.1 ⟨0, by omega⟩
-  if hperm : isPermPair fwd bwd = true then
-    let τ := permOfPair fwd bwd hperm
-    let loops := wbComputeLoops dual π1 π2
-    if hL : loops.length = L then
-      let loopRep : Fin L → Fin (2 * k + 2) := fun ℓ => loops[ℓ.1]'(by omega)
-      let label0List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (0, m)
-      let label1List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (1, m)
-      let label2List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (2, m)
-      let label : WBVert (2 * k + 2) → Fin (2 * k + 2 + L) := fun v =>
-        let r := if v.1 == 0 then label0List.getD v.2.1 ⟨0, by omega⟩
-                 else if v.1 == 1 then label1List.getD v.2.1 ⟨0, by omega⟩
-                 else label2List.getD v.2.1 ⟨0, by omega⟩
-        ⟨r.1, by have := r.2; omega⟩
-      if checkWBMul (2 * (2 * k + 2) + 2) dual π1 π2 τ label loopRep then
-        let ((p0, p1, q0, q1)) := computeDoubleCosetH k (π c) τ
-        if hp0 : isPermPair p0.1 p0.2 = true then
-          if hp1 : isPermPair p1.1 p1.2 = true then
-            if hq0 : isPermPair q0.1 q0.2 = true then
-              if hq1 : isPermPair q1.1 q1.2 = true then
-                let P := embedH k (permOfPair p0.1 p0.2 hp0) (permOfPair p1.1 p1.2 hp1)
-                let Q := embedH k (permOfPair q0.1 q0.2 hq0) (permOfPair q1.1 q1.2 hq1)
-                (List.finRange (2 * k + 2)).all fun m => (P * π c * Q) m == τ m
+  let π1raw := π a
+  let π2raw := embedH k 1 h1 * π b * embedH k h0 1
+  let πcraw := π c
+  let p1f := (List.finRange (2 * k + 2)).map (fun m => π1raw m)
+  let p1i := (List.finRange (2 * k + 2)).map (fun m => π1raw.symm m)
+  let p2f := (List.finRange (2 * k + 2)).map (fun m => π2raw m)
+  let p2i := (List.finRange (2 * k + 2)).map (fun m => π2raw.symm m)
+  let pcf := (List.finRange (2 * k + 2)).map (fun m => πcraw m)
+  let pci := (List.finRange (2 * k + 2)).map (fun m => πcraw.symm m)
+  let p1fFn : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => p1f.getD m.1 ⟨0, by omega⟩
+  let p1iFn : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => p1i.getD m.1 ⟨0, by omega⟩
+  let p2fFn : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => p2f.getD m.1 ⟨0, by omega⟩
+  let p2iFn : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => p2i.getD m.1 ⟨0, by omega⟩
+  let pcfFn : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => pcf.getD m.1 ⟨0, by omega⟩
+  let pciFn : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => pci.getD m.1 ⟨0, by omega⟩
+  if hp1raw : isPermPair p1fFn p1iFn = true then
+    if hp2raw : isPermPair p2fFn p2iFn = true then
+      if hpcraw : isPermPair pcfFn pciFn = true then
+        if (List.finRange (2 * k + 2)).all (fun m =>
+            p1fFn m == π1raw m && p2fFn m == π2raw m && pcfFn m == πcraw m) then
+          let π1 := permOfPair p1fFn p1iFn hp1raw
+          let π2 := permOfPair p2fFn p2iFn hp2raw
+          let πc := permOfPair pcfFn pciFn hpcraw
+          let fwdList := (List.finRange (2 * k + 2)).map (wbComputeFwd dual π1 π2)
+          let bwdList := (List.finRange (2 * k + 2)).map (wbComputeBwd dual π1 π2)
+          let fwd : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => fwdList.getD m.1 ⟨0, by omega⟩
+          let bwd : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => bwdList.getD m.1 ⟨0, by omega⟩
+          if hperm : isPermPair fwd bwd = true then
+            let τ := permOfPair fwd bwd hperm
+            let loops := wbComputeLoops dual π1 π2
+            if hL : loops.length = L then
+              let loopRep : Fin L → Fin (2 * k + 2) := fun ℓ => loops[ℓ.1]'(by omega)
+              let label0List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (0, m)
+              let label1List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (1, m)
+              let label2List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (2, m)
+              let label : WBVert (2 * k + 2) → Fin (2 * k + 2 + L) := fun v =>
+                let r := if v.1 == 0 then label0List.getD v.2.1 ⟨0, by omega⟩
+                         else if v.1 == 1 then label1List.getD v.2.1 ⟨0, by omega⟩
+                         else label2List.getD v.2.1 ⟨0, by omega⟩
+                ⟨r.1, by have := r.2; omega⟩
+              if checkWBMul (2 * (2 * k + 2) + 2) dual π1 π2 τ label loopRep then
+                let ((p0, p1, q0, q1)) := computeDoubleCosetH k πc τ
+                if hp0 : isPermPair p0.1 p0.2 = true then
+                  if hp1 : isPermPair p1.1 p1.2 = true then
+                    if hq0 : isPermPair q0.1 q0.2 = true then
+                      if hq1 : isPermPair q1.1 q1.2 = true then
+                        let P := embedH k (permOfPair p0.1 p0.2 hp0) (permOfPair p1.1 p1.2 hp1)
+                        let Q := embedH k (permOfPair q0.1 q0.2 hq0) (permOfPair q1.1 q1.2 hq1)
+                        (List.finRange (2 * k + 2)).all fun m => (P * πc * Q) m == τ m
+                      else false
+                    else false
+                  else false
+                else false
               else false
             else false
           else false
@@ -238,14 +263,19 @@ lemma symProj_wbOp_mul_of_verifySingleHStep {k d N : ℕ}
   rw [wbOp_embedH_mul_any k d h0 h1 (π b)]
   unfold verifySingleHStep at h
   dsimp only at h
-  split_ifs at h with hperm hL hchk hp0 hp1 hq0 hq1
+  split_ifs at h with hp1raw hp2raw hpcraw heq hperm hL hchk hp0 hp1 hq0 hq1
+  simp only [List.all_eq_true, List.mem_finRange, true_implies, Bool.and_eq_true, beq_iff_eq] at heq
+  have hπ1 : permOfPair _ _ hp1raw = π a := Equiv.ext fun m => by have hm := heq m; tauto
+  have hπ2 : permOfPair _ _ hp2raw = embedH k 1 h1 * π b * embedH k h0 1 := Equiv.ext fun m => by have hm := heq m; tauto
+  have hπc : permOfPair _ _ hpcraw = π c := Equiv.ext fun m => by have hm := heq m; tauto
   have hmul := wbOp_mul_of_checkWBMul (d := d) _ _ _ _ _ _ _ hchk
+  rw [hπ1, hπ2] at hmul
   rw [hmul, Matrix.mul_smul, Matrix.smul_mul]
   congr 1
   simp only [List.all_eq_true, List.mem_finRange, true_implies, beq_iff_eq] at h
   have hτ_eq : embedH k (permOfPair _ _ hp0) (permOfPair _ _ hp1) * π c *
-      embedH k (permOfPair _ _ hq0) (permOfPair _ _ hq1) = permOfPair _ _ hperm :=
-    Equiv.ext h
+      embedH k (permOfPair _ _ hq0) (permOfPair _ _ hq1) = permOfPair _ _ hperm := by
+    rw [← hπc]; exact Equiv.ext h
   rw [← hτ_eq]
   exact symProj_wbOp_double_coset k d _ _ _ _ (π c)
 
