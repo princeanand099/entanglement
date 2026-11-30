@@ -737,25 +737,31 @@ def verifyCanonRow3 (a : Fin 92) : Bool :=
 
 def ptSwap3WitArr : Array Nat := #[882, 660, 660, 0, 456, 0, 0, 672, 672, 0, 0, 456, 0, 0, 672, 672, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 866, 866, 651, 90, 518, 518, 956, 956, 75, 735, 735, 90, 518, 518, 956, 956, 75, 735, 735, 168, 146, 146, 602, 602, 602, 602, 147, 147, 147, 147, 819, 819, 0, 0, 0, 0, 436, 868, 868, 0, 0, 0, 0, 436, 868, 868, 120, 120, 126, 126, 126, 126, 112, 556, 556, 556, 556, 994, 994, 0, 0, 0, 0, 0, 0, 0]
 
+private lemma ptSwap3_scale_ok (a : Fin 92) : scale3 a = scale3 (ptSwap3 a) := by
+  revert a; decide
+
+set_option maxHeartbeats 4000000 in
+private lemma ptSwap3_dc_ok (a : Fin 92) :
+    checkDoubleCosetWitNat 3 6 s3FwdPack
+      (conjSwap01Pack 3 (repFwd3Pack.getD a.1 0))
+      (repFwd3Pack.getD (ptSwap3 a).1 0)
+      (ptSwap3WitArr.getD a.1 0) = true := by
+  revert a; decide
+
+set_option maxHeartbeats 1000000 in
 lemma T3_ptSwap (a : Fin 92) :
     (partialTransposeIn ((T3 a).submatrix (eKFin 3 5) (eKFin 3 5))).submatrix
       (swapInEquiv 3 5) (swapInEquiv 3 5) =
     (T3 (ptSwap3 a)).submatrix (eKFin 3 5) (eKFin 3 5) := by
-  have hsc : scale3 a = scale3 (ptSwap3 a) := by revert a; decide
-  have hdc : checkDoubleCosetWitNat 3 6 s3FwdPack
-      (conjSwap01Pack 3 (repFwd3Pack.getD a.1 0))
-      (repFwd3Pack.getD (ptSwap3 a).1 0)
-      (ptSwap3WitArr.getD a.1 0) = true := by
-    revert a; decide
   simp only [T3]
-  rw [partialTransposeIn_conj_symOp, hsc]
+  rw [partialTransposeIn_conj_symOp, ptSwap3_scale_ok a]
   congr 1
   exact symOp_eq_of_checkDoubleCosetWitNat (by omega) (scale3 (ptSwap3 a)) s3Perm s3FwdPack s3FwdPack_eq
     (swap01Perm 3 * repPerm3 a * swap01Perm 3) (repPerm3 (ptSwap3 a))
     (conjSwap01Pack 3 (repFwd3Pack.getD a.1 0)) (repFwd3Pack.getD (ptSwap3 a).1 0)
     (ptSwap3WitArr.getD a.1 0)
     (conjSwap01Pack_eq (by omega) (repPerm3 a) (repFwd3Pack.getD a.1 0) (repFwd3Pack_eq a))
-    (repFwd3Pack_eq (ptSwap3 a)) hdc
+    (repFwd3Pack_eq (ptSwap3 a)) (ptSwap3_dc_ok a)
 
 end LowDimK3
 

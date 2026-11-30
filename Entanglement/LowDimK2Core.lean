@@ -334,25 +334,31 @@ lemma repBwd2Pack_eq (a : Fin 58) (x : Fin 6) :
 
 def ptSwap2WitArr : Array Nat := #[0, 8, 8, 0, 2, 0, 0, 10, 10, 0, 0, 2, 0, 0, 10, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 9, 9, 0, 0, 0, 0, 1, 9, 9, 4, 4, 6, 6, 6, 6, 5, 5, 5, 5, 15, 15, 0, 0, 0, 0, 0, 0, 0]
 
+private lemma ptSwap2_scale_ok (a : Fin 58) : scale2 a = scale2 (ptSwap2 a) := by
+  revert a; decide
+
+set_option maxHeartbeats 2000000 in
+private lemma ptSwap2_dc_ok (a : Fin 58) :
+    checkDoubleCosetWitNat 2 2 s2FwdPack
+      (conjSwap01Pack 2 (repFwd2Pack.getD a.1 0))
+      (repFwd2Pack.getD (ptSwap2 a).1 0)
+      (ptSwap2WitArr.getD a.1 0) = true := by
+  revert a; decide
+
+set_option maxHeartbeats 1000000 in
 lemma T2_ptSwap (d : ℕ) (a : Fin 58) :
     (partialTransposeIn ((T2 d a).submatrix (eKFin 2 d) (eKFin 2 d))).submatrix
       (swapInEquiv 2 d) (swapInEquiv 2 d) =
     (T2 d (ptSwap2 a)).submatrix (eKFin 2 d) (eKFin 2 d) := by
-  have hsc : scale2 a = scale2 (ptSwap2 a) := by revert a; decide
-  have hdc : checkDoubleCosetWitNat 2 2 s2FwdPack
-      (conjSwap01Pack 2 (repFwd2Pack.getD a.1 0))
-      (repFwd2Pack.getD (ptSwap2 a).1 0)
-      (ptSwap2WitArr.getD a.1 0) = true := by
-    revert a; decide
   simp only [T2]
-  rw [partialTransposeIn_conj_symOp, hsc]
+  rw [partialTransposeIn_conj_symOp, ptSwap2_scale_ok a]
   congr 1
   exact symOp_eq_of_checkDoubleCosetWitNat (by omega) (scale2 (ptSwap2 a)) h2Perm s2FwdPack s2FwdPack_eq
     (swap01Perm 2 * repPerm2 a * swap01Perm 2) (repPerm2 (ptSwap2 a))
     (conjSwap01Pack 2 (repFwd2Pack.getD a.1 0)) (repFwd2Pack.getD (ptSwap2 a).1 0)
     (ptSwap2WitArr.getD a.1 0)
     (conjSwap01Pack_eq (by omega) (repPerm2 a) (repFwd2Pack.getD a.1 0) (repFwd2Pack_eq a))
-    (repFwd2Pack_eq (ptSwap2 a)) hdc
+    (repFwd2Pack_eq (ptSwap2 a)) (ptSwap2_dc_ok a)
 
 def verifyRow2 (a : Fin 58) : Bool :=
   (List.finRange 58).all fun b =>
