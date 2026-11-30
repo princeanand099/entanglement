@@ -496,6 +496,9 @@ def wbComputeLoopsFast {n : ℕ} (fuel : ℕ) (dual : Fin n → Bool) (π σ : E
     | Sum.inr minM => some minM
   raw.eraseDups
 
+def wbComputeLoopsFastL {n : ℕ} (fuel L : ℕ) (dual : Fin n → Bool) (π σ : Equiv.Perm (Fin n)) : List (Fin n) :=
+  if L == 0 then [] else wbComputeLoopsFast fuel dual π σ
+
 def wbComputeLabelFast {n : ℕ} (fuel : ℕ) (dual : Fin n → Bool) (π σ : Equiv.Perm (Fin n))
     (bwd : Fin n → Fin n) (loops : List (Fin n)) (v : WBVert n) : Fin (n + loops.length) :=
   if v.1 == 0 then
@@ -552,8 +555,7 @@ def verifySingleHStepFast {k M N : ℕ} (sPerm : Fin M → Equiv.Perm (Fin k))
         | none => false
         | some p1 =>
           let τ' := embedH k (sPerm p0) (sPerm p1) * πc * embedH k (sPerm q0) (sPerm q1)
-          let loops : List (Fin (2 * k + 2)) :=
-            if L == 0 then [] else wbComputeLoopsFast fuel dual π1 π2
+          let loops : List (Fin (2 * k + 2)) := wbComputeLoopsFastL fuel L dual π1 π2
           if hL : loops.length = L then
             let loopRep : Fin L → Fin (2 * k + 2) := fun ℓ => loops[ℓ.1]'(by omega)
             let label : WBVert (2 * k + 2) → Fin (2 * k + 2 + L) := fun v =>
