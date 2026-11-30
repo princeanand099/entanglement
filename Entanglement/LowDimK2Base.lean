@@ -278,6 +278,7 @@ lemma T2_adj (d : ℕ) (a : Fin 58) : (T2 d a)ᴴ = T2 d (adj2 a) := by
   simp only [T2, symOp_conjTranspose, hsc]
   exact symOp_eq_of_checkDoubleCosetEq (scale2 (adj2 a)) (repPerm2 a)⁻¹ (repPerm2 (adj2 a)) hdc
 
+set_option maxHeartbeats 1000000 in
 lemma T2_ptSwap (d : ℕ) (a : Fin 58) :
     (partialTransposeIn ((T2 d a).submatrix (eKFin 2 d) (eKFin 2 d))).submatrix
       (swapInEquiv 2 d) (swapInEquiv 2 d) =
@@ -300,29 +301,22 @@ def h2Equiv : Equiv.Perm (Fin 2) × Equiv.Perm (Fin 2) ≃ Fin 4 where
   invFun i := (h2Perm ⟨i.1 / 2, by omega⟩, h2Perm ⟨i.1 % 2, by omega⟩)
   left_inv p := by
     rcases p with ⟨p0, p1⟩
-    ext x
-    · fin_cases x
-      · by_cases h : p0 0 = 0 <;> simp [h, h2Perm]
-        have := p0 0; fin_cases this <;> simp_all
-      · by_cases h : p0 0 = 0
-        · simp [h, h2Perm]
-          have hne : p0 1 ≠ 0 := fun h1 => by have := p0.injective (h1.trans h.symm); contradiction
-          have := p0 1; fin_cases this <;> simp_all
-        · simp [h, h2Perm]
-          have h0 : p0 0 = 1 := by have := p0 0; fin_cases this <;> simp_all
-          have hne : p0 1 ≠ 1 := fun h1 => by have := p0.injective (h1.trans h0.symm); contradiction
-          have := p0 1; fin_cases this <;> simp_all
-    · fin_cases x
-      · by_cases h : p1 0 = 0 <;> simp [h, h2Perm]
-        have := p1 0; fin_cases this <;> simp_all
-      · by_cases h : p1 0 = 0
-        · simp [h, h2Perm]
-          have hne : p1 1 ≠ 0 := fun h1 => by have := p1.injective (h1.trans h.symm); contradiction
-          have := p1 1; fin_cases this <;> simp_all
-        · simp [h, h2Perm]
-          have h0 : p1 0 = 1 := by have := p1 0; fin_cases this <;> simp_all
-          have hne : p1 1 ≠ 1 := fun h1 => by have := p1.injective (h1.trans h0.symm); contradiction
-          have := p1 1; fin_cases this <;> simp_all
+    have hperm2 : ∀ (q : Equiv.Perm (Fin 2)), h2Perm ⟨if q 0 = 0 then 0 else 1, by split_ifs <;> omega⟩ = q := by
+      intro q
+      ext x
+      have hne : q 0 ≠ q 1 := fun h => by have := q.injective h; omega
+      generalize h0 : q 0 = a0
+      generalize h1 : q 1 = a1
+      fin_cases a0 <;> fin_cases a1 <;> fin_cases x <;> simp_all [h2Perm]
+    apply Prod.ext
+    · have hdiv : ((if p0 0 = 0 then 0 else 2) + (if p1 0 = 0 then 0 else 1)) / 2 =
+          (if p0 0 = 0 then 0 else 1) := by split_ifs <;> omega
+      simp only [hdiv]
+      exact hperm2 p0
+    · have hmod : ((if p0 0 = 0 then 0 else 2) + (if p1 0 = 0 then 0 else 1)) % 2 =
+          (if p1 0 = 0 then 0 else 1) := by split_ifs <;> omega
+      simp only [hmod]
+      exact hperm2 p1
   right_inv i := by fin_cases i <;> decide
 
 def hOut2 (a b : Fin 58) (h : Fin 4) : Fin 58 × ℕ :=
@@ -340,19 +334,48 @@ def verifyRow2 (a : Fin 58) : Bool :=
       let p := h2Equiv.symm h
       verifySingleHStep repPerm2 a b res.1 p.1 p.2 res.2
 
-private lemma verifyRow2_0 : ∀ a : Fin 15, verifyRow2 ⟨a.1, by omega⟩ = true := by decide
-private lemma verifyRow2_1 : ∀ a : Fin 15, verifyRow2 ⟨a.1 + 15, by omega⟩ = true := by decide
-private lemma verifyRow2_2 : ∀ a : Fin 15, verifyRow2 ⟨a.1 + 30, by omega⟩ = true := by decide
-private lemma verifyRow2_3 : ∀ a : Fin 13, verifyRow2 ⟨a.1 + 45, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_0 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 0, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_1 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 6, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_2 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 12, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_3 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 18, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_4 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 24, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_5 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 30, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_6 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 36, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_7 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 42, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_8 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 48, by omega⟩ = true := by decide
+set_option maxHeartbeats 2000000 in
+private lemma verifyRow2_9 : ∀ a : Fin 4, verifyRow2 ⟨a.1 + 54, by omega⟩ = true := by decide
 
 lemma verifyRow2_all (a : Fin 58) : verifyRow2 a = true := by
-  by_cases h1 : a.1 < 15
-  · exact verifyRow2_0 ⟨a.1, h1⟩
-  · by_cases h2 : a.1 < 30
-    · simpa [Nat.sub_add_cancel (by omega : 15 ≤ a.1)] using verifyRow2_1 ⟨a.1 - 15, by omega⟩
-    · by_cases h3 : a.1 < 45
-      · simpa [Nat.sub_add_cancel (by omega : 30 ≤ a.1)] using verifyRow2_2 ⟨a.1 - 30, by omega⟩
-      · simpa [Nat.sub_add_cancel (by omega : 45 ≤ a.1)] using verifyRow2_3 ⟨a.1 - 45, by omega⟩
+  if h0 : a.1 < 6 then
+    simpa [Nat.sub_add_cancel (by omega : 0 ≤ a.1)] using verifyRow2_0 ⟨a.1 - 0, by omega⟩
+  else if h1 : a.1 < 12 then
+    simpa [Nat.sub_add_cancel (by omega : 6 ≤ a.1)] using verifyRow2_1 ⟨a.1 - 6, by omega⟩
+  else if h2 : a.1 < 18 then
+    simpa [Nat.sub_add_cancel (by omega : 12 ≤ a.1)] using verifyRow2_2 ⟨a.1 - 12, by omega⟩
+  else if h3 : a.1 < 24 then
+    simpa [Nat.sub_add_cancel (by omega : 18 ≤ a.1)] using verifyRow2_3 ⟨a.1 - 18, by omega⟩
+  else if h4 : a.1 < 30 then
+    simpa [Nat.sub_add_cancel (by omega : 24 ≤ a.1)] using verifyRow2_4 ⟨a.1 - 24, by omega⟩
+  else if h5 : a.1 < 36 then
+    simpa [Nat.sub_add_cancel (by omega : 30 ≤ a.1)] using verifyRow2_5 ⟨a.1 - 30, by omega⟩
+  else if h6 : a.1 < 42 then
+    simpa [Nat.sub_add_cancel (by omega : 36 ≤ a.1)] using verifyRow2_6 ⟨a.1 - 36, by omega⟩
+  else if h7 : a.1 < 48 then
+    simpa [Nat.sub_add_cancel (by omega : 42 ≤ a.1)] using verifyRow2_7 ⟨a.1 - 42, by omega⟩
+  else if h8 : a.1 < 54 then
+    simpa [Nat.sub_add_cancel (by omega : 48 ≤ a.1)] using verifyRow2_8 ⟨a.1 - 48, by omega⟩
+  else
+    simpa [Nat.sub_add_cancel (by omega : 54 ≤ a.1)] using verifyRow2_9 ⟨a.1 - 54, by omega⟩
 
 /-- Parametric integer multiplication table for `k = 2` (with `intScale = 1 / 16`). -/
 def mulTable2 (d : ℕ) (a b : Fin 58) : List (Fin 58 × ℤ) :=
@@ -378,7 +401,8 @@ lemma T2_mul (d : ℕ) (a b : Fin 58) :
       have hsc_dvd : ∀ x : Fin 58, scale2Arr.getD x.1 1 ∣ 4 := by decide
       intro i
       exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (hsc_dvd (hOut2 a b i).1) _) _
-    simp only [mulTable2, List.finRange, Fin.sum_univ_four, List.map_cons, List.map_nil,
+    have hfr4 : List.finRange 4 = [0, 1, 2, 3] := by decide
+    simp only [mulTable2, hfr4, Fin.sum_univ_four, List.map_cons, List.map_nil,
       List.foldr_cons, List.foldr_nil, Nat.factorial_two, Nat.cast_ofNat, scale2]
     have hterm : ∀ i : Fin 4,
         ((scale2Arr.getD a.1 1 : ℚ) * (scale2Arr.getD b.1 1 : ℚ) / (2 * 2)) *
@@ -394,7 +418,9 @@ lemma T2_mul (d : ℕ) (a b : Fin 58) :
             scale2Arr.getD (hOut2 a b i).1.1 1 : ℕ) : ℚ) =
             (4 * (scale2Arr.getD a.1 1 : ℚ) * (scale2Arr.getD b.1 1 : ℚ) * (d : ℚ) ^ (hOut2 a b i).2) /
             (scale2Arr.getD (hOut2 a b i).1.1 1 : ℚ) := by
-          rw [Nat.cast_div hdvd (by exact_mod_cast scale2_ne_zero (hOut2 a b i).1)]
+          have hne : scale2Arr.getD (hOut2 a b i).1.1 1 ≠ 0 := by
+            have h0 := scale2_ne_zero (hOut2 a b i).1; simp only [scale2, Nat.cast_eq_zero] at h0; exact h0
+          rw [Nat.cast_div hdvd (by exact_mod_cast hne)]
           push_cast; ring
         rw [Int.cast_natCast, hcast]; ring
       · simp [hEq]
