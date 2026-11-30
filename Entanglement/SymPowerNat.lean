@@ -750,6 +750,118 @@ lemma symOp_mul_of_hListNat {k d M N : ℕ} (hk : k ≤ 3)
   have hc := congr_arg (fun q : ℚ => (q : ℂ)) (hcoeff c)
   simpa only [Rat.cast_mul, Rat.cast_sum, apply_ite (fun q : ℚ => (q : ℂ)), Rat.cast_zero] using hc
 
+def checkDoubleCosetEqNat (k M : ℕ) (sFwd : Array ℕ) (p1f p2f : ℕ) : Bool :=
+  let n := 2 * k + 2
+  match findRange M (fun i =>
+    let si := sFwd.getD i 0
+    allRange k (fun m => symBlockNat k (pGet3 p2f (pGet3 si m)) == symBlockNat k (pGet3 p1f m))) with
+  | none => false
+  | some q0 =>
+    match findRange M (fun i =>
+      let si := sFwd.getD i 0
+      allRange k (fun m => symBlockNat k (pGet3 p2f (k + pGet3 si m)) == symBlockNat k (pGet3 p1f (k + m)))) with
+    | none => false
+    | some q1 =>
+      let sq0f := sFwd.getD q0 0
+      let sq1f := sFwd.getD q1 0
+      let pcq := pPack3 n (fun m => pGet3 p2f (embedHNat k sq0f sq1f m))
+      match findRange M (fun i =>
+        let si := sFwd.getD i 0
+        allRange n (fun m =>
+          let y := pGet3 pcq m
+          if y < k then pGet3 si y == pGet3 p1f m else true)) with
+      | none => false
+      | some p0 =>
+        match findRange M (fun i =>
+          let si := sFwd.getD i 0
+          allRange n (fun m =>
+            let y := pGet3 pcq m
+            if k ≤ y ∧ y < 2 * k then k + pGet3 si (y - k) == pGet3 p1f m else true)) with
+        | none => false
+        | some p1 =>
+          let sp0f := sFwd.getD p0 0
+          let sp1f := sFwd.getD p1 0
+          allRange n (fun m => embedHNat k sp0f sp1f (pGet3 pcq m) == pGet3 p1f m)
+
+def conjSwap01Pack (k : ℕ) (pf : ℕ) : ℕ :=
+  pPack3 (2 * k + 2) (fun i =>
+    if hi : i < 2 * k + 2 then
+      let y := pGet3 pf (swap01Perm k ⟨i, hi⟩).1
+      if hy : y < 2 * k + 2 then (swap01Perm k ⟨y, hy⟩).1 else 0
+    else 0)
+
+lemma symOp_eq_of_checkDoubleCosetEqNat {k d M : ℕ} (hk : k ≤ 3) (s : ℚ)
+    (sPerm : Fin M → Equiv.Perm (Fin k)) (sFwd : Array ℕ)
+    (hsf : ∀ i : Fin M, ∀ x : Fin k, pGet3 (sFwd.getD i.1 0) x.1 = (sPerm i x).1)
+    (π1 π2 : Equiv.Perm (Fin (2 * k + 2))) (p1f p2f : ℕ)
+    (hf1 : ∀ x : Fin (2 * k + 2), pGet3 p1f x.1 = (π1 x).1)
+    (hf2 : ∀ x : Fin (2 * k + 2), pGet3 p2f x.1 = (π2 x).1)
+    (h : checkDoubleCosetEqNat k M sFwd p1f p2f = true) :
+    symOp k d s π1 = symOp k d s π2 := by
+  unfold checkDoubleCosetEqNat at h
+  dsimp only at h
+  split at h
+  · exact absurd h (by decide)
+  · rename_i q0 hq0
+    have hq0_lt : q0 < M := findRange_lt M _ q0 hq0
+    split at h
+    · exact absurd h (by decide)
+    · rename_i q1 hq1
+      have hq1_lt : q1 < M := findRange_lt M _ q1 hq1
+      split at h
+      · exact absurd h (by decide)
+      · rename_i p0 hp0
+        have hp0_lt : p0 < M := findRange_lt M _ p0 hp0
+        split at h
+        · exact absurd h (by decide)
+        · rename_i p1 hp1
+          have hp1_lt : p1 < M := findRange_lt M _ p1 hp1
+          rw [allRange_eq_true] at h
+          let q0f : Fin M := ⟨q0, hq0_lt⟩
+          let q1f : Fin M := ⟨q1, hq1_lt⟩
+          let p0f : Fin M := ⟨p0, hp0_lt⟩
+          let p1f' : Fin M := ⟨p1, hp1_lt⟩
+          have hEq : embedH k (sPerm p0f) (sPerm p1f') * π2 * embedH k (sPerm q0f) (sPerm q1f) = π1 := by
+            ext x
+            have hx := h x.1 x.2
+            rw [beq_iff_eq] at hx
+            have hpcq_eq : ∀ y : Fin (2 * k + 2),
+                pGet3 p2f (embedHNat k (sFwd.getD q0 0) (sFwd.getD q1 0) y.1) =
+                ((π2 * embedH k (sPerm q0f) (sPerm q1f)) y).1 := by
+              intro y
+              rw [embedHNat_eq _ _ (sPerm q0f) (sPerm q1f) (hsf q0f) (hsf q1f) y]
+              exact hf2 (embedH k (sPerm q0f) (sPerm q1f) y)
+            rw [pGet3_pPack3 (2 * k + 2) _ (fun i hi => by
+              rw [hpcq_eq ⟨i, hi⟩]; have := ((π2 * embedH k (sPerm q0f) (sPerm q1f)) ⟨i, hi⟩).2; omega) x.1 x.2] at hx
+            rw [hpcq_eq x, embedHNat_eq _ _ (sPerm p0f) (sPerm p1f') (hsf p0f) (hsf p1f')
+              ((π2 * embedH k (sPerm q0f) (sPerm q1f)) x), hf1 x] at hx
+            exact hx
+          simp only [symOp]
+          rw [← hEq, symProj_wbOp_double_coset]
+
+lemma conjSwap01Pack_eq {k : ℕ} (hk : k ≤ 3) (π : Equiv.Perm (Fin (2 * k + 2))) (pf : ℕ)
+    (hf : ∀ x : Fin (2 * k + 2), pGet3 pf x.1 = (π x).1) (x : Fin (2 * k + 2)) :
+    pGet3 (conjSwap01Pack k pf) x.1 = ((swap01Perm k * π * swap01Perm k) x).1 := by
+  have hfn : ∀ i (hi : i < 2 * k + 2),
+      (if hi' : i < 2 * k + 2 then
+        let y := pGet3 pf (swap01Perm k ⟨i, hi'⟩).1
+        if hy : y < 2 * k + 2 then (swap01Perm k ⟨y, hy⟩).1 else 0
+      else 0) = ((swap01Perm k * π * swap01Perm k) ⟨i, hi⟩).1 := by
+    intro i hi
+    simp only [hi, ↓reduceDIte]
+    have hy_eq : pGet3 pf (swap01Perm k ⟨i, hi⟩).1 = (π (swap01Perm k ⟨i, hi⟩)).1 :=
+      hf (swap01Perm k ⟨i, hi⟩)
+    have hy_lt : pGet3 pf (swap01Perm k ⟨i, hi⟩).1 < 2 * k + 2 := by
+      rw [hy_eq]; exact (π (swap01Perm k ⟨i, hi⟩)).2
+    simp only [hy_lt, ↓reduceDIte]
+    have hfin : (⟨pGet3 pf (swap01Perm k ⟨i, hi⟩).1, hy_lt⟩ : Fin (2 * k + 2)) =
+        π (swap01Perm k ⟨i, hi⟩) := Fin.ext hy_eq
+    rw [hfin]; rfl
+  simp only [conjSwap01Pack]
+  rw [pGet3_pPack3 (2 * k + 2) _ (fun i hi => by
+    rw [hfn i hi]; have := ((swap01Perm k * π * swap01Perm k) ⟨i, hi⟩).2; omega) x.1 x.2]
+  exact hfn x.1 x.2
+
 end SymPower
 
 end Entanglement

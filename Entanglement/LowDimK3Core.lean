@@ -484,7 +484,7 @@ def s3Equiv : Equiv.Perm (Fin 3) ≃ Fin 6 where
     have h02 : p 0 ≠ p 2 := fun h => by have := p.injective h; omega
     have h12 : p 1 ≠ p 2 := fun h => by have := p.injective h; omega
     have hidx : ∀ (i : Fin 6), s3Idx p = i → s3Perm i 0 = p 0 → s3Perm i 1 = p 1 → s3Perm i 2 = p 2 → s3Perm (s3Idx p) = p := by
-      intro i hi h0 h1 h2; rw [hi]; ext x; fin_cases x <;> assumption
+      intro i hi h0 h1 h2; rw [hi]; ext x; fin_cases x; · exact congr_arg Fin.val h0; · exact congr_arg Fin.val h1; · exact congr_arg Fin.val h2
     generalize hp0 : p 0 = a0
     generalize hp1 : p 1 = a1
     generalize hp2 : p 2 = a2
@@ -585,18 +585,6 @@ lemma T3_adj (a : Fin 92) : (T3 a)ᴴ = T3 (adj3 a) := by
   simp only [T3, symOp_conjTranspose, hsc]
   exact symOp3_eq_of_checkDoubleCosetEq (scale3 (adj3 a)) (repPerm3 a)⁻¹ (repPerm3 (adj3 a)) hdc
 
-set_option maxHeartbeats 2000000 in
-lemma T3_ptSwap (a : Fin 92) :
-    (partialTransposeIn ((T3 a).submatrix (eKFin 3 5) (eKFin 3 5))).submatrix
-      (swapInEquiv 3 5) (swapInEquiv 3 5) =
-    (T3 (ptSwap3 a)).submatrix (eKFin 3 5) (eKFin 3 5) := by
-  have hsc : scale3 a = scale3 (ptSwap3 a) := by revert a; decide
-  have hdc : checkDoubleCosetEq3 (swap01Perm 3 * repPerm3 a * swap01Perm 3) (repPerm3 (ptSwap3 a)) = true := by
-    revert a; decide
-  simp only [T3]
-  rw [partialTransposeIn_conj_symOp, hsc]
-  congr 1
-  exact symOp3_eq_of_checkDoubleCosetEq (scale3 (ptSwap3 a)) _ _ hdc
 
 /-! ### Stabilizer Verification & On-The-Fly Orbit Representatives -/
 
@@ -724,6 +712,24 @@ def verifyCanonRow3 (a : Fin 92) : Bool :=
         (lhs : ℤ) == rhs
       okReps && okPart && okSum
     else true
+
+lemma T3_ptSwap (a : Fin 92) :
+    (partialTransposeIn ((T3 a).submatrix (eKFin 3 5) (eKFin 3 5))).submatrix
+      (swapInEquiv 3 5) (swapInEquiv 3 5) =
+    (T3 (ptSwap3 a)).submatrix (eKFin 3 5) (eKFin 3 5) := by
+  have hsc : scale3 a = scale3 (ptSwap3 a) := by revert a; decide
+  have hdc : checkDoubleCosetEqNat 3 6 s3FwdPack
+      (conjSwap01Pack 3 (repFwd3Pack.getD a.1 0))
+      (repFwd3Pack.getD (ptSwap3 a).1 0) = true := by
+    revert a; decide
+  simp only [T3]
+  rw [partialTransposeIn_conj_symOp, hsc]
+  congr 1
+  exact symOp_eq_of_checkDoubleCosetEqNat (by omega) (scale3 (ptSwap3 a)) s3Perm s3FwdPack s3FwdPack_eq
+    (swap01Perm 3 * repPerm3 a * swap01Perm 3) (repPerm3 (ptSwap3 a))
+    (conjSwap01Pack 3 (repFwd3Pack.getD a.1 0)) (repFwd3Pack.getD (ptSwap3 a).1 0)
+    (conjSwap01Pack_eq (by omega) (repPerm3 a) (repFwd3Pack.getD a.1 0) (repFwd3Pack_eq a))
+    (repFwd3Pack_eq (ptSwap3 a)) hdc
 
 end LowDimK3
 

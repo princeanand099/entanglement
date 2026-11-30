@@ -278,18 +278,6 @@ lemma T2_adj (d : ℕ) (a : Fin 58) : (T2 d a)ᴴ = T2 d (adj2 a) := by
   simp only [T2, symOp_conjTranspose, hsc]
   exact symOp_eq_of_checkDoubleCosetEq (scale2 (adj2 a)) (repPerm2 a)⁻¹ (repPerm2 (adj2 a)) hdc
 
-set_option maxHeartbeats 1000000 in
-lemma T2_ptSwap (d : ℕ) (a : Fin 58) :
-    (partialTransposeIn ((T2 d a).submatrix (eKFin 2 d) (eKFin 2 d))).submatrix
-      (swapInEquiv 2 d) (swapInEquiv 2 d) =
-    (T2 d (ptSwap2 a)).submatrix (eKFin 2 d) (eKFin 2 d) := by
-  have hsc : scale2 a = scale2 (ptSwap2 a) := by revert a; decide
-  have hdc : checkDoubleCosetEq (swap01Perm 2 * repPerm2 a * swap01Perm 2) (repPerm2 (ptSwap2 a)) = true := by
-    revert a; decide
-  simp only [T2]
-  rw [partialTransposeIn_conj_symOp, hsc]
-  congr 1
-  exact symOp_eq_of_checkDoubleCosetEq (scale2 (ptSwap2 a)) _ _ hdc
 
 /-- Enumeration of the 4 elements of `H = S_2 × S_2`. -/
 def h2Perm : Fin 2 → Equiv.Perm (Fin 2)
@@ -343,6 +331,24 @@ lemma repFwd2Pack_eq (a : Fin 58) (x : Fin 6) :
 
 lemma repBwd2Pack_eq (a : Fin 58) (x : Fin 6) :
     pGet3 (repBwd2Pack.getD a.1 0) x.1 = ((repPerm2 a)⁻¹ x).1 := by revert a x; decide
+
+lemma T2_ptSwap (d : ℕ) (a : Fin 58) :
+    (partialTransposeIn ((T2 d a).submatrix (eKFin 2 d) (eKFin 2 d))).submatrix
+      (swapInEquiv 2 d) (swapInEquiv 2 d) =
+    (T2 d (ptSwap2 a)).submatrix (eKFin 2 d) (eKFin 2 d) := by
+  have hsc : scale2 a = scale2 (ptSwap2 a) := by revert a; decide
+  have hdc : checkDoubleCosetEqNat 2 2 s2FwdPack
+      (conjSwap01Pack 2 (repFwd2Pack.getD a.1 0))
+      (repFwd2Pack.getD (ptSwap2 a).1 0) = true := by
+    revert a; decide
+  simp only [T2]
+  rw [partialTransposeIn_conj_symOp, hsc]
+  congr 1
+  exact symOp_eq_of_checkDoubleCosetEqNat (by omega) (scale2 (ptSwap2 a)) h2Perm s2FwdPack s2FwdPack_eq
+    (swap01Perm 2 * repPerm2 a * swap01Perm 2) (repPerm2 (ptSwap2 a))
+    (conjSwap01Pack 2 (repFwd2Pack.getD a.1 0)) (repFwd2Pack.getD (ptSwap2 a).1 0)
+    (conjSwap01Pack_eq (by omega) (repPerm2 a) (repFwd2Pack.getD a.1 0) (repFwd2Pack_eq a))
+    (repFwd2Pack_eq (ptSwap2 a)) hdc
 
 def verifyRow2 (a : Fin 58) : Bool :=
   (List.finRange 58).all fun b =>
@@ -422,9 +428,20 @@ lemma T2_mul (d : ℕ) (a b : Fin 58) :
       have hsc_dvd : ∀ x : Fin 58, scale2Arr.getD x.1 1 ∣ 4 := by decide
       intro i
       exact dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (hsc_dvd (hOut2 a b i).1) _) _
+    have hfold : ∀ (l : List (Fin 58 × ℤ)),
+        l.foldr (fun (p : Fin 58 × ℤ) (acc : ℚ) => if p.1 = c then (p.2 : ℚ) + acc else acc) 0 =
+        (l.map fun p => if p.1 = c then (p.2 : ℚ) else 0).sum := by
+      intro l
+      induction l with
+      | nil => simp
+      | cons p r ih =>
+        simp only [List.foldr_cons, List.map_cons, List.sum_cons, ih]
+        split_ifs <;> ring
+    rw [hfold]
     have hfr4 : List.finRange 4 = [0, 1, 2, 3] := by decide
-    simp only [mulTable2, hfr4, Fin.sum_univ_four, List.map_cons, List.map_nil,
-      List.foldr_cons, List.foldr_nil, Nat.factorial_two, Nat.cast_ofNat, scale2]
+    simp only [mulTable2, hfr4, Fin.sum_univ_four, List.map_map, Function.comp_def,
+      List.map_cons, List.map_nil, List.sum_cons, List.sum_nil,
+      Nat.factorial_two, Nat.cast_ofNat, scale2]
     have hterm : ∀ i : Fin 4,
         ((scale2Arr.getD a.1 1 : ℚ) * (scale2Arr.getD b.1 1 : ℚ) / (2 * 2)) *
           (if (hOut2 a b i).1 = c then ((d : ℚ) ^ (hOut2 a b i).2) / (scale2Arr.getD c.1 1 : ℚ) else 0) =
@@ -439,13 +456,13 @@ lemma T2_mul (d : ℕ) (a b : Fin 58) :
             scale2Arr.getD (hOut2 a b i).1.1 1 : ℕ) : ℚ) =
             (4 * (scale2Arr.getD a.1 1 : ℚ) * (scale2Arr.getD b.1 1 : ℚ) * (d : ℚ) ^ (hOut2 a b i).2) /
             (scale2Arr.getD (hOut2 a b i).1.1 1 : ℚ) := by
-          have hne : scale2Arr.getD (hOut2 a b i).1.1 1 ≠ 0 := by
-            have h0 := scale2_ne_zero (hOut2 a b i).1; simp only [scale2, Nat.cast_eq_zero] at h0; exact h0
+          have hne : scale2Arr.getD (hOut2 a b i).1.1 1 ≠ 0 :=
+            Nat.cast_ne_zero.mp (scale2_ne_zero (hOut2 a b i).1)
           rw [Nat.cast_div hdvd (by exact_mod_cast hne)]
           push_cast; ring
         rw [Int.cast_natCast, hcast]; ring
       · simp [hEq]
-    simp only [mul_add, ← hterm]; ring
+    simp only [mul_add, mul_zero, add_zero, ← hterm]; ring
 
 lemma T2_canonical_4 (d : ℕ) :
     symOp 2 d 1 1 = T2 d ⟨57, by omega⟩ ∧
