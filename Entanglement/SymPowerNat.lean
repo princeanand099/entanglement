@@ -856,6 +856,47 @@ lemma conjSwap01Pack_eq {k : ℕ} (hk : k ≤ 3) (π : Equiv.Perm (Fin (2 * k + 
     rw [hfn i hi]; have := ((swap01Perm k * π * swap01Perm k) ⟨i, hi⟩).2; omega) x.1 x.2]
   exact hfn x.1 x.2
 
+def checkDoubleCosetWitNat (k M : ℕ) (sFwd : Array ℕ) (p1f p2f wit : ℕ) : Bool :=
+  let n := 2 * k + 2
+  let p1 := wit % M
+  let r1 := wit / M
+  let p0 := r1 % M
+  let r2 := r1 / M
+  let q1 := r2 % M
+  let q0 := (r2 / M) % M
+  let sp0 := sFwd.getD p0 0
+  let sp1 := sFwd.getD p1 0
+  let sq0 := sFwd.getD q0 0
+  let sq1 := sFwd.getD q1 0
+  allRange n (fun m => embedHNat k sp0 sp1 (pGet3 p2f (embedHNat k sq0 sq1 m)) == pGet3 p1f m)
+
+lemma symOp_eq_of_checkDoubleCosetWitNat {k d M : ℕ} (hM : 0 < M) (s : ℚ)
+    (sPerm : Fin M → Equiv.Perm (Fin k)) (sFwd : Array ℕ)
+    (hsf : ∀ i : Fin M, ∀ x : Fin k, pGet3 (sFwd.getD i.1 0) x.1 = (sPerm i x).1)
+    (π1 π2 : Equiv.Perm (Fin (2 * k + 2))) (p1f p2f wit : ℕ)
+    (hf1 : ∀ x : Fin (2 * k + 2), pGet3 p1f x.1 = (π1 x).1)
+    (hf2 : ∀ x : Fin (2 * k + 2), pGet3 p2f x.1 = (π2 x).1)
+    (h : checkDoubleCosetWitNat k M sFwd p1f p2f wit = true) :
+    symOp k d s π1 = symOp k d s π2 := by
+  unfold checkDoubleCosetWitNat at h
+  rw [allRange_eq_true] at h
+  let p1f' : Fin M := ⟨wit % M, Nat.mod_lt _ hM⟩
+  let p0f : Fin M := ⟨(wit / M) % M, Nat.mod_lt _ hM⟩
+  let q1f : Fin M := ⟨((wit / M) / M) % M, Nat.mod_lt _ hM⟩
+  let q0f : Fin M := ⟨(((wit / M) / M) / M) % M, Nat.mod_lt _ hM⟩
+  have hEq : embedH k (sPerm p0f) (sPerm p1f') * π2 * embedH k (sPerm q0f) (sPerm q1f) = π1 := by
+    ext x
+    have hx := h x.1 x.2
+    rw [beq_iff_eq] at hx
+    rw [embedHNat_eq _ _ (sPerm q0f) (sPerm q1f) (hsf q0f) (hsf q1f) x] at hx
+    rw [hf2 (embedH k (sPerm q0f) (sPerm q1f) x)] at hx
+    rw [embedHNat_eq _ _ (sPerm p0f) (sPerm p1f') (hsf p0f) (hsf p1f')
+      (π2 (embedH k (sPerm q0f) (sPerm q1f) x))] at hx
+    rw [hf1 x] at hx
+    exact hx
+  simp only [symOp]
+  rw [← hEq, symProj_wbOp_double_coset]
+
 end SymPower
 
 end Entanglement
