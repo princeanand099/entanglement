@@ -298,8 +298,8 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
         have hdvd : scale3Arr.getD c.1 1 ∣
             (36 * scale3Arr.getD a.1 1 * scale3Arr.getD b.1 1 * 5 ^ (unpackRep3 code).2.2.1) :=
           dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (hsc_dvd c) _) _) _
-        have hne : scale3Arr.getD c.1 1 ≠ 0 := by
-          have h0 := scale3_ne_zero c; simp only [scale3, Nat.cast_eq_zero] at h0; exact h0
+        have hne : scale3Arr.getD c.1 1 ≠ 0 :=
+          Nat.cast_ne_zero.mp (scale3_ne_zero c)
         rw [Nat.cast_div hdvd (by exact_mod_cast hne)]
         simp only [scale3]; push_cast; ring
       · have hbeq : ((unpackRep3 code).2.1 == c) = false := beq_false_of_ne hEq
