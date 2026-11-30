@@ -421,10 +421,13 @@ lemma wbWalkReachesFastAux_imp_aux {n : ℕ} (dual : Fin n → Bool) (π σ : Eq
     intro use2 u target h
     simp only [wbWalkReachesFastAux] at h
     simp only [wbWalkReachesAux, Bool.or_eq_true]
-    split_ifs at h with heq hout
+    by_cases heq : (u == target) = true
     · exact Or.inl heq
-    · exact absurd h (by decide)
-    · exact Or.inr (ih (!use2) _ target h)
+    · rw [if_neg heq] at h
+      by_cases hout : (u.1 != 2) = true
+      · rw [if_pos hout] at h; exact absurd h (by decide)
+      · rw [if_neg hout] at h
+        exact Or.inr (ih (!use2) _ target h)
 
 lemma wbWalkFromFast_imp_reaches {n : ℕ} (dual : Fin n → Bool) (π σ : Equiv.Perm (Fin n))
     (fuel : ℕ) (use2 : Bool) (u target : WBVert n)
@@ -433,9 +436,10 @@ lemma wbWalkFromFast_imp_reaches {n : ℕ} (dual : Fin n → Bool) (π σ : Equi
   have haux : wbWalkReachesAux dual π σ (fuel + 1) use2 u target = true := by
     unfold wbWalkFromFast at h
     simp only [wbWalkReachesAux, Bool.or_eq_true]
-    split_ifs at h with heq
+    by_cases heq : (u == target) = true
     · exact Or.inl heq
-    · exact Or.inr (wbWalkReachesFastAux_imp_aux dual π σ fuel (!use2) _ target h)
+    · rw [if_neg heq] at h
+      exact Or.inr (wbWalkReachesFastAux_imp_aux dual π σ fuel (!use2) _ target h)
   unfold wbWalkReaches
   cases use2 <;> simp [haux]
 
@@ -577,8 +581,7 @@ lemma symProj_wbOp_mul_of_verifySingleHStepFast {k d M N : ℕ}
       · exact absurd h (by decide)
       · split at h
         · exact absurd h (by decide)
-        · dsimp only at h
-          split at h
+        · split at h
           · have hmul := wbOp_mul_of_checkWBMulFast (d := d) _ _ _ _ _ _ _ h
             rw [hmul, Matrix.mul_smul, Matrix.smul_mul]
             congr 1
