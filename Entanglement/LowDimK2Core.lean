@@ -345,20 +345,29 @@ private lemma ptSwap2_dc_ok (a : Fin 58) :
       (ptSwap2WitArr.getD a.1 0) = true := by
   revert a; decide
 
-set_option maxHeartbeats 1000000 in
 lemma T2_ptSwap (d : ℕ) (a : Fin 58) :
     (partialTransposeIn ((T2 d a).submatrix (eKFin 2 d) (eKFin 2 d))).submatrix
       (swapInEquiv 2 d) (swapInEquiv 2 d) =
     (T2 d (ptSwap2 a)).submatrix (eKFin 2 d) (eKFin 2 d) := by
-  simp only [T2]
-  rw [partialTransposeIn_conj_symOp, ptSwap2_scale_ok a]
-  congr 1
-  exact symOp_eq_of_checkDoubleCosetWitNat (by omega) (scale2 (ptSwap2 a)) h2Perm s2FwdPack s2FwdPack_eq
-    (swap01Perm 2 * repPerm2 a * swap01Perm 2) (repPerm2 (ptSwap2 a))
-    (conjSwap01Pack 2 (repFwd2Pack.getD a.1 0)) (repFwd2Pack.getD (ptSwap2 a).1 0)
-    (ptSwap2WitArr.getD a.1 0)
-    (conjSwap01Pack_eq (by omega) (repPerm2 a) (repFwd2Pack.getD a.1 0) (repFwd2Pack_eq a))
-    (repFwd2Pack_eq (ptSwap2 a)) (ptSwap2_dc_ok a)
+  have h1 : (partialTransposeIn ((symOp 2 d (scale2 a) (repPerm2 a)).submatrix
+        (eKFin 2 d) (eKFin 2 d))).submatrix (swapInEquiv 2 d) (swapInEquiv 2 d) =
+      (symOp 2 d (scale2 a) (swap01Perm 2 * repPerm2 a * swap01Perm 2)).submatrix
+        (eKFin 2 d) (eKFin 2 d) :=
+    partialTransposeIn_conj_symOp 2 d (scale2 a) (repPerm2 a)
+  have h2 : symOp 2 d (scale2 (ptSwap2 a)) (swap01Perm 2 * repPerm2 a * swap01Perm 2) =
+      symOp 2 d (scale2 (ptSwap2 a)) (repPerm2 (ptSwap2 a)) :=
+    symOp_eq_of_checkDoubleCosetWitNat (k := 2) (d := d) (M := 2) (Nat.zero_lt_succ 1)
+      (scale2 (ptSwap2 a)) h2Perm s2FwdPack s2FwdPack_eq
+      (swap01Perm 2 * repPerm2 a * swap01Perm 2) (repPerm2 (ptSwap2 a))
+      (conjSwap01Pack 2 (repFwd2Pack.getD a.1 0)) (repFwd2Pack.getD (ptSwap2 a).1 0)
+      (ptSwap2WitArr.getD a.1 0)
+      (conjSwap01Pack_eq (k := 2) (by omega) (repPerm2 a) (repFwd2Pack.getD a.1 0) (repFwd2Pack_eq a))
+      (repFwd2Pack_eq (ptSwap2 a)) (ptSwap2_dc_ok a)
+  have h3 : symOp 2 d (scale2 a) (swap01Perm 2 * repPerm2 a * swap01Perm 2) =
+      symOp 2 d (scale2 (ptSwap2 a)) (repPerm2 (ptSwap2 a)) :=
+    (congrArg (fun s => symOp 2 d s (swap01Perm 2 * repPerm2 a * swap01Perm 2)) (ptSwap2_scale_ok a)).trans h2
+  exact h1.trans (congrArg (fun (M : Matrix (Fin (2 * 2 + 2) → Fin d) (Fin (2 * 2 + 2) → Fin d) ℂ) =>
+    M.submatrix (eKFin 2 d) (eKFin 2 d)) h3)
 
 def verifyRow2 (a : Fin 58) : Bool :=
   (List.finRange 58).all fun b =>

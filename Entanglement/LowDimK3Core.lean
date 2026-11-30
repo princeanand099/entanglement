@@ -748,20 +748,29 @@ private lemma ptSwap3_dc_ok (a : Fin 92) :
       (ptSwap3WitArr.getD a.1 0) = true := by
   revert a; decide
 
-set_option maxHeartbeats 1000000 in
 lemma T3_ptSwap (a : Fin 92) :
     (partialTransposeIn ((T3 a).submatrix (eKFin 3 5) (eKFin 3 5))).submatrix
       (swapInEquiv 3 5) (swapInEquiv 3 5) =
     (T3 (ptSwap3 a)).submatrix (eKFin 3 5) (eKFin 3 5) := by
-  simp only [T3]
-  rw [partialTransposeIn_conj_symOp, ptSwap3_scale_ok a]
-  congr 1
-  exact symOp_eq_of_checkDoubleCosetWitNat (by omega) (scale3 (ptSwap3 a)) s3Perm s3FwdPack s3FwdPack_eq
-    (swap01Perm 3 * repPerm3 a * swap01Perm 3) (repPerm3 (ptSwap3 a))
-    (conjSwap01Pack 3 (repFwd3Pack.getD a.1 0)) (repFwd3Pack.getD (ptSwap3 a).1 0)
-    (ptSwap3WitArr.getD a.1 0)
-    (conjSwap01Pack_eq (by omega) (repPerm3 a) (repFwd3Pack.getD a.1 0) (repFwd3Pack_eq a))
-    (repFwd3Pack_eq (ptSwap3 a)) (ptSwap3_dc_ok a)
+  have h1 : (partialTransposeIn ((symOp 3 5 (scale3 a) (repPerm3 a)).submatrix
+        (eKFin 3 5) (eKFin 3 5))).submatrix (swapInEquiv 3 5) (swapInEquiv 3 5) =
+      (symOp 3 5 (scale3 a) (swap01Perm 3 * repPerm3 a * swap01Perm 3)).submatrix
+        (eKFin 3 5) (eKFin 3 5) :=
+    partialTransposeIn_conj_symOp 3 5 (scale3 a) (repPerm3 a)
+  have h2 : symOp 3 5 (scale3 (ptSwap3 a)) (swap01Perm 3 * repPerm3 a * swap01Perm 3) =
+      symOp 3 5 (scale3 (ptSwap3 a)) (repPerm3 (ptSwap3 a)) :=
+    symOp_eq_of_checkDoubleCosetWitNat (k := 3) (d := 5) (M := 6) (Nat.zero_lt_succ 5)
+      (scale3 (ptSwap3 a)) s3Perm s3FwdPack s3FwdPack_eq
+      (swap01Perm 3 * repPerm3 a * swap01Perm 3) (repPerm3 (ptSwap3 a))
+      (conjSwap01Pack 3 (repFwd3Pack.getD a.1 0)) (repFwd3Pack.getD (ptSwap3 a).1 0)
+      (ptSwap3WitArr.getD a.1 0)
+      (conjSwap01Pack_eq (k := 3) (by omega) (repPerm3 a) (repFwd3Pack.getD a.1 0) (repFwd3Pack_eq a))
+      (repFwd3Pack_eq (ptSwap3 a)) (ptSwap3_dc_ok a)
+  have h3 : symOp 3 5 (scale3 a) (swap01Perm 3 * repPerm3 a * swap01Perm 3) =
+      symOp 3 5 (scale3 (ptSwap3 a)) (repPerm3 (ptSwap3 a)) :=
+    (congrArg (fun s => symOp 3 5 s (swap01Perm 3 * repPerm3 a * swap01Perm 3)) (ptSwap3_scale_ok a)).trans h2
+  exact h1.trans (congrArg (fun (M : Matrix (Fin (2 * 3 + 2) → Fin 5) (Fin (2 * 3 + 2) → Fin 5) ℂ) =>
+    M.submatrix (eKFin 3 5) (eKFin 3 5)) h3)
 
 end LowDimK3
 
