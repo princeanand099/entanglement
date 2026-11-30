@@ -47,7 +47,7 @@ private lemma testBit_foldl_lor {α : Type*} (l : List α) (f : α → ℕ) (ini
   induction l generalizing init with
   | nil => simp
   | cons x xs ih =>
-    simp only [List.foldl_cons, List.any_cons, ih, Nat.testBit_lor, Bool.or_assoc]
+    simp only [List.foldl_cons, List.any_cons, ih, Nat.testBit_or, Bool.or_assoc]
 
 private lemma testBit_orbitMask3 (a b : Fin 92) (hRep h : Fin 36)
     (hb : (orbitMask3 a b hRep).testBit h.1 = true) :
@@ -82,12 +82,12 @@ private lemma checkOrbitMasks3_disjoint (a b : Fin 92) (acc : ℕ) (l : List ℕ
     rcases hchk with ⟨⟨hdisj, _⟩, hrest⟩
     have htb : (acc &&& orbitMask3 a b (unpackRep3 code).1).testBit h.1 = false := by
       rw [hdisj, Nat.testBit_zero]
-    rw [Nat.testBit_land, hacc, Bool.true_and] at htb
+    rw [Nat.testBit_and, hacc, Bool.true_and] at htb
     intro c' hc'
     rcases List.mem_cons.mp hc' with rfl | hmem
     · exact htb
     · apply ih (acc ||| orbitMask3 a b (unpackRep3 code).1) hrest
-      · rw [Nat.testBit_lor, hacc, Bool.true_or]
+      · rw [Nat.testBit_or, hacc, Bool.true_or]
       · exact hmem
 
 private lemma checkOrbitMasks3_mult (a b : Fin 92) (acc : ℕ) (l : List ℕ)
@@ -130,12 +130,12 @@ private lemma checkOrbitMasks3_find_and_sum (a b : Fin 92) (acc : ℕ) (l : List
           intro y hy
           rcases List.mem_map.mp hy with ⟨c', hc', rfl⟩
           have hdisj' := checkOrbitMasks3_disjoint a b (acc ||| orbitMask3 a b (unpackRep3 code).1) rest hrest h
-            (by rw [Nat.testBit_lor, hm, Bool.or_true]) c' hc'
+            (by rw [Nat.testBit_or, hm, Bool.or_true]) c' hc'
           simp [hdisj']
         rw [hzero, add_zero]
     | false =>
       have hacc' : (acc ||| orbitMask3 a b (unpackRep3 code).1).testBit h.1 = false := by
-        rw [Nat.testBit_lor, hacc, hm]; rfl
+        rw [Nat.testBit_or, hacc, hm]; rfl
       rcases ih (acc ||| orbitMask3 a b (unpackRep3 code).1) hrest hacc' with ⟨code0, hmem, hbit, hfind, hsum⟩
       refine ⟨code0, List.mem_cons_of_mem _ hmem, hbit, ?_, ?_⟩
       · simp [List.find?_cons, hm, hfind]

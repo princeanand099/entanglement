@@ -69,11 +69,11 @@ private lemma testBit_pPack3_ge (n : ℕ) (f : ℕ → ℕ) (j : ℕ) (hj : 3 * 
   induction n with
   | zero => simp [pPack3]
   | succ n ih =>
-    simp only [pPack3, Nat.testBit_lor, Bool.or_eq_false_iff]
+    simp only [pPack3, Nat.testBit_or, Bool.or_eq_false_iff]
     refine ⟨ih (by omega), ?_⟩
     rw [Nat.testBit_shiftLeft]
     by_cases hge : 3 * n ≤ j
-    · simp only [decide_eq_true hge, Bool.true_and, Nat.testBit_land]
+    · simp only [decide_eq_true hge, Bool.true_and, Nat.testBit_and]
       have h7 : (7 : ℕ).testBit (j - 3 * n) = false := by
         apply Nat.testBit_lt_two_pow
         have h3 : 3 ≤ j - 3 * n := by omega
@@ -91,19 +91,19 @@ lemma pGet3_pPack3 (n : ℕ) (f : ℕ → ℕ) (hb : ∀ i < n, f i < 8) (i : �
     intro b
     by_cases hb3 : b < 3
     · have h7b : (7 : ℕ).testBit b = true := by match b with | 0 | 1 | 2 => decide | _ + 3 => omega
-      simp only [pGet3, Nat.testBit_land, Nat.testBit_shiftRight, pPack3, Nat.testBit_lor,
+      simp only [pGet3, Nat.testBit_and, Nat.testBit_shiftRight, pPack3, Nat.testBit_or,
         Nat.testBit_shiftLeft, h7b, Bool.and_true]
       by_cases hin : i = n
       · subst hin
         have h0 : (pPack3 i f).testBit (3 * i + b) = false := testBit_pPack3_ge i f _ (by omega)
         have hge : 3 * i ≤ 3 * i + b := by omega
         have hsub : 3 * i + b - 3 * i = b := by omega
-        simp [h0, hge, hsub, Nat.testBit_land, h7b]
+        simp [h0, hge, hsub, Nat.testBit_and, h7b]
       · have hilt : i < n := by omega
         have hlt : ¬ (3 * n ≤ 3 * i + b) := by omega
         simp only [decide_eq_false hlt, Bool.false_and, Bool.or_false]
         have hih := congr_arg (fun x => x.testBit b) (ih (fun j hj => hb j (by omega)) hilt)
-        simpa [pGet3, Nat.testBit_land, Nat.testBit_shiftRight, h7b] using hih
+        simpa [pGet3, Nat.testBit_and, Nat.testBit_shiftRight, h7b] using hih
     · have h7b : (7 : ℕ).testBit b = false := by
         apply Nat.testBit_lt_two_pow
         have hpow : 2 ^ 3 ≤ 2 ^ b := Nat.pow_le_pow_right (by omega) (by omega)
@@ -113,7 +113,7 @@ lemma pGet3_pPack3 (n : ℕ) (f : ℕ → ℕ) (hb : ∀ i < n, f i < 8) (i : �
         have hfi : f i < 8 := hb i hi
         have hpow : 2 ^ 3 ≤ 2 ^ b := Nat.pow_le_pow_right (by omega) (by omega)
         omega
-      simp [pGet3, Nat.testBit_land, h7b, hfb]
+      simp [pGet3, Nat.testBit_and, h7b, hfb]
 
 def symDualNat (k x : ℕ) : Bool := decide (k ≤ x) && decide (x < 2 * k)
 
@@ -134,7 +134,6 @@ lemma embedHNat_eq {k : ℕ} (p0 p1 : ℕ) (q0 q1 : Equiv.Perm (Fin k))
     (x : Fin (2 * k + 2)) :
     embedHNat k p0 p1 x.1 = (embedH k q0 q1 x).1 := by
   unfold embedHNat embedH
-  dsimp only
   split_ifs with hx0 hx1
   · exact h0 ⟨x.1, hx0⟩
   · simp only [h1 ⟨x.1 - k, by omega⟩]
@@ -252,15 +251,8 @@ def wbWalkFromNat (k p1f p1b p2f p2b fuel : ℕ) (use2 : Bool) (ut um tt tm : �
 private lemma wbVert_beq_nat {n : ℕ} (u target : WBVert n) :
     ((u.1.1 == target.1.1) && (u.2.1 == target.2.1)) = (u == target) := by
   rcases u with ⟨ut, um⟩; rcases target with ⟨tt, tm⟩
-  by_cases h1 : ut = tt <;> by_cases h2 : um = tm
-  · subst h1; subst h2; simp
-  · subst h1
-    have h2v : um.1 ≠ tm.1 := fun h => h2 (Fin.ext h)
-    simp [h2, h2v]
-  · have h1v : ut.1 ≠ tt.1 := fun h => h1 (Fin.ext h)
-    simp [h1, h1v]
-  · have h1v : ut.1 ≠ tt.1 := fun h => h1 (Fin.ext h)
-    simp [h1, h1v]
+  apply Bool.eq_iff_iff.mpr
+  simp [Fin.ext_iff]
 
 lemma wbWalkReachesNat_imp {k : ℕ} (p1f p1b p2f p2b : ℕ)
     (π1 π2 : Equiv.Perm (Fin (2 * k + 2)))
@@ -284,7 +276,7 @@ lemma wbWalkReachesNat_imp {k : ℕ} (p1f p1b p2f p2b : ℕ)
     · simp [heq]
     · rw [if_neg heq] at h ⊢
       have hne2 : (u.1.1 != 2) = (u.1 != (2 : Fin 3)) := by
-        rcases u with ⟨ut, um⟩; fin_cases ut <;> decide
+        rcases u with ⟨ut, _⟩; revert ut; decide
       rw [hne2] at h
       by_cases hout : (u.1 != (2 : Fin 3)) = true
       · rw [if_pos hout] at h; exact absurd h (by decide)
@@ -431,24 +423,28 @@ lemma wbOp_mul_of_checkWBMulNat {d k L : ℕ} (fuel p1f p1b p2f p2b pcf pcb midL
       have hlv : (label (2, m)).1 = pGet4 midLbls m.1 := by
         simp [label, lblOf]
       simp only [wbCanonVert, hlv]
-      split_ifs with hlt
-      · simp only [wbAOut, ← symDualNat_eq k ⟨pGet4 midLbls m.1, hlt⟩]
+      by_cases hlt : pGet4 midLbls m.1 < 2 * k + 2
+      · simp only [hlt, ↓reduceIte, wbAOut, ← symDualNat_eq k ⟨pGet4 midLbls m.1, hlt⟩]
         cases symDualNat k (pGet4 midLbls m.1) <;> rfl
-      · rfl
+      · simp only [hlt, ↓reduceIte]; rfl
     rcases hm with hwf | hwt
     · have hfast : wbWalkFromFast (symDual k) π1 π2 fuel false (2, m)
           (wbCanonVert (symDual k) loopRep (label (2, m))) = true := by
         apply wbWalkFromNat_imp p1f p1b p2f p2b π1 π2 hf1 hb1 hf2 hb2 fuel false (2, m)
         have h1' := congr_arg Prod.fst hcanon
         have h2' := congr_arg Prod.snd hcanon
-        simpa [← h1', ← h2'] using hwf
+        dsimp only at h1' h2'
+        rw [← h1', ← h2']
+        exact hwf
       exact wbWalkFromFast_imp_reaches (symDual k) π1 π2 fuel false _ _ hfast
     · have hfast : wbWalkFromFast (symDual k) π1 π2 fuel true (2, m)
           (wbCanonVert (symDual k) loopRep (label (2, m))) = true := by
         apply wbWalkFromNat_imp p1f p1b p2f p2b π1 π2 hf1 hb1 hf2 hb2 fuel true (2, m)
         have h1' := congr_arg Prod.fst hcanon
         have h2' := congr_arg Prod.snd hcanon
-        simpa [← h1', ← h2'] using hwt
+        dsimp only at h1' h2'
+        rw [← h1', ← h2']
+        exact hwt
       exact wbWalkFromFast_imp_reaches (symDual k) π1 π2 fuel true _ _ hfast
 
 def computeMidWitnessNat (k L fuel p1f p1b p2f p2b pcb : ℕ) : Bool × ℕ × ℕ :=
