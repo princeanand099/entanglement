@@ -133,7 +133,7 @@ lemma embedHNat_eq {k : ℕ} (p0 p1 : ℕ) (q0 q1 : Equiv.Perm (Fin k))
     (h1 : ∀ x : Fin k, pGet3 p1 x.1 = (q1 x).1)
     (x : Fin (2 * k + 2)) :
     embedHNat k p0 p1 x.1 = (embedH k q0 q1 x).1 := by
-  unfold embedHNat embedH
+  simp only [embedHNat, embedH, Equiv.coe_fn_mk]
   split_ifs with hx0 hx1
   · exact h0 ⟨x.1, hx0⟩
   · simp only [h1 ⟨x.1 - k, by omega⟩]
@@ -275,9 +275,8 @@ lemma wbWalkReachesNat_imp {k : ℕ} (p1f p1b p2f p2b : ℕ)
     by_cases heq : (u == target) = true
     · simp [heq]
     · rw [if_neg heq] at h ⊢
-      have hne2 : (u.1.1 != 2) = (u.1 != (2 : Fin 3)) := by
-        rcases u with ⟨ut, _⟩; revert ut; decide
-      rw [hne2] at h
+      have hne2 : ∀ t : Fin 3, (t.1 != 2) = (t != (2 : Fin 3)) := by decide
+      rw [hne2 u.1] at h
       by_cases hout : (u.1 != (2 : Fin 3)) = true
       · rw [if_pos hout] at h; exact absurd h (by decide)
       · rw [if_neg hout] at h ⊢
