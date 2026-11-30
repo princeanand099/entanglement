@@ -627,6 +627,19 @@ def canonRepsRaw3 (a b : Fin 92) : Array Nat :=
   else if a.1 < 50 then (canonReps3Part1.getD (a.1 - 25) #[]).getD b.1 #[]
   else (canonReps3Part2.getD (a.1 - 50) #[]).getD b.1 #[]
 
+def pow2Arr36 : Array Nat := #[
+  1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048,
+  4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608,
+  16777216, 33554432, 67108864, 134217728, 268435456, 536870912, 1073741824, 2147483648,
+  4294967296, 8589934592, 17179869184, 34359738368
+]
+
+def getBit36 (m i : Nat) : Bool := (m / pow2Arr36.getD i 1) % 2 == 1
+
+def setBit36 (m i : Nat) : Nat :=
+  let p := pow2Arr36.getD i 1
+  if (m / p) % 2 == 0 then m + p else m
+
 def orbitMask3 (a b : Fin 92) (hRep : Fin 36) : Nat :=
   let h0 : Fin 6 := ⟨hRep.1 / 6, by omega⟩
   let h1 : Fin 6 := ⟨hRep.1 % 6, by omega⟩
@@ -634,23 +647,31 @@ def orbitMask3 (a b : Fin 92) (hRep : Fin 36) : Nat :=
     let (r0, r1, _, _) := unpackQuad rc
     let hr0 := s3Mul h0 r0
     let rh1 := s3Mul r1 h1
-    acc ||| (lStab3Arr.getD b.1 #[]).toList.foldl (fun acc2 lc =>
+    (lStab3Arr.getD b.1 #[]).toList.foldl (fun acc2 lc =>
       let (l0, l1, _, _) := unpackQuad lc
       let t := (s3Mul l0 hr0).1 * 6 + (s3Mul rh1 l1).1
-      acc2 ||| (1 <<< t)) 0) 0
+      setBit36 acc2 t) acc) 0
 
-def popcount36 (m : Nat) : Nat :=
-  (List.finRange 36).countP (fun h => m.testBit h.1)
+def checkDisjAndCount36Aux (acc m : Nat) : Nat → Nat → Bool
+  | 0, cnt => cnt == 0
+  | n + 1, cnt =>
+    let p := pow2Arr36.getD n 1
+    let bm := (m / p) % 2
+    if bm == 1 then
+      if (acc / p) % 2 == 1 then false
+      else if cnt == 0 then false
+      else checkDisjAndCount36Aux acc m n (cnt - 1)
+    else checkDisjAndCount36Aux acc m n cnt
 
 def checkOrbitMasks3 (a b : Fin 92) (acc : Nat) : List Nat → Bool
   | [] => acc == 68719476735
   | code :: rest =>
     let (hRep, _, _, mult) := unpackRep3 code
     let m := orbitMask3 a b hRep
-    (acc &&& m == 0) && (popcount36 m == mult) && checkOrbitMasks3 a b (acc ||| m) rest
+    checkDisjAndCount36Aux acc m 36 mult && checkOrbitMasks3 a b (acc + m) rest
 
 def orbitRepCode3 (a b : Fin 92) (h : Fin 36) : Nat :=
-  ((canonRepsRaw3 a b).toList.find? (fun code => (orbitMask3 a b (unpackRep3 code).1).testBit h.1)).getD 0
+  ((canonRepsRaw3 a b).toList.find? (fun code => getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1)).getD 0
 
 def orbitOut3 (a b : Fin 92) (h : Fin 36) : Fin 92 × ℕ :=
   let (_, c, L, _) := unpackRep3 (orbitRepCode3 a b h)
@@ -713,6 +734,19 @@ lemma repFwd3Pack_eq (a : Fin 92) (x : Fin 8) :
 lemma repBwd3Pack_eq (a : Fin 92) (x : Fin 8) :
     pGet3 (repBwd3Pack.getD a.1 0) x.1 = ((repPerm3 a)⁻¹ x).1 := by revert a x; decide
 
+def accumLhs3 (sa sb : ℕ) (reps : List ℕ) : Array ℕ :=
+  reps.foldl (fun arr code =>
+    let (_, c0, L0, m0) := unpackRep3 code
+    let sc := scale3Arr.getD c0.1 1
+    let v := m0 * ((36 * sa * sb * (5 ^ L0)) / sc)
+    arr.setIfInBounds c0.1 (arr.getD c0.1 0 + v)) (Array.replicate 92 0)
+
+def accumRhs3 (muls : List ℕ) : Array ℕ :=
+  muls.foldl (fun arr code =>
+    let c0 := code % 92
+    let v := code / 92
+    arr.setIfInBounds c0 (arr.getD c0 0 + v)) (Array.replicate 92 0)
+
 def verifyCanonRow3 (a : Fin 92) : Bool :=
   let sa := scale3Arr.getD a.1 1
   (List.finRange 92).all fun b =>
@@ -723,15 +757,9 @@ def verifyCanonRow3 (a : Fin 92) : Bool :=
         verifySingleHStepNat 3 6 s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
           a.1 b.1 c.1 (hRep.1 / 6) (hRep.1 % 6) L
       let okPart := checkOrbitMasks3 a b 0 (canonRepsRaw3 a b).toList
-      let okSum := (List.finRange 92).all fun c =>
-        let sc := scale3Arr.getD c.1 1
-        let lhs : ℕ := (canonRepsRaw3 a b).toList.foldl (fun acc code =>
-          let (_, c0, L0, m0) := unpackRep3 code
-          if c0 == c then acc + m0 * ((36 * sa * sb * (5 ^ L0)) / sc) else acc) 0
-        let rhs : ℤ := (mulRawCanon3 a b).toList.foldr (fun code acc =>
-          let p := unpackMul3 code
-          if p.1 == c then p.2 + acc else acc) 0
-        (lhs : ℤ) == rhs
+      let lhsArr := accumLhs3 sa sb (canonRepsRaw3 a b).toList
+      let rhsArr := accumRhs3 (mulRawCanon3 a b).toList
+      let okSum := allRange 92 (fun c => lhsArr.getD c 0 == rhsArr.getD c 0)
       okReps && okPart && okSum
     else true
 
