@@ -37,16 +37,13 @@ private lemma verifyCanonRow3_all (a : Fin 92) : verifyCanonRow3 a = true := by
     have heq : (⟨a.1 - 43 + 43, by omega⟩ : Fin 92) = a := Fin.ext (by omega)
     rw [heq] at h; exact h
 
-private lemma pow2Arr36_eq (i : Fin 36) : pow2Arr36.getD i.1 1 = 2 ^ i.1 := by
-  revert i; decide
-
 private lemma getBit36_eq_true (m : ℕ) (i : Fin 36) :
     getBit36 m i.1 = true ↔ (m / 2 ^ i.1) % 2 = 1 := by
-  simp only [getBit36, pow2Arr36_eq i, beq_iff_eq]
+  simp only [getBit36, beq_iff_eq]
 
 private lemma getBit36_eq_false (m : ℕ) (i : Fin 36) :
     getBit36 m i.1 = false ↔ (m / 2 ^ i.1) % 2 = 0 := by
-  simp only [getBit36, pow2Arr36_eq i, beq_eq_false_iff_ne]
+  simp only [getBit36, beq_eq_false_iff_ne]
   omega
 
 private lemma div_two_pow_mod_two_add_pow (m t i : ℕ) (h0 : (m / 2 ^ t) % 2 = 0) :
@@ -101,7 +98,6 @@ private lemma div_two_pow_mod_two_add_pow (m t i : ℕ) (h0 : (m / 2 ^ t) % 2 = 
 private lemma getBit36_setBit36 (m : ℕ) (t i : Fin 36) :
     getBit36 (setBit36 m t.1) i.1 = (getBit36 m i.1 || decide (t = i)) := by
   unfold setBit36
-  rw [pow2Arr36_eq t]
   by_cases h0 : (m / 2 ^ t.1) % 2 = 0
   · simp only [h0, beq_self_eq_true, ↓reduceIte]
     cases hbi : getBit36 m i.1 with
@@ -130,7 +126,6 @@ private lemma getBit36_setBit36 (m : ℕ) (t i : Fin 36) :
 private lemma setBit36_lt (m : ℕ) (t : Fin 36) (hm : m < 2 ^ 36) :
     setBit36 m t.1 < 2 ^ 36 := by
   unfold setBit36
-  rw [pow2Arr36_eq t]
   split_ifs with h0
   · rw [beq_iff_eq] at h0
     have hpow : 2 ^ 36 = 2 ^ t.1 * 2 ^ (36 - t.1) := by
@@ -164,6 +159,31 @@ private lemma foldl_setBit36_lt {α : Type*} (l : List α) (f : α → Fin 36) (
   | cons x xs ih =>
     simp only [List.foldl_cons]
     exact ih _ (setBit36_lt init (f x) hinit)
+
+private lemma orbitMask3Fast_eq (a b : Fin 92) (hRep : Fin 36) :
+    orbitMask3Fast (rStab3Arr.getD a.1 #[]).toList (lStab3Arr.getD b.1 #[]).toList hRep.1 =
+    orbitMask3 a b hRep := by
+  unfold orbitMask3Fast orbitMask3
+  dsimp only
+  refine congrFun (congrFun (congrArg List.foldl ?_) 0) _
+  funext acc rc
+  have hhr0 : s3MulNat (hRep.1 / 6) ((rc / 216) % 6) =
+      (s3Mul ⟨hRep.1 / 6, by omega⟩ (unpackQuad rc).1).1 :=
+    s3MulNat_eq ⟨hRep.1 / 6, by omega⟩ (unpackQuad rc).1
+  have hrh1 : s3MulNat ((rc / 36) % 6) (hRep.1 % 6) =
+      (s3Mul (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩).1 :=
+    s3MulNat_eq (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩
+  refine congrFun (congrFun (congrArg List.foldl ?_) acc) _
+  funext acc2 lc
+  dsimp only
+  rw [hhr0, hrh1]
+  have h1 : s3MulNat ((lc / 216) % 6) (s3Mul ⟨hRep.1 / 6, by omega⟩ (unpackQuad rc).1).1 =
+      (s3Mul (unpackQuad lc).1 (s3Mul ⟨hRep.1 / 6, by omega⟩ (unpackQuad rc).1)).1 :=
+    s3MulNat_eq (unpackQuad lc).1 (s3Mul ⟨hRep.1 / 6, by omega⟩ (unpackQuad rc).1)
+  have h2 : s3MulNat (s3Mul (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩).1 ((lc / 36) % 6) =
+      (s3Mul (s3Mul (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩) (unpackQuad lc).2.1).1 :=
+    s3MulNat_eq (s3Mul (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩) (unpackQuad lc).2.1
+  rw [h1, h2]
 
 private lemma orbitMask3_lt (a b : Fin 92) (hRep : Fin 36) :
     orbitMask3 a b hRep < 2 ^ 36 := by
@@ -277,52 +297,62 @@ private lemma div_two_pow_mod_two_add_of_disjoint : ∀ (i a b : ℕ),
     rw [Nat.pow_succ', Nat.div_div_eq_div_mul] at hj'
     exact hj' hj
 
-private lemma checkDisjAndCount36Aux_spec (acc m : ℕ) :
-    ∀ (n cnt : ℕ) (_ : n ≤ 36),
+private lemma checkDisjAndCount36Aux_spec :
+    ∀ (n acc m cnt : ℕ),
       checkDisjAndCount36Aux acc m n cnt = true →
-      (∀ i : Fin 36, i.1 < n → getBit36 m i.1 = true → getBit36 acc i.1 = false) ∧
+      (∀ i < n, getBit36 m i = true → getBit36 acc i = false) ∧
       (List.range n).countP (fun i => getBit36 m i) = cnt := by
   intro n
   induction n with
   | zero =>
-    intro cnt _ h
+    intro acc m cnt h
     simp only [checkDisjAndCount36Aux, beq_iff_eq] at h
     exact ⟨fun i hi => by omega, by simp [h]⟩
   | succ n ih =>
-    intro cnt hn h
+    intro acc m cnt h
     unfold checkDisjAndCount36Aux at h
-    dsimp only at h
-    have hn_lt : n < 36 := by omega
-    let nf : Fin 36 := ⟨n, hn_lt⟩
-    have hp : pow2Arr36.getD n 1 = 2 ^ n := pow2Arr36_eq nf
-    rw [List.range_succ, List.countP_append, List.countP_singleton]
-    by_cases hbm : (m / pow2Arr36.getD n 1) % 2 = 1
-    · have hbm_t : ((m / pow2Arr36.getD n 1) % 2 == 1) = true := by simp [hbm]
+    have hshift : ∀ (x i : ℕ), getBit36 (x / 2) i = getBit36 x (i + 1) := by
+      intro x i; simp only [getBit36, Nat.pow_succ', Nat.div_div_eq_div_mul]
+    have hrange : (List.range (n + 1)).countP (fun i => getBit36 m i) =
+        (if getBit36 m 0 = true then 1 else 0) +
+        (List.range n).countP (fun i => getBit36 (m / 2) i) := by
+      rw [List.range_succ_eq_map, List.countP_cons, List.countP_map]
+      have hcomp : (fun i => getBit36 m i) ∘ Nat.succ = fun i => getBit36 (m / 2) i := by
+        funext i; exact (hshift m i).symm
+      rw [hcomp]
+      cases getBit36 m 0 <;> simp [Nat.add_comm]
+    by_cases hbm : m % 2 = 1
+    · have hbm_t : (m % 2 == 1) = true := by simp [hbm]
       rw [if_pos hbm_t] at h
-      by_cases hba : (acc / pow2Arr36.getD n 1) % 2 = 1
-      · have hba_t : ((acc / pow2Arr36.getD n 1) % 2 == 1) = true := by simp [hba]
+      by_cases hba : acc % 2 = 1
+      · have hba_t : (acc % 2 == 1) = true := by simp [hba]
         rw [if_pos hba_t] at h; exact absurd h (by decide)
-      · have hba_f : ((acc / pow2Arr36.getD n 1) % 2 == 1) = false := by simp [hba]
+      · have hba_f : (acc % 2 == 1) = false := by simp [hba]
         rw [if_neg (by simp [hba_f])] at h
         by_cases hcz : cnt = 0
         · rw [if_pos (by simp [hcz])] at h; exact absurd h (by decide)
         · rw [if_neg (by simp [hcz])] at h
-          rcases ih (cnt - 1) (by omega) h with ⟨hdisj, hcnt⟩
-          have hgn : getBit36 m n = true := by simp [getBit36, hbm]
+          rcases ih (acc / 2) (m / 2) (cnt - 1) h with ⟨hdisj, hcnt⟩
+          have hg0 : getBit36 m 0 = true := by simp [getBit36, hbm]
+          have ha0 : getBit36 acc 0 = false := by simp [getBit36, hba]
           refine ⟨fun i hi hmi => ?_, ?_⟩
-          · by_cases hin : i.1 = n
-            · rw [hin]; simp only [getBit36, beq_eq_false_iff_ne]; exact hba
-            · exact hdisj i (by omega) hmi
-          · simp only [hgn, ↓reduceIte, cond_true, hcnt]; omega
-    · have hbm_f : ((m / pow2Arr36.getD n 1) % 2 == 1) = false := by simp [hbm]
+          · cases i with
+            | zero => exact ha0
+            | succ j =>
+              rw [← hshift acc j]
+              exact hdisj j (by omega) (by rw [hshift m j]; exact hmi)
+          · rw [hrange, hg0, ↓reduceIte, hcnt]; omega
+    · have hbm_f : (m % 2 == 1) = false := by simp [hbm]
       rw [if_neg (by simp [hbm_f])] at h
-      rcases ih cnt (by omega) h with ⟨hdisj, hcnt⟩
-      have hgn : getBit36 m n = false := by simp [getBit36, hbm]
+      rcases ih (acc / 2) (m / 2) cnt h with ⟨hdisj, hcnt⟩
+      have hg0 : getBit36 m 0 = false := by simp [getBit36, hbm]
       refine ⟨fun i hi hmi => ?_, ?_⟩
-      · by_cases hin : i.1 = n
-        · rw [hin] at hmi; rw [hgn] at hmi; exact absurd hmi (by decide)
-        · exact hdisj i (by omega) hmi
-      · simp [hgn, hcnt]
+      · cases i with
+        | zero => rw [hg0] at hmi; exact absurd hmi (by decide)
+        | succ j =>
+          rw [← hshift acc j]
+          exact hdisj j (by omega) (by rw [hshift m j]; exact hmi)
+      · rw [hrange, hg0, Bool.false_eq_true, ↓reduceIte, zero_add, hcnt]
 
 private lemma getBit36_add_of_disjoint (acc m : ℕ) (hm : m < 2 ^ 36)
     (hdisj : ∀ i : Fin 36, getBit36 m i.1 = true → getBit36 acc i.1 = false) (i : Fin 36) :
@@ -362,21 +392,22 @@ private lemma checkOrbitMasks3_disjoint (a b : Fin 92) (acc : ℕ) (l : List ℕ
   induction l generalizing acc with
   | nil => intro code hc; cases hc
   | cons code rest ih =>
-    simp only [checkOrbitMasks3, Bool.and_eq_true] at hchk
+    simp only [checkOrbitMasks3, checkOrbitMasks3Fast, Bool.and_eq_true] at hchk
+    rw [orbitMask3Fast_eq a b (unpackRep3 code).1] at hchk
     rcases hchk with ⟨hstep, hrest⟩
-    rcases checkDisjAndCount36Aux_spec acc (orbitMask3 a b (unpackRep3 code).1) 36
-      (unpackRep3 code).2.2.2 (le_refl 36) hstep with ⟨hdisj, _⟩
+    rcases checkDisjAndCount36Aux_spec 36 acc (orbitMask3 a b (unpackRep3 code).1)
+      (unpackRep3 code).2.2.2 hstep with ⟨hdisj, _⟩
     have htb : getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1 = false := by
       cases hm : getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1 with
       | false => rfl
       | true =>
-        have hf := hdisj h h.isLt hm
+        have hf := hdisj h.1 h.isLt hm
         rw [hacc] at hf; exact absurd hf (by decide)
     intro c' hc'
     rcases List.mem_cons.mp hc' with rfl | hmem
     · exact htb
     · apply ih (acc + orbitMask3 a b (unpackRep3 code).1) hrest
-      · rw [getBit36_add_of_disjoint acc _ (orbitMask3_lt a b _) (fun i hi => hdisj i i.isLt hi) h,
+      · rw [getBit36_add_of_disjoint acc _ (orbitMask3_lt a b _) (fun i hi => hdisj i.1 i.isLt hi) h,
           hacc, Bool.true_or]
       · exact hmem
 
@@ -388,10 +419,11 @@ private lemma checkOrbitMasks3_mult (a b : Fin 92) (acc : ℕ) (l : List ℕ)
   induction l generalizing acc with
   | nil => intro code hc; cases hc
   | cons code rest ih =>
-    simp only [checkOrbitMasks3, Bool.and_eq_true] at hchk
+    simp only [checkOrbitMasks3, checkOrbitMasks3Fast, Bool.and_eq_true] at hchk
+    rw [orbitMask3Fast_eq a b (unpackRep3 code).1] at hchk
     rcases hchk with ⟨hstep, hrest⟩
-    rcases checkDisjAndCount36Aux_spec acc (orbitMask3 a b (unpackRep3 code).1) 36
-      (unpackRep3 code).2.2.2 (le_refl 36) hstep with ⟨_, hcnt⟩
+    rcases checkDisjAndCount36Aux_spec 36 acc (orbitMask3 a b (unpackRep3 code).1)
+      (unpackRep3 code).2.2.2 hstep with ⟨_, hcnt⟩
     intro c' hc'
     rcases List.mem_cons.mp hc' with rfl | hmem
     · have hmap : (List.finRange 36).countP (fun h => getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1) =
@@ -409,15 +441,16 @@ private lemma checkOrbitMasks3_find_and_sum (a b : Fin 92) (acc : ℕ) (l : List
       (l.map fun code => if getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1 = true then F code else 0).sum = F code0 := by
   induction l generalizing acc with
   | nil =>
-    simp only [checkOrbitMasks3, beq_iff_eq] at hchk
+    simp only [checkOrbitMasks3, checkOrbitMasks3Fast, beq_iff_eq] at hchk
     have hfull : ∀ x : Fin 36, getBit36 68719476735 x.1 = true := by decide
     rw [hchk, hfull h] at hacc
     exact absurd hacc (by decide)
   | cons code rest ih =>
-    simp only [checkOrbitMasks3, Bool.and_eq_true] at hchk
+    simp only [checkOrbitMasks3, checkOrbitMasks3Fast, Bool.and_eq_true] at hchk
+    rw [orbitMask3Fast_eq a b (unpackRep3 code).1] at hchk
     rcases hchk with ⟨hstep, hrest⟩
-    rcases checkDisjAndCount36Aux_spec acc (orbitMask3 a b (unpackRep3 code).1) 36
-      (unpackRep3 code).2.2.2 (le_refl 36) hstep with ⟨hdisj, _⟩
+    rcases checkDisjAndCount36Aux_spec 36 acc (orbitMask3 a b (unpackRep3 code).1)
+      (unpackRep3 code).2.2.2 hstep with ⟨hdisj, _⟩
     cases hm : getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1 with
     | true =>
       refine ⟨code, List.mem_cons_self, hm, ?_, ?_⟩
@@ -429,80 +462,149 @@ private lemma checkOrbitMasks3_find_and_sum (a b : Fin 92) (acc : ℕ) (l : List
           intro y hy
           rcases List.mem_map.mp hy with ⟨c', hc', rfl⟩
           have hdisj' := checkOrbitMasks3_disjoint a b (acc + orbitMask3 a b (unpackRep3 code).1) rest hrest h
-            (by rw [getBit36_add_of_disjoint acc _ (orbitMask3_lt a b _) (fun i hi => hdisj i i.isLt hi) h,
+            (by rw [getBit36_add_of_disjoint acc _ (orbitMask3_lt a b _) (fun i hi => hdisj i.1 i.isLt hi) h,
               hm, Bool.or_true]) c' hc'
           simp [hdisj']
         rw [hzero, add_zero]
     | false =>
       have hacc' : getBit36 (acc + orbitMask3 a b (unpackRep3 code).1) h.1 = false := by
-        rw [getBit36_add_of_disjoint acc _ (orbitMask3_lt a b _) (fun i hi => hdisj i i.isLt hi) h,
+        rw [getBit36_add_of_disjoint acc _ (orbitMask3_lt a b _) (fun i hi => hdisj i.1 i.isLt hi) h,
           hacc, hm]; rfl
       rcases ih (acc + orbitMask3 a b (unpackRep3 code).1) hrest hacc' with ⟨code0, hmem, hbit, hfind, hsum⟩
       refine ⟨code0, List.mem_cons_of_mem _ hmem, hbit, ?_, ?_⟩
       · simp [List.find?_cons, hm, hfind]
       · simp only [List.map_cons, List.sum_cons, hm, Bool.false_eq_true, ↓reduceIte, zero_add, hsum]
 
-private lemma getD_setIfInBounds_92 (arr : Array ℕ) (hsz : arr.size = 92)
-    (i j v : ℕ) (hi : i < 92) (hj : j < 92) :
-    (arr.setIfInBounds i v).getD j 0 = if j = i then v else arr.getD j 0 := by
-  simp only [Array.getD, Array.size_setIfInBounds, hsz, hj, ↓reduceDIte]
-  simp only [Array.getElem_setIfInBounds]
-  split_ifs <;> first | rfl | omega
+private lemma nat_poly_coeff_eq {B : ℕ} (hB : 0 < B) :
+    ∀ (n : ℕ) (f g : Fin n → ℕ),
+      (∀ i, f i < B) → (∀ i, g i < B) →
+      ∑ i : Fin n, f i * B ^ i.1 = ∑ i : Fin n, g i * B ^ i.1 →
+      ∀ i : Fin n, f i = g i := by
+  intro n
+  induction n with
+  | zero => intro f g _ _ _ i; exact Fin.elim0 i
+  | succ n ih =>
+    intro f g hf hg heq i
+    rw [Fin.sum_univ_succ, Fin.sum_univ_succ] at heq
+    simp only [Fin.val_zero, Nat.pow_zero, mul_one, Fin.val_succ, Nat.pow_succ'] at heq
+    have hmul_sum : ∀ h : Fin n → ℕ,
+        ∑ j : Fin n, h j * (B * B ^ j.1) = B * ∑ j : Fin n, h j * B ^ j.1 := by
+      intro h; rw [Finset.mul_sum]; refine Finset.sum_congr rfl fun j _ => by ring
+    rw [hmul_sum, hmul_sum] at heq
+    have h0 : f 0 = g 0 := by
+      have hmod := congr_arg (· % B) heq
+      rw [Nat.add_mul_mod_self_left, Nat.add_mul_mod_self_left,
+        Nat.mod_eq_of_lt (hf 0), Nat.mod_eq_of_lt (hg 0)] at hmod
+      exact hmod
+    have hrest : ∑ j : Fin n, f j.succ * B ^ j.1 = ∑ j : Fin n, g j.succ * B ^ j.1 := by
+      have hdiv := congr_arg (· / B) heq
+      rw [Nat.add_mul_div_left _ _ hB, Nat.add_mul_div_left _ _ hB,
+        Nat.div_eq_of_lt (hf 0), Nat.div_eq_of_lt (hg 0), zero_add, zero_add] at hdiv
+      exact hdiv
+    refine Fin.cases h0 (fun j => ih (fun k => f k.succ) (fun k => g k.succ)
+      (fun k => hf k.succ) (fun k => hg k.succ) hrest j) i
 
-private lemma foldl_accumLhs3 (sa sb : ℕ) (reps : List ℕ) (init : Array ℕ)
-    (hsz : init.size = 92) (c : Fin 92) :
-    (reps.foldl (fun arr code =>
-      let (_, c0, L0, m0) := unpackRep3 code
-      let sc := scale3Arr.getD c0.1 1
-      let v := m0 * ((36 * sa * sb * (5 ^ L0)) / sc)
-      arr.setIfInBounds c0.1 (arr.getD c0.1 0 + v)) init).getD c.1 0 =
-    reps.foldl (fun acc code =>
-      let (_, c0, L0, m0) := unpackRep3 code
-      if c0 == c then acc + m0 * ((36 * sa * sb * (5 ^ L0)) / scale3Arr.getD c.1 1) else acc)
-      (init.getD c.1 0) := by
-  induction reps generalizing init with
-  | nil => rfl
-  | cons code rest ih =>
+private lemma foldl_poly_sum {α : Type*} (l : List α) (idx : α → Fin 92) (val : α → ℕ) (init : ℕ) :
+    l.foldl (fun acc x => acc + val x * polyBase3 ^ (idx x).1) init =
+    init + ∑ c : Fin 92, (l.foldl (fun acc x => if idx x == c then acc + val x else acc) 0) * polyBase3 ^ c.1 := by
+  induction l generalizing init with
+  | nil => simp
+  | cons x xs ih =>
     simp only [List.foldl_cons]
-    have hsz' : (init.setIfInBounds (unpackRep3 code).2.1.1
-        (init.getD (unpackRep3 code).2.1.1 0 +
-          (unpackRep3 code).2.2.2 * ((36 * sa * sb * 5 ^ (unpackRep3 code).2.2.1) /
-            scale3Arr.getD (unpackRep3 code).2.1.1 1))).size = 92 := by
-      rw [Array.size_setIfInBounds, hsz]
-    rw [ih _ hsz', getD_setIfInBounds_92 init hsz (unpackRep3 code).2.1.1 c.1 _ (unpackRep3 code).2.1.isLt c.isLt]
-    by_cases hEq : (unpackRep3 code).2.1 = c
-    · have hv : c.1 = (unpackRep3 code).2.1.1 := (congr_arg Fin.val hEq).symm
-      simp only [hEq, beq_self_eq_true, ↓reduceIte, hv]
-    · have hne : c.1 ≠ (unpackRep3 code).2.1.1 := fun h => hEq (Fin.ext h.symm)
-      have hbeq : ((unpackRep3 code).2.1 == c) = false := beq_false_of_ne hEq
-      simp only [hne, ↓reduceIte, hbeq, Bool.false_eq_true]
+    rw [ih (init + val x * polyBase3 ^ (idx x).1)]
+    have hshift : ∀ (c : Fin 92) (a0 : ℕ),
+        xs.foldl (fun acc y => if idx y == c then acc + val y else acc) a0 =
+        a0 + xs.foldl (fun acc y => if idx y == c then acc + val y else acc) 0 := by
+      intro c
+      induction xs with
+      | nil => intro a0; simp
+      | cons y ys ihy =>
+        intro a0
+        simp only [List.foldl_cons]
+        split_ifs
+        · rw [ihy (a0 + val y), ihy (0 + val y), zero_add, add_assoc]
+        · exact ihy a0
+    have hsplit :
+        ∑ c : Fin 92, (xs.foldl (fun acc y => if idx y == c then acc + val y else acc)
+          (if idx x == c then 0 + val x else 0)) * polyBase3 ^ c.1 =
+        val x * polyBase3 ^ (idx x).1 +
+        ∑ c : Fin 92, (xs.foldl (fun acc y => if idx y == c then acc + val y else acc) 0) * polyBase3 ^ c.1 := by
+      have h1 : ∀ c : Fin 92,
+          (xs.foldl (fun acc y => if idx y == c then acc + val y else acc)
+            (if idx x == c then 0 + val x else 0)) * polyBase3 ^ c.1 =
+          (if idx x = c then val x * polyBase3 ^ c.1 else 0) +
+          (xs.foldl (fun acc y => if idx y == c then acc + val y else acc) 0) * polyBase3 ^ c.1 := by
+        intro c
+        rw [hshift c]
+        by_cases hEq : idx x = c
+        · simp [hEq, add_mul]
+        · have hbf : (idx x == c) = false := beq_false_of_ne hEq
+          simp [hEq, hbf]
+      simp_rw [h1, Finset.sum_add_distrib]
+      congr 1
+      rw [Finset.sum_eq_single (idx x)]
+      · simp
+      · intro c _ hne; simp [Ne.symm hne]
+      · intro hm; exact absurd (Finset.mem_univ _) hm
+    rw [hsplit, add_assoc]
 
-private lemma foldl_accumRhs3 (muls : List ℕ) (init : Array ℕ)
-    (hsz : init.size = 92) (c : Fin 92) :
-    ((muls.foldl (fun arr code =>
-      let c0 := code % 92
-      let v := code / 92
-      arr.setIfInBounds c0 (arr.getD c0 0 + v)) init).getD c.1 0 : ℤ) =
-    (init.getD c.1 0 : ℤ) + muls.foldr (fun code (acc : ℤ) =>
+private lemma foldl_rhs_nat_eq_foldr_int (muls : List ℕ) (c : Fin 92) (init : ℕ) :
+    ((muls.foldl (fun acc code =>
+      if (⟨code % 92, Nat.mod_lt _ (by omega)⟩ : Fin 92) == c then acc + code / 92 else acc) init : ℕ) : ℤ) =
+    (init : ℤ) + muls.foldr (fun code (acc : ℤ) =>
       let p := unpackMul3 code
       if p.1 == c then p.2 + acc else acc) 0 := by
   induction muls generalizing init with
   | nil => simp
   | cons code rest ih =>
     simp only [List.foldl_cons, List.foldr_cons]
-    have hsz' : (init.setIfInBounds (code % 92) (init.getD (code % 92) 0 + code / 92)).size = 92 := by
-      rw [Array.size_setIfInBounds, hsz]
-    rw [ih _ hsz', getD_setIfInBounds_92 init hsz (code % 92) c.1 _ (Nat.mod_lt _ (by omega)) c.isLt]
     have hlt : code % 92 < 92 := Nat.mod_lt _ (by omega)
     have hunp : unpackMul3 code = (⟨code % 92, hlt⟩, ((code / 92 : ℕ) : ℤ)) := by
       unfold unpackMul3; simp [hlt]
     rw [hunp]
-    by_cases hEq : c.1 = code % 92
-    · have hf : (⟨code % 92, hlt⟩ : Fin 92) = c := Fin.ext hEq.symm
-      simp only [hEq, ↓reduceIte, hf, beq_self_eq_true, Nat.cast_add]; ring
-    · have hf : (⟨code % 92, hlt⟩ : Fin 92) ≠ c := fun h => hEq (congr_arg Fin.val h).symm
-      have hbeq : ((⟨code % 92, hlt⟩ : Fin 92) == c) = false := beq_false_of_ne hf
-      simp only [hEq, ↓reduceIte, hbeq, Bool.false_eq_true]
+    split_ifs with hEq
+    · rw [ih (init + code / 92), Nat.cast_add]; ring
+    · rw [ih init]
+
+private lemma foldl_rhs_le_total (muls : List ℕ) (c : Fin 92) (init1 init2 : ℕ) (hle : init1 ≤ init2) :
+    muls.foldl (fun acc code =>
+      if (⟨code % 92, Nat.mod_lt _ (by omega)⟩ : Fin 92) == c then acc + code / 92 else acc) init1 ≤
+    muls.foldl (fun acc code => acc + code / 92) init2 := by
+  induction muls generalizing init1 init2 with
+  | nil => exact hle
+  | cons code rest ih =>
+    simp only [List.foldl_cons]
+    split_ifs
+    · exact ih _ _ (by omega)
+    · exact ih _ _ (by omega)
+
+private lemma foldl_lhs_le_bound (sa sb : ℕ) (hsa : sa ≤ 36) (hsb : sb ≤ 36)
+    (reps : List ℕ) (c : Fin 92) (init : ℕ) :
+    reps.foldl (fun acc code =>
+      let (_, c0, L0, m0) := unpackRep3 code
+      if c0 == c then acc + m0 * ((36 * sa * sb * 5 ^ L0) / scale3Arr.getD c.1 1) else acc) init ≤
+    init + (reps.map fun code => (unpackRep3 code).2.2.2).sum * (36 * 36 * 36 * 5 ^ 8) := by
+  induction reps generalizing init with
+  | nil => simp
+  | cons code rest ih =>
+    simp only [List.foldl_cons, List.map_cons, List.sum_cons, add_mul]
+    have hL : (unpackRep3 code).2.2.1 ≤ 8 := by
+      unfold unpackRep3; dsimp only; omega
+    have hpow : 5 ^ (unpackRep3 code).2.2.1 ≤ 5 ^ 8 := Nat.pow_le_pow_right (by omega) hL
+    have hterm : (36 * sa * sb * 5 ^ (unpackRep3 code).2.2.1) / scale3Arr.getD c.1 1 ≤ 36 * 36 * 36 * 5 ^ 8 := by
+      calc (36 * sa * sb * 5 ^ (unpackRep3 code).2.2.1) / scale3Arr.getD c.1 1
+          ≤ 36 * sa * sb * 5 ^ (unpackRep3 code).2.2.1 := Nat.div_le_self _ _
+        _ ≤ 36 * 36 * 36 * 5 ^ 8 := by
+            have h1 : 36 * sa ≤ 36 * 36 := Nat.mul_le_mul_left 36 hsa
+            have h2 : 36 * sa * sb ≤ 36 * 36 * 36 := Nat.mul_le_mul h1 hsb
+            exact Nat.mul_le_mul h2 hpow
+    split_ifs
+    · have hih := ih (init + (unpackRep3 code).2.2.2 * ((36 * sa * sb * 5 ^ (unpackRep3 code).2.2.1) / scale3Arr.getD c.1 1))
+      have hm : (unpackRep3 code).2.2.2 * ((36 * sa * sb * 5 ^ (unpackRep3 code).2.2.1) / scale3Arr.getD c.1 1) ≤
+          (unpackRep3 code).2.2.2 * (36 * 36 * 36 * 5 ^ 8) := Nat.mul_le_mul_left _ hterm
+      omega
+    · have hih := ih init
+      omega
 
 private lemma list_sum_map_ite_const {α : Type*} (l : List α) (p : α → Bool) (v : ℚ) :
     (l.map fun x => if p x = true then v else 0).sum = ((l.countP p : ℕ) : ℚ) * v := by
@@ -524,8 +626,10 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
   simp only [verifyCanonRow3, List.all_eq_true, List.mem_finRange, true_implies] at hrow
   have hrow_b := hrow b
   simp only [hc, ↓reduceIte, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies] at hrow_b
-  rcases hrow_b with ⟨⟨hreps_b, hpart_b⟩, hsum_all⟩
-  rw [allRange_eq_true] at hsum_all
+  rcases hrow_b with ⟨⟨hreps_b, hpart_b⟩, ⟨hbnd_b, hsum_eq⟩⟩
+  rw [decide_eq_true_eq] at hbnd_b
+  rw [beq_iff_eq] at hsum_eq
+  change checkOrbitMasks3 a b 0 (canonRepsRaw3 a b).toList = true at hpart_b
   have hstep : ∀ h : Equiv.Perm (Fin 3) × Equiv.Perm (Fin 3),
       symProj 3 5 * (wbOp (d := 5) (symDual 3) (repPerm3 a) *
         (wbOp (d := 5) (symDual 3) (embedH 3 h.1 h.2) * wbOp (d := 5) (symDual 3) (repPerm3 b))) *
@@ -543,6 +647,9 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
       unfold orbitOut3; rw [hrepCode]
     rw [hout]
     have hrep_ok := hreps_b code hcode_mem
+    rw [verifySingleHStepFast3_eq a b (unpackRep3 code).2.1
+      ⟨(unpackRep3 code).1.1 / 6, by omega⟩ ⟨(unpackRep3 code).1.1 % 6, by omega⟩
+      (unpackRep3 code).2.2.1] at hrep_ok
     have hbase := symProj_wbOp_mul_of_verifySingleHStepNat (d := 5) (by omega) s3Perm repPerm3
       s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
       s3FwdPack_eq s3BwdPack_eq repFwd3Pack_eq repBwd3Pack_eq
@@ -668,6 +775,35 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
         simp only [scale3]; push_cast; ring
       · have hbeq : ((unpackRep3 code).2.1 == c) = false := beq_false_of_ne hEq
         simp only [hbeq, Bool.false_eq_true, ↓reduceIte, hEq, mul_zero]; ring
+  have hmult_sum : ((canonRepsRaw3 a b).toList.map fun code => (unpackRep3 code).2.2.2).sum = 36 := by
+    have hq36 : (((canonRepsRaw3 a b).toList.map fun code => (unpackRep3 code).2.2.2).sum : ℚ) = 36 := by
+      have hterm1 : ∀ h : Fin 36,
+          (1 : ℚ) = ((canonRepsRaw3 a b).toList.map fun code =>
+            if getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1 = true then (1 : ℚ) else 0).sum := by
+        intro h
+        have h0b : getBit36 0 h.1 = false := by rw [getBit36_eq_false]; simp
+        rcases checkOrbitMasks3_find_and_sum a b 0 (canonRepsRaw3 a b).toList hpart_b h h0b (fun _ => 1) with
+          ⟨_, _, _, _, hsum⟩
+        exact hsum.symm
+      have h36 : (36 : ℚ) = ∑ h : Fin 36, (1 : ℚ) := by simp
+      rw [h36]
+      simp_rw [hterm1, Fin.sum_univ_def]
+      have hswap1 : ∀ (rs : List ℕ) (G : Fin 36 → ℕ → ℚ),
+          ((List.finRange 36).map fun h => (rs.map fun r => G h r).sum).sum =
+          (rs.map fun r => ((List.finRange 36).map fun h => G h r).sum).sum := by
+        intro rs G
+        induction rs with
+        | nil => simp
+        | cons x xs ih => simp only [List.map_cons, List.sum_cons, list_sum_map_add, ih]
+      rw [hswap1]
+      rw [Nat.cast_list_sum, List.map_map]
+      congr 1
+      refine List.map_congr_left fun code hcode => ?_
+      rw [list_sum_map_ite_const (List.finRange 36)
+        (fun h => getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1) 1,
+        checkOrbitMasks3_mult a b 0 (canonRepsRaw3 a b).toList hpart_b code hcode]
+      simp
+    exact_mod_cast hq36
   have hc_int : (((canonRepsRaw3 a b).toList.foldl (fun acc code =>
       let (_, c0, L0, m0) := unpackRep3 code
       if c0 == c then
@@ -676,18 +812,63 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
       (mulRawCanon3 a b).toList.foldr (fun code (acc : ℤ) =>
         let p := unpackMul3 code
         if p.1 == c then p.2 + acc else acc) 0 := by
-    have hsum_c := hsum_all c.1 c.isLt
-    rw [beq_iff_eq] at hsum_c
-    have hsz0 : (Array.replicate 92 (0 : ℕ)).size = 92 := by simp
-    have hget0 : (Array.replicate 92 (0 : ℕ)).getD c.1 0 = 0 := by
-      simp [Array.getD, c.isLt]
-    have hl := foldl_accumLhs3 (scale3Arr.getD a.1 1) (scale3Arr.getD b.1 1)
-      (canonRepsRaw3 a b).toList (Array.replicate 92 0) hsz0 c
-    have hr := foldl_accumRhs3 (mulRawCanon3 a b).toList (Array.replicate 92 0) hsz0 c
-    rw [hget0] at hl hr
-    change (accumLhs3 (scale3Arr.getD a.1 1) (scale3Arr.getD b.1 1) (canonRepsRaw3 a b).toList).getD c.1 0 = _ at hl
-    change ((accumRhs3 (mulRawCanon3 a b).toList).getD c.1 0 : ℤ) = _ at hr
-    rw [← hl, hsum_c, hr, Nat.cast_zero, zero_add]
+    have hsc_le : ∀ x : Fin 92, scale3Arr.getD x.1 1 ≤ 36 := by decide
+    have hlhs_poly : accumLhs3 (scale3Nat a.1) (scale3Nat b.1) (canonRepsRaw3 a b).toList =
+        ∑ d : Fin 92,
+          ((canonRepsRaw3 a b).toList.foldl (fun acc code =>
+            let (_, c0, L0, m0) := unpackRep3 code
+            if c0 == d then
+              acc + m0 * ((36 * scale3Arr.getD a.1 1 * scale3Arr.getD b.1 1 * 5 ^ L0) / scale3Arr.getD d.1 1)
+            else acc) 0) * polyBase3 ^ d.1 := by
+      unfold accumLhs3
+      rw [scale3Nat_eq a, scale3Nat_eq b]
+      have hf := foldl_poly_sum (canonRepsRaw3 a b).toList
+        (fun code => (unpackRep3 code).2.1)
+        (fun code =>
+          let (_, c0, L0, m0) := unpackRep3 code
+          m0 * ((36 * scale3Arr.getD a.1 1 * scale3Arr.getD b.1 1 * 5 ^ L0) / scale3Arr.getD c0.1 1)) 0
+      have hfn : (canonRepsRaw3 a b).toList.foldl (fun acc code =>
+          let (_, c0, L0, m0) := unpackRep3 code
+          let sc := scale3Nat c0.1
+          let v := m0 * ((36 * scale3Arr.getD a.1 1 * scale3Arr.getD b.1 1 * 5 ^ L0) / sc)
+          acc + v * polyBase3 ^ c0.1) 0 =
+          (canonRepsRaw3 a b).toList.foldl (fun acc code =>
+            acc + (let (_, c0, L0, m0) := unpackRep3 code
+              m0 * ((36 * scale3Arr.getD a.1 1 * scale3Arr.getD b.1 1 * 5 ^ L0) / scale3Arr.getD c0.1 1)) *
+              polyBase3 ^ (unpackRep3 code).2.1.1) 0 := by
+        refine congrFun (congrFun (congrArg List.foldl ?_) 0) _
+        funext acc code; dsimp only; rw [scale3Nat_eq (unpackRep3 code).2.1]
+      rw [hfn, hf, zero_add]
+      refine Finset.sum_congr rfl fun d _ => ?_
+      congr 1
+      refine congrFun (congrFun (congrArg List.foldl ?_) 0) _
+      funext acc code; dsimp only
+      by_cases hEq : (unpackRep3 code).2.1 = d
+      · simp [hEq]
+      · have hbf : ((unpackRep3 code).2.1 == d) = false := beq_false_of_ne hEq
+        simp [hbf]
+    have hrhs_poly : accumRhs3 (mulRawCanon3 a b).toList =
+        ∑ d : Fin 92,
+          ((mulRawCanon3 a b).toList.foldl (fun acc code =>
+            if (⟨code % 92, Nat.mod_lt _ (by omega)⟩ : Fin 92) == d then acc + code / 92 else acc) 0) *
+          polyBase3 ^ d.1 := by
+      unfold accumRhs3
+      have hf := foldl_poly_sum (mulRawCanon3 a b).toList
+        (fun code => (⟨code % 92, Nat.mod_lt _ (by omega)⟩ : Fin 92))
+        (fun code => code / 92) 0
+      simpa using hf
+    rw [hlhs_poly, hrhs_poly] at hsum_eq
+    have hcoeff := nat_poly_coeff_eq (B := polyBase3) (by decide) 92 _ _
+      (fun d => by
+        have hle := foldl_lhs_le_bound (scale3Arr.getD a.1 1) (scale3Arr.getD b.1 1)
+          (hsc_le a) (hsc_le b) (canonRepsRaw3 a b).toList d 0
+        rw [hmult_sum, zero_add] at hle
+        exact lt_of_le_of_lt hle (by decide))
+      (fun d => lt_of_le_of_lt (foldl_rhs_le_total (mulRawCanon3 a b).toList d 0 0 (le_refl 0)) hbnd_b)
+      hsum_eq c
+    rw [hcoeff]
+    have hr := foldl_rhs_nat_eq_foldr_int (mulRawCanon3 a b).toList c 0
+    rw [hr, Nat.cast_zero, zero_add]
   let F : ℕ → ℚ := fun code =>
     let (_, c0, L0, _) := unpackRep3 code
     if c0 = c then (36 * scale3 a * scale3 b * (5 : ℚ) ^ L0) / scale3 c else 0

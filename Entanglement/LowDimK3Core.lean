@@ -15,7 +15,7 @@ import Entanglement.LowDimK3Reps2
 /-!
 # Section 6: `k = 3`, `d = 5` Symmetric-Power Algebra (`N = 92`)
 
-Defines the `N = 92` double-coset basis `T3 a`, verifies adjoints, partial-transpose
+Defines the `N = 92` double-coset basis `T3 a`, verifies adjoints, PT
 conjugation, stabilizer orbits `RStab(a) \ (S_3 × S_3) / LStab(b)`, and the full
 multiplication table `mulTable3` using on-the-fly orbit-representative computation.
 -/
@@ -627,18 +627,18 @@ def canonRepsRaw3 (a b : Fin 92) : Array Nat :=
   else if a.1 < 50 then (canonReps3Part1.getD (a.1 - 25) #[]).getD b.1 #[]
   else (canonReps3Part2.getD (a.1 - 50) #[]).getD b.1 #[]
 
-def pow2Arr36 : Array Nat := #[
-  1, 2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048,
-  4096, 8192, 16384, 32768, 65536, 131072, 262144, 524288, 1048576, 2097152, 4194304, 8388608,
-  16777216, 33554432, 67108864, 134217728, 268435456, 536870912, 1073741824, 2147483648,
-  4294967296, 8589934592, 17179869184, 34359738368
-]
-
-def getBit36 (m i : Nat) : Bool := (m / pow2Arr36.getD i 1) % 2 == 1
+def getBit36 (m i : Nat) : Bool := (m / 2 ^ i) % 2 == 1
 
 def setBit36 (m i : Nat) : Nat :=
-  let p := pow2Arr36.getD i 1
+  let p := 2 ^ i
   if (m / p) % 2 == 0 then m + p else m
+
+def s3MulPack : Nat := 6622109294235548718800921085576
+
+def s3MulNat (i j : Nat) : Nat := (s3MulPack / 8 ^ (i * 6 + j)) % 8
+
+lemma s3MulNat_eq (i j : Fin 6) : s3MulNat i.1 j.1 = (s3Mul i j).1 := by
+  revert i j; decide
 
 def orbitMask3 (a b : Fin 92) (hRep : Fin 36) : Nat :=
   let h0 : Fin 6 := ⟨hRep.1 / 6, by omega⟩
@@ -652,23 +652,38 @@ def orbitMask3 (a b : Fin 92) (hRep : Fin 36) : Nat :=
       let t := (s3Mul l0 hr0).1 * 6 + (s3Mul rh1 l1).1
       setBit36 acc2 t) acc) 0
 
-def checkDisjAndCount36Aux (acc m : Nat) : Nat → Nat → Bool
-  | 0, cnt => cnt == 0
-  | n + 1, cnt =>
-    let p := pow2Arr36.getD n 1
-    let bm := (m / p) % 2
-    if bm == 1 then
-      if (acc / p) % 2 == 1 then false
-      else if cnt == 0 then false
-      else checkDisjAndCount36Aux acc m n (cnt - 1)
-    else checkDisjAndCount36Aux acc m n cnt
+def orbitMask3Fast (rStab lStab : List Nat) (hRep : Nat) : Nat :=
+  let h0 := hRep / 6
+  let h1 := hRep % 6
+  rStab.foldl (fun acc rc =>
+    let r0 := (rc / 216) % 6
+    let r1 := (rc / 36) % 6
+    let hr0 := s3MulNat h0 r0
+    let rh1 := s3MulNat r1 h1
+    lStab.foldl (fun acc2 lc =>
+      let l0 := (lc / 216) % 6
+      let l1 := (lc / 36) % 6
+      let t := s3MulNat l0 hr0 * 6 + s3MulNat rh1 l1
+      setBit36 acc2 t) acc) 0
 
-def checkOrbitMasks3 (a b : Fin 92) (acc : Nat) : List Nat → Bool
+def checkDisjAndCount36Aux : Nat → Nat → Nat → Nat → Bool
+  | _, _, 0, cnt => cnt == 0
+  | acc, m, n + 1, cnt =>
+    if m % 2 == 1 then
+      if acc % 2 == 1 then false
+      else if cnt == 0 then false
+      else checkDisjAndCount36Aux (acc / 2) (m / 2) n (cnt - 1)
+    else checkDisjAndCount36Aux (acc / 2) (m / 2) n cnt
+
+def checkOrbitMasks3Fast (rStab lStab : List Nat) (acc : Nat) : List Nat → Bool
   | [] => acc == 68719476735
   | code :: rest =>
     let (hRep, _, _, mult) := unpackRep3 code
-    let m := orbitMask3 a b hRep
-    checkDisjAndCount36Aux acc m 36 mult && checkOrbitMasks3 a b (acc + m) rest
+    let m := orbitMask3Fast rStab lStab hRep.1
+    checkDisjAndCount36Aux acc m 36 mult && checkOrbitMasks3Fast rStab lStab (acc + m) rest
+
+def checkOrbitMasks3 (a b : Fin 92) (acc : Nat) (l : List Nat) : Bool :=
+  checkOrbitMasks3Fast (rStab3Arr.getD a.1 #[]).toList (lStab3Arr.getD b.1 #[]).toList acc l
 
 def orbitRepCode3 (a b : Fin 92) (h : Fin 36) : Nat :=
   ((canonRepsRaw3 a b).toList.find? (fun code => getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1)).getD 0
@@ -734,32 +749,117 @@ lemma repFwd3Pack_eq (a : Fin 92) (x : Fin 8) :
 lemma repBwd3Pack_eq (a : Fin 92) (x : Fin 8) :
     pGet3 (repBwd3Pack.getD a.1 0) x.1 = ((repPerm3 a)⁻¹ x).1 := by revert a x; decide
 
-def accumLhs3 (sa sb : ℕ) (reps : List ℕ) : Array ℕ :=
-  reps.foldl (fun arr code =>
-    let (_, c0, L0, m0) := unpackRep3 code
-    let sc := scale3Arr.getD c0.1 1
-    let v := m0 * ((36 * sa * sb * (5 ^ L0)) / sc)
-    arr.setIfInBounds c0.1 (arr.getD c0.1 0 + v)) (Array.replicate 92 0)
+def repFwd3Big : Nat := 46267454945569318218031278809728108550191547625141059430883162285862399365808672549813609315287598273332092375610284613973650023379490442553757035671625494500993958430891637097712561584314477260290667299739998650132328789984372558372810238919097246209347666474680116240144642550497242411948306502665610529838122005760834935733117249718551474264234124180990774326006963791660910023105427359376042609741901321438612784014862450115983859742149068805797657733119157823313867220883427343115078165130861176280955465083233938125034900445610894562366471215659133958391078689910540595644961584704285110399758260646695816171984776368839389202936940642294456774586229938635251
+def repBwd3Big : Nat := 46267454945569318218032235996815835890306902235713110780154465537522154719063113771900101509491849302057540997039224706399836469043235958474268392478609596975577771223961921111093893345032973789378982979169763619938818183224508240989205408120249904194199549676959379093846088101904443220311397193920065042733171294860126966189469803757307212528803122212999130995503840047580109111238796055521087372703938593325191404701103347533002546620788051285216144141364109650106186216084310700513401906091484790341379008920881943881927817344927200218500495025822280328545634256466765523297099939997417437276600105892480988386961982506964253192539372694543738691462512240935411
+def scale3Big : Nat := 234114904518794492430470348558901482833891936787744619803717059426715168006100188999522573702990494855135444971246268382658764575285170314655282799632285773629826194
 
-def accumRhs3 (muls : List ℕ) : Array ℕ :=
-  muls.foldl (fun arr code =>
+def repFwd3Nat (c : Nat) : Nat := (repFwd3Big / 16777216 ^ c) % 16777216
+def repBwd3Nat (c : Nat) : Nat := (repBwd3Big / 16777216 ^ c) % 16777216
+def scale3Nat (c : Nat) : Nat := (scale3Big / 64 ^ c) % 64
+
+lemma repFwd3Nat_eq (c : Fin 92) : repFwd3Nat c.1 = repFwd3Pack.getD c.1 0 := by revert c; decide
+lemma repBwd3Nat_eq (c : Fin 92) : repBwd3Nat c.1 = repBwd3Pack.getD c.1 0 := by revert c; decide
+lemma scale3Nat_eq (c : Fin 92) : scale3Nat c.1 = scale3Arr.getD c.1 1 := by revert c; decide
+
+def polyBase3 : Nat := 1099511627776
+
+def accumLhs3 (sa sb : ℕ) (reps : List ℕ) : ℕ :=
+  reps.foldl (fun acc code =>
+    let (_, c0, L0, m0) := unpackRep3 code
+    let sc := scale3Nat c0.1
+    let v := m0 * ((36 * sa * sb * (5 ^ L0)) / sc)
+    acc + v * polyBase3 ^ c0.1) 0
+
+def accumRhs3 (muls : List ℕ) : ℕ :=
+  muls.foldl (fun acc code =>
     let c0 := code % 92
     let v := code / 92
-    arr.setIfInBounds c0 (arr.getD c0 0 + v)) (Array.replicate 92 0)
+    acc + v * polyBase3 ^ c0) 0
+
+def verifySingleHStepFast3 (p1f p1b pbf pbb pcf0 pcb0 h0i h1i L : ℕ) : Bool :=
+  let idS := pPack3 3 (fun i => i)
+  let h0f := s3FwdPack.getD h0i 0
+  let h0b := s3BwdPack.getD h0i 0
+  let h1f := s3FwdPack.getD h1i 0
+  let h1b := s3BwdPack.getD h1i 0
+  let p2f := pPack3 8 (fun x => embedHNat 3 idS h1f (pGet3 pbf (embedHNat 3 h0f idS x)))
+  let p2b := pPack3 8 (fun x => embedHNat 3 h0b idS (pGet3 pbb (embedHNat 3 idS h1b x)))
+  let tauVal := pPack3 8 (fun m =>
+    if symDualNat 3 m then
+      let step := wbStep2Nat 3 p2f p2b 1 m
+      wbWalkToOutNat 3 p1f p1b p2f p2b 9 false step.1 step.2
+    else
+      let step := wbStep1Nat 3 p1f p1b 0 m
+      wbWalkToOutNat 3 p1f p1b p2f p2b 9 true step.1 step.2)
+  match findRange 6 (fun i =>
+    let si := s3FwdPack.getD i 0
+    allRange 3 (fun m => symBlockNat 3 (pGet3 pcf0 (pGet3 si m)) == symBlockNat 3 (pGet3 tauVal m))) with
+  | none => false
+  | some q0 =>
+    match findRange 6 (fun i =>
+      let si := s3FwdPack.getD i 0
+      allRange 3 (fun m => symBlockNat 3 (pGet3 pcf0 (3 + pGet3 si m)) == symBlockNat 3 (pGet3 tauVal (3 + m)))) with
+    | none => false
+    | some q1 =>
+      let sq0f := s3FwdPack.getD q0 0
+      let sq1f := s3FwdPack.getD q1 0
+      let pcq := pPack3 8 (fun m => pGet3 pcf0 (embedHNat 3 sq0f sq1f m))
+      match findRange 6 (fun i =>
+        let si := s3FwdPack.getD i 0
+        allRange 8 (fun m =>
+          let y := pGet3 pcq m
+          if y < 3 then pGet3 si y == pGet3 tauVal m else true)) with
+      | none => false
+      | some p0 =>
+        match findRange 6 (fun i =>
+          let si := s3FwdPack.getD i 0
+          allRange 8 (fun m =>
+            let y := pGet3 pcq m
+            if 3 ≤ y ∧ y < 6 then 3 + pGet3 si (y - 3) == pGet3 tauVal m else true)) with
+        | none => false
+        | some p1 =>
+          let sp0f := s3FwdPack.getD p0 0
+          let sp1f := s3FwdPack.getD p1 0
+          let sp0b := s3BwdPack.getD p0 0
+          let sp1b := s3BwdPack.getD p1 0
+          let sq0b := s3BwdPack.getD q0 0
+          let sq1b := s3BwdPack.getD q1 0
+          let pcf := pPack3 8 (fun x => embedHNat 3 sp0f sp1f (pGet3 pcq x))
+          let pcb := pPack3 8 (fun x => embedHNat 3 sq0b sq1b (pGet3 pcb0 (embedHNat 3 sp0b sp1b x)))
+          let w := computeMidWitnessNat 3 L 9 p1f p1b p2f p2b pcb
+          w.1 && checkWBMulNat 3 L 9 p1f p1b p2f p2b pcf pcb w.2.2 w.2.1
+
+lemma verifySingleHStepFast3_eq (a b c : Fin 92) (h0i h1i : Fin 6) (L : ℕ) :
+    verifySingleHStepFast3 (repFwd3Nat a.1) (repBwd3Nat a.1)
+      (repFwd3Nat b.1) (repBwd3Nat b.1)
+      (repFwd3Nat c.1) (repBwd3Nat c.1) h0i.1 h1i.1 L =
+    verifySingleHStepNat 3 6 s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
+      a.1 b.1 c.1 h0i.1 h1i.1 L := by
+  unfold verifySingleHStepFast3 verifySingleHStepNat
+  dsimp only
+  rw [repFwd3Nat_eq a, repBwd3Nat_eq a, repFwd3Nat_eq b, repBwd3Nat_eq b,
+    repFwd3Nat_eq c, repBwd3Nat_eq c]
 
 def verifyCanonRow3 (a : Fin 92) : Bool :=
-  let sa := scale3Arr.getD a.1 1
+  let sa := scale3Nat a.1
+  let p1f := repFwd3Nat a.1
+  let p1b := repBwd3Nat a.1
+  let rStab := (rStab3Arr.getD a.1 #[]).toList
   (List.finRange 92).all fun b =>
     if isCanonPair3 a b then
-      let sb := scale3Arr.getD b.1 1
-      let okReps := (canonRepsRaw3 a b).toList.all fun code =>
+      let sb := scale3Nat b.1
+      let pbf := repFwd3Nat b.1
+      let pbb := repBwd3Nat b.1
+      let lStab := (lStab3Arr.getD b.1 #[]).toList
+      let reps := (canonRepsRaw3 a b).toList
+      let muls := (mulRawCanon3 a b).toList
+      let okReps := reps.all fun code =>
         let (hRep, c, L, _) := unpackRep3 code
-        verifySingleHStepNat 3 6 s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
-          a.1 b.1 c.1 (hRep.1 / 6) (hRep.1 % 6) L
-      let okPart := checkOrbitMasks3 a b 0 (canonRepsRaw3 a b).toList
-      let lhsArr := accumLhs3 sa sb (canonRepsRaw3 a b).toList
-      let rhsArr := accumRhs3 (mulRawCanon3 a b).toList
-      let okSum := allRange 92 (fun c => lhsArr.getD c 0 == rhsArr.getD c 0)
+        verifySingleHStepFast3 p1f p1b pbf pbb (repFwd3Nat c.1) (repBwd3Nat c.1)
+          (hRep.1 / 6) (hRep.1 % 6) L
+      let okPart := checkOrbitMasks3Fast rStab lStab 0 reps
+      let okBnd := decide (muls.foldl (fun acc code => acc + code / 92) 0 < polyBase3)
+      let okSum := okBnd && (accumLhs3 sa sb reps == accumRhs3 muls)
       okReps && okPart && okSum
     else true
 
