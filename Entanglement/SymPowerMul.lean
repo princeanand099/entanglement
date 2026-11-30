@@ -193,16 +193,23 @@ def verifySingleHStep {k N : ℕ} (π : Fin N → Equiv.Perm (Fin (2 * k + 2)))
   let dual := symDual k
   let π1 := π a
   let π2 := embedH k 1 h1 * π b * embedH k h0 1
-  let fwd := wbComputeFwd dual π1 π2
-  let bwd := wbComputeBwd dual π1 π2
+  let fwdList := (List.finRange (2 * k + 2)).map (wbComputeFwd dual π1 π2)
+  let bwdList := (List.finRange (2 * k + 2)).map (wbComputeBwd dual π1 π2)
+  let fwd : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => fwdList.getD m.1 ⟨0, by omega⟩
+  let bwd : Fin (2 * k + 2) → Fin (2 * k + 2) := fun m => bwdList.getD m.1 ⟨0, by omega⟩
   if hperm : isPermPair fwd bwd = true then
     let τ := permOfPair fwd bwd hperm
     let loops := wbComputeLoops dual π1 π2
     if hL : loops.length = L then
       let loopRep : Fin L → Fin (2 * k + 2) := fun ℓ => loops[ℓ.1]'(by omega)
-      let labelRaw := wbComputeLabel dual π1 π2 bwd loops
+      let label0List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (0, m)
+      let label1List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (1, m)
+      let label2List := (List.finRange (2 * k + 2)).map fun m => wbComputeLabel dual π1 π2 bwd loops (2, m)
       let label : WBVert (2 * k + 2) → Fin (2 * k + 2 + L) := fun v =>
-        ⟨(labelRaw v).1, by have := (labelRaw v).2; omega⟩
+        let r := if v.1 == 0 then label0List.getD v.2.1 ⟨0, by omega⟩
+                 else if v.1 == 1 then label1List.getD v.2.1 ⟨0, by omega⟩
+                 else label2List.getD v.2.1 ⟨0, by omega⟩
+        ⟨r.1, by have := r.2; omega⟩
       if checkWBMul (2 * (2 * k + 2) + 2) dual π1 π2 τ label loopRep then
         let ((p0, p1, q0, q1)) := computeDoubleCosetH k (π c) τ
         if hp0 : isPermPair p0.1 p0.2 = true then

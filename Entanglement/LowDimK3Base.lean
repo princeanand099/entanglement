@@ -477,14 +477,26 @@ def s3Equiv : Equiv.Perm (Fin 3) ≃ Fin 6 where
   toFun := s3Idx
   invFun := s3Perm
   left_inv p := by
-    ext x
     have h01 : p 0 ≠ p 1 := fun h => by have := p.injective h; omega
     have h02 : p 0 ≠ p 2 := fun h => by have := p.injective h; omega
     have h12 : p 1 ≠ p 2 := fun h => by have := p.injective h; omega
-    have hp0 := p 0; have hp1 := p 1; have hp2 := p 2
-    fin_cases hp0 <;> fin_cases hp1 <;> fin_cases hp2 <;>
-      simp_all [s3Idx, s3Perm, permOfPair, s3Fwd, s3FwdArr] <;>
-      (fin_cases x <;> simp_all)
+    have hidx : ∀ (i : Fin 6), s3Idx p = i → s3Perm i 0 = p 0 → s3Perm i 1 = p 1 → s3Perm i 2 = p 2 → s3Perm (s3Idx p) = p := by
+      intro i hi h0 h1 h2; rw [hi]; ext x; fin_cases x <;> assumption
+    generalize hp0 : p 0 = a0
+    generalize hp1 : p 1 = a1
+    generalize hp2 : p 2 = a2
+    fin_cases a0 <;> fin_cases a1 <;> fin_cases a2
+    all_goals rw [hp0] at h01 h02; rw [hp1] at h01 h12; rw [hp2] at h02 h12
+    all_goals try exact absurd rfl h01
+    all_goals try exact absurd rfl h02
+    all_goals try exact absurd rfl h12
+    all_goals (first
+      | exact hidx 0 (by simp [s3Idx, hp0, hp1]) (by rw [hp0]; decide) (by rw [hp1]; decide) (by rw [hp2]; decide)
+      | exact hidx 1 (by simp [s3Idx, hp0, hp1]) (by rw [hp0]; decide) (by rw [hp1]; decide) (by rw [hp2]; decide)
+      | exact hidx 2 (by simp [s3Idx, hp0, hp1]) (by rw [hp0]; decide) (by rw [hp1]; decide) (by rw [hp2]; decide)
+      | exact hidx 3 (by simp [s3Idx, hp0, hp1]) (by rw [hp0]; decide) (by rw [hp1]; decide) (by rw [hp2]; decide)
+      | exact hidx 4 (by simp [s3Idx, hp0, hp1]) (by rw [hp0]; decide) (by rw [hp1]; decide) (by rw [hp2]; decide)
+      | exact hidx 5 (by simp [s3Idx, hp0, hp1]) (by rw [hp0]; decide) (by rw [hp1]; decide) (by rw [hp2]; decide))
   right_inv i := by revert i; decide
 
 def h3Equiv : Equiv.Perm (Fin 3) × Equiv.Perm (Fin 3) ≃ Fin 36 where
@@ -492,7 +504,7 @@ def h3Equiv : Equiv.Perm (Fin 3) × Equiv.Perm (Fin 3) ≃ Fin 36 where
   invFun i := (s3Perm ⟨i.1 / 6, by omega⟩, s3Perm ⟨i.1 % 6, by omega⟩)
   left_inv p := by
     rcases p with ⟨p0, p1⟩
-    ext
+    apply Prod.ext
     · have hlt := (s3Equiv p1).isLt
       have hdiv : ((s3Equiv p0).1 * 6 + (s3Equiv p1).1) / 6 = (s3Equiv p0).1 := by omega
       simp only [hdiv, Fin.eta]
@@ -570,6 +582,7 @@ lemma T3_adj (a : Fin 92) : (T3 a)ᴴ = T3 (adj3 a) := by
   simp only [T3, symOp_conjTranspose, hsc]
   exact symOp3_eq_of_checkDoubleCosetEq (scale3 (adj3 a)) (repPerm3 a)⁻¹ (repPerm3 (adj3 a)) hdc
 
+set_option maxHeartbeats 2000000 in
 lemma T3_ptSwap (a : Fin 92) :
     (partialTransposeIn ((T3 a).submatrix (eKFin 3 5) (eKFin 3 5))).submatrix
       (swapInEquiv 3 5) (swapInEquiv 3 5) =
@@ -695,102 +708,210 @@ private def verifyCanonSumRow (a : Fin 92) : Bool :=
       okCov && okSum
     else true
 
-private lemma verifyCanonReps_0 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 0, by omega⟩ = true := by decide
-private lemma verifyCanonReps_1 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 6, by omega⟩ = true := by decide
-private lemma verifyCanonReps_2 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 12, by omega⟩ = true := by decide
-private lemma verifyCanonReps_3 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 18, by omega⟩ = true := by decide
-private lemma verifyCanonReps_4 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 24, by omega⟩ = true := by decide
-private lemma verifyCanonReps_5 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 30, by omega⟩ = true := by decide
-private lemma verifyCanonReps_6 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 36, by omega⟩ = true := by decide
-private lemma verifyCanonReps_7 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 42, by omega⟩ = true := by decide
-private lemma verifyCanonReps_8 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 48, by omega⟩ = true := by decide
-private lemma verifyCanonReps_9 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 54, by omega⟩ = true := by decide
-private lemma verifyCanonReps_10 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 60, by omega⟩ = true := by decide
-private lemma verifyCanonReps_11 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 66, by omega⟩ = true := by decide
-private lemma verifyCanonReps_12 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 72, by omega⟩ = true := by decide
-private lemma verifyCanonReps_13 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 78, by omega⟩ = true := by decide
-private lemma verifyCanonReps_14 : ∀ a : Fin 6, verifyCanonRepsRow ⟨a.1 + 84, by omega⟩ = true := by decide
-private lemma verifyCanonReps_15 : ∀ a : Fin 2, verifyCanonRepsRow ⟨a.1 + 90, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_0 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 0, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_1 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 3, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_2 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 6, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_3 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 9, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_4 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 12, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_5 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 15, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_6 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 18, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_7 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 21, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_8 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 24, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_9 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 27, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_10 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 30, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_11 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 33, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_12 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 36, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_13 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 39, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_14 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 42, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_15 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 45, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_16 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 48, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_17 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 51, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_18 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 54, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_19 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 57, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_20 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 60, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_21 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 63, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_22 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 66, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_23 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 69, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_24 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 72, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_25 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 75, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_26 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 78, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_27 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 81, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_28 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 84, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_29 : ∀ a : Fin 3, verifyCanonRepsRow ⟨a.1 + 87, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonReps_30 : ∀ a : Fin 2, verifyCanonRepsRow ⟨a.1 + 90, by omega⟩ = true := by decide
 
 private lemma verifyCanonReps_all (a : Fin 92) : verifyCanonRepsRow a = true := by
-  by_cases h0 : a.1 < 6
-  · simpa [Nat.sub_add_cancel (by omega : 0 ≤ a.1)] using verifyCanonReps_0 ⟨a.1 - 0, by omega⟩
-  ·
-  by_cases h1 : a.1 < 12
-  · simpa [Nat.sub_add_cancel (by omega : 6 ≤ a.1)] using verifyCanonReps_1 ⟨a.1 - 6, by omega⟩
-  ·
-  by_cases h2 : a.1 < 18
-  · simpa [Nat.sub_add_cancel (by omega : 12 ≤ a.1)] using verifyCanonReps_2 ⟨a.1 - 12, by omega⟩
-  ·
-  by_cases h3 : a.1 < 24
-  · simpa [Nat.sub_add_cancel (by omega : 18 ≤ a.1)] using verifyCanonReps_3 ⟨a.1 - 18, by omega⟩
-  ·
-  by_cases h4 : a.1 < 30
-  · simpa [Nat.sub_add_cancel (by omega : 24 ≤ a.1)] using verifyCanonReps_4 ⟨a.1 - 24, by omega⟩
-  ·
-  by_cases h5 : a.1 < 36
-  · simpa [Nat.sub_add_cancel (by omega : 30 ≤ a.1)] using verifyCanonReps_5 ⟨a.1 - 30, by omega⟩
-  ·
-  by_cases h6 : a.1 < 42
-  · simpa [Nat.sub_add_cancel (by omega : 36 ≤ a.1)] using verifyCanonReps_6 ⟨a.1 - 36, by omega⟩
-  ·
-  by_cases h7 : a.1 < 48
-  · simpa [Nat.sub_add_cancel (by omega : 42 ≤ a.1)] using verifyCanonReps_7 ⟨a.1 - 42, by omega⟩
-  ·
-  by_cases h8 : a.1 < 54
-  · simpa [Nat.sub_add_cancel (by omega : 48 ≤ a.1)] using verifyCanonReps_8 ⟨a.1 - 48, by omega⟩
-  ·
-  by_cases h9 : a.1 < 60
-  · simpa [Nat.sub_add_cancel (by omega : 54 ≤ a.1)] using verifyCanonReps_9 ⟨a.1 - 54, by omega⟩
-  ·
-  by_cases h10 : a.1 < 66
-  · simpa [Nat.sub_add_cancel (by omega : 60 ≤ a.1)] using verifyCanonReps_10 ⟨a.1 - 60, by omega⟩
-  ·
-  by_cases h11 : a.1 < 72
-  · simpa [Nat.sub_add_cancel (by omega : 66 ≤ a.1)] using verifyCanonReps_11 ⟨a.1 - 66, by omega⟩
-  ·
-  by_cases h12 : a.1 < 78
-  · simpa [Nat.sub_add_cancel (by omega : 72 ≤ a.1)] using verifyCanonReps_12 ⟨a.1 - 72, by omega⟩
-  ·
-  by_cases h13 : a.1 < 84
-  · simpa [Nat.sub_add_cancel (by omega : 78 ≤ a.1)] using verifyCanonReps_13 ⟨a.1 - 78, by omega⟩
-  ·
-  by_cases h14 : a.1 < 90
-  · simpa [Nat.sub_add_cancel (by omega : 84 ≤ a.1)] using verifyCanonReps_14 ⟨a.1 - 84, by omega⟩
-  ·
-    simpa [Nat.sub_add_cancel (by omega : 90 ≤ a.1)] using verifyCanonReps_15 ⟨a.1 - 90, by omega⟩
-private lemma verifyCanonSum_0 : ∀ a : Fin 12, verifyCanonSumRow ⟨a.1 + 0, by omega⟩ = true := by decide
-private lemma verifyCanonSum_1 : ∀ a : Fin 12, verifyCanonSumRow ⟨a.1 + 12, by omega⟩ = true := by decide
-private lemma verifyCanonSum_2 : ∀ a : Fin 12, verifyCanonSumRow ⟨a.1 + 24, by omega⟩ = true := by decide
-private lemma verifyCanonSum_3 : ∀ a : Fin 12, verifyCanonSumRow ⟨a.1 + 36, by omega⟩ = true := by decide
-private lemma verifyCanonSum_4 : ∀ a : Fin 12, verifyCanonSumRow ⟨a.1 + 48, by omega⟩ = true := by decide
-private lemma verifyCanonSum_5 : ∀ a : Fin 12, verifyCanonSumRow ⟨a.1 + 60, by omega⟩ = true := by decide
-private lemma verifyCanonSum_6 : ∀ a : Fin 12, verifyCanonSumRow ⟨a.1 + 72, by omega⟩ = true := by decide
-private lemma verifyCanonSum_7 : ∀ a : Fin 8, verifyCanonSumRow ⟨a.1 + 84, by omega⟩ = true := by decide
+  if h0 : a.1 < 3 then
+    simpa [Nat.sub_add_cancel (by omega : 0 ≤ a.1)] using verifyCanonReps_0 ⟨a.1 - 0, by omega⟩
+  else if h1 : a.1 < 6 then
+    simpa [Nat.sub_add_cancel (by omega : 3 ≤ a.1)] using verifyCanonReps_1 ⟨a.1 - 3, by omega⟩
+  else if h2 : a.1 < 9 then
+    simpa [Nat.sub_add_cancel (by omega : 6 ≤ a.1)] using verifyCanonReps_2 ⟨a.1 - 6, by omega⟩
+  else if h3 : a.1 < 12 then
+    simpa [Nat.sub_add_cancel (by omega : 9 ≤ a.1)] using verifyCanonReps_3 ⟨a.1 - 9, by omega⟩
+  else if h4 : a.1 < 15 then
+    simpa [Nat.sub_add_cancel (by omega : 12 ≤ a.1)] using verifyCanonReps_4 ⟨a.1 - 12, by omega⟩
+  else if h5 : a.1 < 18 then
+    simpa [Nat.sub_add_cancel (by omega : 15 ≤ a.1)] using verifyCanonReps_5 ⟨a.1 - 15, by omega⟩
+  else if h6 : a.1 < 21 then
+    simpa [Nat.sub_add_cancel (by omega : 18 ≤ a.1)] using verifyCanonReps_6 ⟨a.1 - 18, by omega⟩
+  else if h7 : a.1 < 24 then
+    simpa [Nat.sub_add_cancel (by omega : 21 ≤ a.1)] using verifyCanonReps_7 ⟨a.1 - 21, by omega⟩
+  else if h8 : a.1 < 27 then
+    simpa [Nat.sub_add_cancel (by omega : 24 ≤ a.1)] using verifyCanonReps_8 ⟨a.1 - 24, by omega⟩
+  else if h9 : a.1 < 30 then
+    simpa [Nat.sub_add_cancel (by omega : 27 ≤ a.1)] using verifyCanonReps_9 ⟨a.1 - 27, by omega⟩
+  else if h10 : a.1 < 33 then
+    simpa [Nat.sub_add_cancel (by omega : 30 ≤ a.1)] using verifyCanonReps_10 ⟨a.1 - 30, by omega⟩
+  else if h11 : a.1 < 36 then
+    simpa [Nat.sub_add_cancel (by omega : 33 ≤ a.1)] using verifyCanonReps_11 ⟨a.1 - 33, by omega⟩
+  else if h12 : a.1 < 39 then
+    simpa [Nat.sub_add_cancel (by omega : 36 ≤ a.1)] using verifyCanonReps_12 ⟨a.1 - 36, by omega⟩
+  else if h13 : a.1 < 42 then
+    simpa [Nat.sub_add_cancel (by omega : 39 ≤ a.1)] using verifyCanonReps_13 ⟨a.1 - 39, by omega⟩
+  else if h14 : a.1 < 45 then
+    simpa [Nat.sub_add_cancel (by omega : 42 ≤ a.1)] using verifyCanonReps_14 ⟨a.1 - 42, by omega⟩
+  else if h15 : a.1 < 48 then
+    simpa [Nat.sub_add_cancel (by omega : 45 ≤ a.1)] using verifyCanonReps_15 ⟨a.1 - 45, by omega⟩
+  else if h16 : a.1 < 51 then
+    simpa [Nat.sub_add_cancel (by omega : 48 ≤ a.1)] using verifyCanonReps_16 ⟨a.1 - 48, by omega⟩
+  else if h17 : a.1 < 54 then
+    simpa [Nat.sub_add_cancel (by omega : 51 ≤ a.1)] using verifyCanonReps_17 ⟨a.1 - 51, by omega⟩
+  else if h18 : a.1 < 57 then
+    simpa [Nat.sub_add_cancel (by omega : 54 ≤ a.1)] using verifyCanonReps_18 ⟨a.1 - 54, by omega⟩
+  else if h19 : a.1 < 60 then
+    simpa [Nat.sub_add_cancel (by omega : 57 ≤ a.1)] using verifyCanonReps_19 ⟨a.1 - 57, by omega⟩
+  else if h20 : a.1 < 63 then
+    simpa [Nat.sub_add_cancel (by omega : 60 ≤ a.1)] using verifyCanonReps_20 ⟨a.1 - 60, by omega⟩
+  else if h21 : a.1 < 66 then
+    simpa [Nat.sub_add_cancel (by omega : 63 ≤ a.1)] using verifyCanonReps_21 ⟨a.1 - 63, by omega⟩
+  else if h22 : a.1 < 69 then
+    simpa [Nat.sub_add_cancel (by omega : 66 ≤ a.1)] using verifyCanonReps_22 ⟨a.1 - 66, by omega⟩
+  else if h23 : a.1 < 72 then
+    simpa [Nat.sub_add_cancel (by omega : 69 ≤ a.1)] using verifyCanonReps_23 ⟨a.1 - 69, by omega⟩
+  else if h24 : a.1 < 75 then
+    simpa [Nat.sub_add_cancel (by omega : 72 ≤ a.1)] using verifyCanonReps_24 ⟨a.1 - 72, by omega⟩
+  else if h25 : a.1 < 78 then
+    simpa [Nat.sub_add_cancel (by omega : 75 ≤ a.1)] using verifyCanonReps_25 ⟨a.1 - 75, by omega⟩
+  else if h26 : a.1 < 81 then
+    simpa [Nat.sub_add_cancel (by omega : 78 ≤ a.1)] using verifyCanonReps_26 ⟨a.1 - 78, by omega⟩
+  else if h27 : a.1 < 84 then
+    simpa [Nat.sub_add_cancel (by omega : 81 ≤ a.1)] using verifyCanonReps_27 ⟨a.1 - 81, by omega⟩
+  else if h28 : a.1 < 87 then
+    simpa [Nat.sub_add_cancel (by omega : 84 ≤ a.1)] using verifyCanonReps_28 ⟨a.1 - 84, by omega⟩
+  else if h29 : a.1 < 90 then
+    simpa [Nat.sub_add_cancel (by omega : 87 ≤ a.1)] using verifyCanonReps_29 ⟨a.1 - 87, by omega⟩
+  else
+    simpa [Nat.sub_add_cancel (by omega : 90 ≤ a.1)] using verifyCanonReps_30 ⟨a.1 - 90, by omega⟩
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_0 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 0, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_1 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 6, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_2 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 12, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_3 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 18, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_4 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 24, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_5 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 30, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_6 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 36, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_7 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 42, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_8 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 48, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_9 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 54, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_10 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 60, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_11 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 66, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_12 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 72, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_13 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 78, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_14 : ∀ a : Fin 6, verifyCanonSumRow ⟨a.1 + 84, by omega⟩ = true := by decide
+set_option maxHeartbeats 4000000 in
+private lemma verifyCanonSum_15 : ∀ a : Fin 2, verifyCanonSumRow ⟨a.1 + 90, by omega⟩ = true := by decide
 
 private lemma verifyCanonSum_all (a : Fin 92) : verifyCanonSumRow a = true := by
-  by_cases h0 : a.1 < 12
-  · simpa [Nat.sub_add_cancel (by omega : 0 ≤ a.1)] using verifyCanonSum_0 ⟨a.1 - 0, by omega⟩
-  ·
-  by_cases h1 : a.1 < 24
-  · simpa [Nat.sub_add_cancel (by omega : 12 ≤ a.1)] using verifyCanonSum_1 ⟨a.1 - 12, by omega⟩
-  ·
-  by_cases h2 : a.1 < 36
-  · simpa [Nat.sub_add_cancel (by omega : 24 ≤ a.1)] using verifyCanonSum_2 ⟨a.1 - 24, by omega⟩
-  ·
-  by_cases h3 : a.1 < 48
-  · simpa [Nat.sub_add_cancel (by omega : 36 ≤ a.1)] using verifyCanonSum_3 ⟨a.1 - 36, by omega⟩
-  ·
-  by_cases h4 : a.1 < 60
-  · simpa [Nat.sub_add_cancel (by omega : 48 ≤ a.1)] using verifyCanonSum_4 ⟨a.1 - 48, by omega⟩
-  ·
-  by_cases h5 : a.1 < 72
-  · simpa [Nat.sub_add_cancel (by omega : 60 ≤ a.1)] using verifyCanonSum_5 ⟨a.1 - 60, by omega⟩
-  ·
-  by_cases h6 : a.1 < 84
-  · simpa [Nat.sub_add_cancel (by omega : 72 ≤ a.1)] using verifyCanonSum_6 ⟨a.1 - 72, by omega⟩
-  ·
-    simpa [Nat.sub_add_cancel (by omega : 84 ≤ a.1)] using verifyCanonSum_7 ⟨a.1 - 84, by omega⟩
+  if h0 : a.1 < 6 then
+    simpa [Nat.sub_add_cancel (by omega : 0 ≤ a.1)] using verifyCanonSum_0 ⟨a.1 - 0, by omega⟩
+  else if h1 : a.1 < 12 then
+    simpa [Nat.sub_add_cancel (by omega : 6 ≤ a.1)] using verifyCanonSum_1 ⟨a.1 - 6, by omega⟩
+  else if h2 : a.1 < 18 then
+    simpa [Nat.sub_add_cancel (by omega : 12 ≤ a.1)] using verifyCanonSum_2 ⟨a.1 - 12, by omega⟩
+  else if h3 : a.1 < 24 then
+    simpa [Nat.sub_add_cancel (by omega : 18 ≤ a.1)] using verifyCanonSum_3 ⟨a.1 - 18, by omega⟩
+  else if h4 : a.1 < 30 then
+    simpa [Nat.sub_add_cancel (by omega : 24 ≤ a.1)] using verifyCanonSum_4 ⟨a.1 - 24, by omega⟩
+  else if h5 : a.1 < 36 then
+    simpa [Nat.sub_add_cancel (by omega : 30 ≤ a.1)] using verifyCanonSum_5 ⟨a.1 - 30, by omega⟩
+  else if h6 : a.1 < 42 then
+    simpa [Nat.sub_add_cancel (by omega : 36 ≤ a.1)] using verifyCanonSum_6 ⟨a.1 - 36, by omega⟩
+  else if h7 : a.1 < 48 then
+    simpa [Nat.sub_add_cancel (by omega : 42 ≤ a.1)] using verifyCanonSum_7 ⟨a.1 - 42, by omega⟩
+  else if h8 : a.1 < 54 then
+    simpa [Nat.sub_add_cancel (by omega : 48 ≤ a.1)] using verifyCanonSum_8 ⟨a.1 - 48, by omega⟩
+  else if h9 : a.1 < 60 then
+    simpa [Nat.sub_add_cancel (by omega : 54 ≤ a.1)] using verifyCanonSum_9 ⟨a.1 - 54, by omega⟩
+  else if h10 : a.1 < 66 then
+    simpa [Nat.sub_add_cancel (by omega : 60 ≤ a.1)] using verifyCanonSum_10 ⟨a.1 - 60, by omega⟩
+  else if h11 : a.1 < 72 then
+    simpa [Nat.sub_add_cancel (by omega : 66 ≤ a.1)] using verifyCanonSum_11 ⟨a.1 - 66, by omega⟩
+  else if h12 : a.1 < 78 then
+    simpa [Nat.sub_add_cancel (by omega : 72 ≤ a.1)] using verifyCanonSum_12 ⟨a.1 - 72, by omega⟩
+  else if h13 : a.1 < 84 then
+    simpa [Nat.sub_add_cancel (by omega : 78 ≤ a.1)] using verifyCanonSum_13 ⟨a.1 - 78, by omega⟩
+  else if h14 : a.1 < 90 then
+    simpa [Nat.sub_add_cancel (by omega : 84 ≤ a.1)] using verifyCanonSum_14 ⟨a.1 - 84, by omega⟩
+  else
+    simpa [Nat.sub_add_cancel (by omega : 90 ≤ a.1)] using verifyCanonSum_15 ⟨a.1 - 90, by omega⟩
+
+private lemma find?_ex_of_any {α : Type*} (l : List α) (p : α → Bool)
+    (hex : ∃ r ∈ l, p r = true) :
+    ∃ r ∈ l, p r = true ∧ l.find? p = some r := by
+  cases hf : l.find? p with
+  | none =>
+    exfalso
+    rcases hex with ⟨r, hr, hp⟩
+    have := List.find?_eq_none.mp hf r hr
+    rw [hp] at this; exact absurd this (by decide)
+  | some r =>
+    exact ⟨r, List.mem_of_find?_eq_some hf, List.find?_some hf, rfl⟩
 
 private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
     T3 a * T3 b = ((1 / 1296 : ℚ) : ℂ) • intLinComb T3 (mulTable3 a b) := by
@@ -804,7 +925,8 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
   simp only [hc, ↓reduceIte, Bool.and_eq_true, List.all_eq_true, List.mem_finRange, true_implies,
     List.any_eq_true, beq_iff_eq] at hsum_b
   rcases hsum_b with ⟨hcov, hsum_c⟩
-  simp only [List.foldl_map] at hsum_c
+  have horb_eq : ∀ h, orbitOut3With (canonRepsOf a b) a b h = orbitOut3 a b h := fun _ => rfl
+  simp only [List.foldl_map, horb_eq] at hsum_c
   have hstep : ∀ h : Equiv.Perm (Fin 3) × Equiv.Perm (Fin 3),
       symProj 3 5 * (wbOp (d := 5) (symDual 3) (repPerm3 a) *
         (wbOp (d := 5) (symDual 3) (embedH 3 h.1 h.2) * wbOp (d := 5) (symDual 3) (repPerm3 b))) *
@@ -815,17 +937,10 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
     let hi := h3Equiv h
     have hex := hcov hi
     have hfind : ∃ r ∈ canonRepsOf a b, inOrbit3 a b r.1 hi = true ∧
-        (canonRepsOf a b).find? (fun r => inOrbit3 a b r.1 hi) = some r := by
-      cases hf : (canonRepsOf a b).find? (fun r => inOrbit3 a b r.1 hi) with
-      | none =>
-        exfalso
-        rcases hex with ⟨r, hr, horb⟩
-        have := List.find?_eq_none.mp hf r hr
-        rw [horb] at this; exact absurd this (by decide)
-      | some r =>
-        exact ⟨r, List.mem_of_find?_eq_some hf, List.find?_some hf, rfl⟩
+        (canonRepsOf a b).find? (fun r => inOrbit3 a b r.1 hi) = some r :=
+      find?_ex_of_any (canonRepsOf a b) (fun r => inOrbit3 a b r.1 hi) hex
     rcases hfind with ⟨⟨hRep, c0, L0⟩, hmem, horb, hfeq⟩
-    have hout : orbitOut3 a b hi = (c0, L0) := by simp [orbitOut3, hfeq]
+    have hout : orbitOut3 a b hi = (c0, L0) := by unfold orbitOut3 orbitOut3With; rw [hfeq]
     rw [hout]
     have hrep_ok := hreps_b (hRep, c0, L0) hmem
     have hbase := symProj_wbOp_mul_of_verifySingleHStep (d := 5) repPerm3 a b c0
@@ -847,13 +962,13 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
         s3Perm (unpackQuad rc).2.1 * (h3Equiv.symm hRep).2 * s3Perm (unpackQuad lc).2.1) := by
       have hh0 : h.1 = (h3Equiv.symm hi).1 := by simp [hi]
       have hh1 : h.2 = (h3Equiv.symm hi).2 := by simp [hi]
-      ext
-      · rw [hh0]; simp only [h3Equiv, Equiv.symm_apply_apply, Equiv.coe_fn_symm_mk]
+      apply Prod.ext
+      · rw [hh0]; simp only [h3Equiv, Equiv.coe_fn_symm_mk]
         rw [s3Perm_mul, s3Perm_mul]; congr 1
         have hassoc : ∀ x y z : Fin 6, s3Mul x (s3Mul y z) = s3Mul (s3Mul x y) z := by decide
         have := hassoc (unpackQuad lc).1 ⟨hRep.1 / 6, by omega⟩ (unpackQuad rc).1
         rw [← this, heq0]
-      · rw [hh1]; simp only [h3Equiv, Equiv.symm_apply_apply, Equiv.coe_fn_symm_mk]
+      · rw [hh1]; simp only [h3Equiv, Equiv.coe_fn_symm_mk]
         rw [s3Perm_mul, s3Perm_mul]; congr 1
         have hassoc : ∀ x y z : Fin 6, s3Mul x (s3Mul y z) = s3Mul (s3Mul x y) z := by decide
         have := hassoc (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩ (unpackQuad lc).2.1
@@ -946,11 +1061,17 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
         have hdvd : scale3Arr.getD c.1 1 ∣
             (36 * scale3Arr.getD a.1 1 * scale3Arr.getD b.1 1 * 5 ^ (orbitOut3 a b h).2) :=
           dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (dvd_mul_of_dvd_left (hsc_dvd c) _) _) _
-        rw [Nat.cast_div hdvd (by exact_mod_cast scale3_ne_zero c)]
+        have hne : scale3Arr.getD c.1 1 ≠ 0 := by
+          have h0 := scale3_ne_zero c; simp only [scale3, Nat.cast_eq_zero] at h0; exact h0
+        rw [Nat.cast_div hdvd (by exact_mod_cast hne)]
         simp only [scale3]; push_cast; ring
       · have hbeq : ((orbitOut3 a b h).1 == c) = false := beq_false_of_ne hEq
         simp only [hbeq, Bool.false_eq_true, ↓reduceIte, hEq]; ring
-  have hc_int := hsum_c c
+  have hc_int : (((List.finRange 36).foldl (fun acc h =>
+      if (orbitOut3 a b h).1 == c then
+        acc + (36 * scale3Arr.getD a.1 1 * scale3Arr.getD b.1 1 * 5 ^ (orbitOut3 a b h).2) / scale3Arr.getD c.1 1
+      else acc) 0 : ℕ) : ℤ) =
+      (mulTable3 a b).foldr (fun p (acc : ℤ) => if p.1 == c then p.2 + acc else acc) 0 := hsum_c c
   have hc_q : (((mulTable3 a b).foldr (fun p (acc : ℤ) => if p.1 = c then p.2 + acc else acc) 0 : ℤ) : ℚ) =
       ∑ h : Fin 36,
         if (orbitOut3 a b h).1 = c then
@@ -994,8 +1115,9 @@ lemma T3_mul (a b : Fin 92) :
     induction (mulTable3 (adj3 b) (adj3 a)) with
     | nil => simp [intLinComb]
     | cons p rest ih =>
-      simp only [intLinComb, List.map_cons, Matrix.conjTranspose_add, Matrix.conjTranspose_smul,
-        ih, T3_adj, Complex.star_def, map_intCast]
+      simp only [intLinComb] at ih ⊢
+      simp only [List.map_cons, List.foldr_cons, Matrix.conjTranspose_add,
+        Matrix.conjTranspose_smul, ih, T3_adj, Complex.star_def, map_intCast]
 
 lemma T3_canonical_4 :
     symOp 3 5 1 1 = T3 ⟨91, by omega⟩ ∧
