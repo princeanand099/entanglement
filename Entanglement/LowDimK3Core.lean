@@ -17,7 +17,7 @@ import Entanglement.LowDimK3Reps2
 
 Defines the `N = 92` double-coset basis `T3 a`, verifies adjoints, partial-transpose
 conjugation, stabilizer orbits `RStab(a) \ (S_3 × S_3) / LStab(b)`, and the full
-multiplication table `mulTable3` using precomputed orbit representatives and multiplicities.
+multiplication table `mulTable3` using 36-bit orbit masks over precomputed orbit reps.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -598,7 +598,7 @@ lemma T3_ptSwap (a : Fin 92) :
   congr 1
   exact symOp3_eq_of_checkDoubleCosetEq (scale3 (ptSwap3 a)) _ _ hdc
 
-/-! ### Stabilizer Verification & Precomputed Orbit Representatives -/
+/-! ### Stabilizer Verification & 36-Bit Orbit Masks -/
 
 def unpackQuad (code : Nat) : Fin 6 × Fin 6 × Fin 6 × Fin 6 :=
   (⟨(code / 216) % 6, by omega⟩, ⟨(code / 36) % 6, by omega⟩,
@@ -619,17 +619,6 @@ def checkLStabAll : Bool :=
 lemma rStab3_ok : checkRStabAll = true := by decide
 lemma lStab3_ok : checkLStabAll = true := by decide
 
-def inOrbit3 (a b : Fin 92) (hRep h : Fin 36) : Bool :=
-  let h0 : Fin 6 := ⟨hRep.1 / 6, by omega⟩
-  let h1 : Fin 6 := ⟨hRep.1 % 6, by omega⟩
-  let t0 : Fin 6 := ⟨h.1 / 6, by omega⟩
-  let t1 : Fin 6 := ⟨h.1 % 6, by omega⟩
-  (rStab3Arr.getD a.1 #[]).toList.any fun rc =>
-    let (r0, r1, _, _) := unpackQuad rc
-    (lStab3Arr.getD b.1 #[]).toList.any fun lc =>
-      let (l0, l1, _, _) := unpackQuad lc
-      s3Mul l0 (s3Mul h0 r0) == t0 && s3Mul r1 (s3Mul h1 l1) == t1
-
 def isCanonPair3 (a b : Fin 92) : Bool :=
   a.1 * 92 + b.1 ≤ (adj3 b).1 * 92 + (adj3 a).1
 
@@ -649,16 +638,34 @@ def canonRepsRaw3 (a b : Fin 92) : Array Nat :=
   else if a.1 < 50 then (canonReps3Part1.getD (a.1 - 25) #[]).getD b.1 #[]
   else (canonReps3Part2.getD (a.1 - 50) #[]).getD b.1 #[]
 
-def canonRepsOf (a b : Fin 92) : List (Fin 36 × Fin 92 × ℕ × ℕ) :=
-  (canonRepsRaw3 a b).toList.map unpackRep3
+def orbitMask3 (a b : Fin 92) (hRep : Fin 36) : Nat :=
+  let h0 : Fin 6 := ⟨hRep.1 / 6, by omega⟩
+  let h1 : Fin 6 := ⟨hRep.1 % 6, by omega⟩
+  (rStab3Arr.getD a.1 #[]).toList.foldl (fun acc rc =>
+    let (r0, r1, _, _) := unpackQuad rc
+    let hr0 := s3Mul h0 r0
+    let rh1 := s3Mul r1 h1
+    acc ||| (lStab3Arr.getD b.1 #[]).toList.foldl (fun acc2 lc =>
+      let (l0, l1, _, _) := unpackQuad lc
+      let t := (s3Mul l0 hr0).1 * 6 + (s3Mul rh1 l1).1
+      acc2 ||| (1 <<< t)) 0) 0
 
-def orbitOut3With (reps : List (Fin 36 × Fin 92 × ℕ × ℕ)) (a b : Fin 92) (h : Fin 36) : Fin 92 × ℕ :=
-  match reps.find? (fun r => inOrbit3 a b r.1 h) with
-  | some (_, c, L, _) => (c, L)
-  | none => (0, 0)
+def popcount36 (m : Nat) : Nat :=
+  (List.finRange 36).countP (fun h => m.testBit h.1)
+
+def checkOrbitMasks3 (a b : Fin 92) (acc : Nat) : List Nat → Bool
+  | [] => acc == 68719476735
+  | code :: rest =>
+    let (hRep, _, _, mult) := unpackRep3 code
+    let m := orbitMask3 a b hRep
+    (acc &&& m == 0) && (popcount36 m == mult) && checkOrbitMasks3 a b (acc ||| m) rest
+
+def orbitRepCode3 (a b : Fin 92) (h : Fin 36) : Nat :=
+  ((canonRepsRaw3 a b).toList.find? (fun code => (orbitMask3 a b (unpackRep3 code).1).testBit h.1)).getD 0
 
 def orbitOut3 (a b : Fin 92) (h : Fin 36) : Fin 92 × ℕ :=
-  orbitOut3With (canonRepsOf a b) a b h
+  let (_, c, L, _) := unpackRep3 (orbitRepCode3 a b h)
+  (c, L)
 
 def unpackMul3 (code : Nat) : Fin 92 × ℤ :=
   let c := code % 92
@@ -678,33 +685,26 @@ def mulTable3 (a b : Fin 92) : List (Fin 92 × ℤ) :=
   else
     ((mulRawCanon3 (adj3 b) (adj3 a)).toList.map unpackMul3).map fun p => (adj3 p.1, p.2)
 
-def isStrictInc3 : List (Fin 36 × Fin 92 × ℕ × ℕ) → Bool
-  | [] => true
-  | [_] => true
-  | x :: y :: rest => decide (x.1.1 < y.1.1) && isStrictInc3 (y :: rest)
-
 def verifyCanonRow3 (a : Fin 92) : Bool :=
   let sa := scale3Arr.getD a.1 1
   (List.finRange 92).all fun b =>
     if isCanonPair3 a b then
       let sb := scale3Arr.getD b.1 1
-      let reps := canonRepsOf a b
-      let okInc := isStrictInc3 reps
-      let okReps := reps.all fun r =>
-        let p := h3Equiv.symm r.1
-        verifySingleHStep repPerm3 a b r.2.1 p.1 p.2 r.2.2.1
-      let okCov := (List.finRange 36).all fun h =>
-        reps.any fun r => inOrbit3 a b r.1 h
-      let okMult := reps.all fun r =>
-        r.2.2.2 == (List.finRange 36).countP (fun h => reps.find? (fun r' => inOrbit3 a b r'.1 h) == some r)
-      let ml := mulTable3 a b
+      let okReps := (canonRepsRaw3 a b).toList.all fun code =>
+        let (hRep, c, L, _) := unpackRep3 code
+        let p := h3Equiv.symm hRep
+        verifySingleHStep repPerm3 a b c p.1 p.2 L
+      let okPart := checkOrbitMasks3 a b 0 (canonRepsRaw3 a b).toList
       let okSum := (List.finRange 92).all fun c =>
         let sc := scale3Arr.getD c.1 1
-        let lhs : ℕ := reps.foldl (fun acc r =>
-          if r.2.1 == c then acc + r.2.2.2 * ((36 * sa * sb * (5 ^ r.2.2.1)) / sc) else acc) 0
-        let rhs : ℤ := ml.foldr (fun p acc => if p.1 == c then p.2 + acc else acc) 0
+        let lhs : ℕ := (canonRepsRaw3 a b).toList.foldl (fun acc code =>
+          let (_, c0, L0, m0) := unpackRep3 code
+          if c0 == c then acc + m0 * ((36 * sa * sb * (5 ^ L0)) / sc) else acc) 0
+        let rhs : ℤ := (mulRawCanon3 a b).toList.foldr (fun code acc =>
+          let p := unpackMul3 code
+          if p.1 == c then p.2 + acc else acc) 0
         (lhs : ℤ) == rhs
-      okInc && okReps && okCov && okMult && okSum
+      okReps && okPart && okSum
     else true
 
 end LowDimK3
