@@ -15,21 +15,21 @@ namespace SymPower
 
 /-! ### 6. Pure-`Nat` Packed-Permutation Kernel Engine (Zero `Equiv.Perm` in `decide`) -/
 
-/-- Extract 3-bit entry `x` from a bit-packed `Nat` permutation (`n ≤ 8`). -/
-def pGet3 (p x : ℕ) : ℕ := (p >>> (3 * x)) &&& 7
+/-- Extract 3-bit entry `x` from a base-8 packed `Nat` permutation (`n ≤ 8`) using C-primitive `Nat` ops. -/
+def pGet3 (p x : ℕ) : ℕ := (p / 8 ^ x) % 8
 
-/-- Extract 4-bit entry `x` from a bit-packed `Nat` table (`val < 16`). -/
-def pGet4 (p x : ℕ) : ℕ := (p >>> (4 * x)) &&& 15
+/-- Extract 4-bit entry `x` from a base-16 packed `Nat` table (`val < 16`) using C-primitive `Nat` ops. -/
+def pGet4 (p x : ℕ) : ℕ := (p / 16 ^ x) % 16
 
-/-- Pack `n` 3-bit entries `f 0, ..., f (n-1)` into a single `Nat`. -/
+/-- Pack `n` 3-bit entries `f 0, ..., f (n-1)` into a single `Nat` using C-primitive `Nat` ops. -/
 def pPack3 : ℕ → (ℕ → ℕ) → ℕ
   | 0, _ => 0
-  | n + 1, f => pPack3 n f ||| ((f n &&& 7) <<< (3 * n))
+  | n + 1, f => pPack3 n f + (f n % 8) * 8 ^ n
 
-/-- Pack `n` 4-bit entries `f 0, ..., f (n-1)` into a single `Nat`. -/
+/-- Pack `n` 4-bit entries `f 0, ..., f (n-1)` into a single `Nat` using C-primitive `Nat` ops. -/
 def pPack4 : ℕ → (ℕ → ℕ) → ℕ
   | 0, _ => 0
-  | n + 1, f => pPack4 n f ||| ((f n &&& 15) <<< (4 * n))
+  | n + 1, f => pPack4 n f + (f n % 16) * 16 ^ n
 
 /-- Pure `Nat` universal check over `0, ..., n - 1` (avoids `List.finRange`). -/
 def allRange : ℕ → (ℕ → Bool) → Bool
@@ -64,56 +64,35 @@ lemma findRange_lt (n : ℕ) (f : ℕ → Bool) (r : ℕ) (h : findRange n f = s
     · cases h; omega
     · have := ih h; omega
 
-private lemma testBit_pPack3_ge (n : ℕ) (f : ℕ → ℕ) (j : ℕ) (hj : 3 * n ≤ j) :
-    (pPack3 n f).testBit j = false := by
+private lemma pPack3_lt (n : ℕ) (f : ℕ → ℕ) : pPack3 n f < 8 ^ n := by
   induction n with
   | zero => simp [pPack3]
   | succ n ih =>
-    simp only [pPack3, Nat.testBit_or, Bool.or_eq_false_iff]
-    refine ⟨ih (by omega), ?_⟩
-    rw [Nat.testBit_shiftLeft]
-    by_cases hge : 3 * n ≤ j
-    · simp only [decide_eq_true hge, Bool.true_and, Nat.testBit_and]
-      have h7 : (7 : ℕ).testBit (j - 3 * n) = false := by
-        apply Nat.testBit_lt_two_pow
-        have h3 : 3 ≤ j - 3 * n := by omega
-        have hpow : 2 ^ 3 ≤ 2 ^ (j - 3 * n) := Nat.pow_le_pow_right (by omega) h3
-        omega
-      simp [h7]
-    · simp [decide_eq_false hge]
+    simp only [pPack3, Nat.pow_succ]
+    have hm : f n % 8 < 8 := Nat.mod_lt _ (by omega)
+    have h1 : (f n % 8) * 8 ^ n ≤ 7 * 8 ^ n := Nat.mul_le_mul_right _ (by omega)
+    omega
 
 lemma pGet3_pPack3 (n : ℕ) (f : ℕ → ℕ) (hb : ∀ i < n, f i < 8) (i : ℕ) (hi : i < n) :
     pGet3 (pPack3 n f) i = f i := by
   induction n with
   | zero => omega
   | succ n ih =>
-    apply Nat.eq_of_testBit_eq
-    intro b
-    by_cases hb3 : b < 3
-    · have h7b : (7 : ℕ).testBit b = true := by match b with | 0 | 1 | 2 => decide | _ + 3 => omega
-      simp only [pGet3, Nat.testBit_and, Nat.testBit_shiftRight, pPack3, Nat.testBit_or,
-        Nat.testBit_shiftLeft, h7b, Bool.and_true]
-      by_cases hin : i = n
-      · subst hin
-        have h0 : (pPack3 i f).testBit (3 * i + b) = false := testBit_pPack3_ge i f _ (by omega)
-        have hge : 3 * i ≤ 3 * i + b := by omega
-        have hsub : 3 * i + b - 3 * i = b := by omega
-        simp [h0, hge, hsub, Nat.testBit_and, h7b]
-      · have hilt : i < n := by omega
-        have hlt : ¬ (3 * n ≤ 3 * i + b) := by omega
-        simp only [decide_eq_false hlt, Bool.false_and, Bool.or_false]
-        have hih := congr_arg (fun x => x.testBit b) (ih (fun j hj => hb j (by omega)) hilt)
-        simpa [pGet3, Nat.testBit_and, Nat.testBit_shiftRight, h7b] using hih
-    · have h7b : (7 : ℕ).testBit b = false := by
-        apply Nat.testBit_lt_two_pow
-        have hpow : 2 ^ 3 ≤ 2 ^ b := Nat.pow_le_pow_right (by omega) (by omega)
-        omega
-      have hfb : (f i).testBit b = false := by
-        apply Nat.testBit_lt_two_pow
-        have hfi : f i < 8 := hb i hi
-        have hpow : 2 ^ 3 ≤ 2 ^ b := Nat.pow_le_pow_right (by omega) (by omega)
-        omega
-      simp [pGet3, Nat.testBit_and, h7b, hfb]
+    simp only [pGet3, pPack3]
+    by_cases hin : i = n
+    · subst hin
+      have hlt : pPack3 i f < 8 ^ i := pPack3_lt i f
+      have hpos : 0 < 8 ^ i := Nat.pow_pos (by omega)
+      rw [Nat.add_mul_div_right _ _ hpos, Nat.div_eq_of_lt hlt, zero_add]
+      rw [Nat.mod_eq_of_lt (hb i hi), Nat.mod_eq_of_lt (hb i hi)]
+    · have hilt : i < n := by omega
+      have hsplit : 8 ^ n = 8 ^ (n - i - 1) * 8 * 8 ^ i := by
+        rw [← Nat.pow_succ, ← Nat.pow_add]; congr 1; omega
+      have hpos : 0 < 8 ^ i := Nat.pow_pos (by omega)
+      have hmul : (f n % 8) * 8 ^ n = ((f n % 8) * 8 ^ (n - i - 1) * 8) * 8 ^ i := by
+        rw [hsplit]; ring
+      rw [hmul, Nat.add_mul_div_right _ _ hpos, Nat.add_mul_mod_self_right]
+      exact ih (fun j hj => hb j (by omega)) hilt
 
 def symDualNat (k x : ℕ) : Bool := decide (k ≤ x) && decide (x < 2 * k)
 

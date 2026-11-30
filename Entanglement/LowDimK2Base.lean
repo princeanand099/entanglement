@@ -322,7 +322,7 @@ def h2Equiv : Equiv.Perm (Fin 2) × Equiv.Perm (Fin 2) ≃ Fin 4 where
 def hOut2 (a b : Fin 58) (h : Fin 4) : Fin 58 × ℕ :=
   let idx := b.1 * 4 + h.1
   let word := (hOut2Packed.getD a.1 #[]).getD (idx / 8) 0
-  let code := (word >>> (8 * (idx % 8))) % 256
+  let code := (word / 256 ^ (idx % 8)) % 256
   let c := code / 4
   let L := code % 4
   (if hc : c < 58 then ⟨c, hc⟩ else 0, L)
