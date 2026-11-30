@@ -189,7 +189,7 @@ theorem proposition_6_1_d5 :
     simp_rw [hcoeff_J]
     simp only [Rat.cast_add, add_smul, Finset.sum_add_distrib, apply_ite (fun q : ℚ => (q : ℂ)),
       Rat.cast_zero, ite_smul, zero_smul, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
-    rfl
+    refine congrArg₂ (· + ·) (congrArg₂ (· + ·) (congrArg₂ (· + ·) ?_ ?_) ?_) ?_ <;> (congr 1; norm_num [l1, m1])
   have hJ_sub : J = (∑ c : Fin 92, (((coeffPlus_d5 c + coeffMinus_d5 c) / 2 : ℚ) : ℂ) • T3 c).submatrix
       (eKFin 3 5) (eKFin 3 5) := by
     rw [← hJ_eq]; ext i j; simp
@@ -280,7 +280,7 @@ theorem proposition_6_1_d5 :
           by_cases h : c0 = c
           · subst h; simp only [↓reduceIte, ← add_smul]; congr 1; push_cast; ring
           · simp [h]
-      simp_rw [hlin, Matrix.mul_smul, smul_smul, Finset.smul_sum]
+      simp_rw [hlin, smul_smul, Finset.smul_sum]
       rw [Finset.sum_comm]
       apply Finset.sum_eq_zero; intro c _
       rw [← Finset.sum_smul]
