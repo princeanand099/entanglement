@@ -693,7 +693,7 @@ def verifyCanonRow3 (a : Fin 92) : Bool :=
       let okReps := (canonRepsRaw3 a b).toList.all fun code =>
         let (hRep, c, L, _) := unpackRep3 code
         let p := h3Equiv.symm hRep
-        verifySingleHStep repPerm3 a b c p.1 p.2 L
+        verifySingleHStepFast s3Perm repPerm3 a b c p.1 p.2 L
       let okPart := checkOrbitMasks3 a b 0 (canonRepsRaw3 a b).toList
       let okSum := (List.finRange 92).all fun c =>
         let sc := scale3Arr.getD c.1 1

@@ -332,7 +332,7 @@ def verifyRow2 (a : Fin 58) : Bool :=
     (List.finRange 4).all fun h =>
       let res := hOut2 a b h
       let p := h2Equiv.symm h
-      verifySingleHStep repPerm2 a b res.1 p.1 p.2 res.2
+      verifySingleHStepFast h2Perm repPerm2 a b res.1 p.1 p.2 res.2
 
 set_option maxHeartbeats 2000000 in
 private lemma verifyRow2_0 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 0, by omega⟩ = true := by decide
@@ -388,7 +388,7 @@ def mulTable2 (d : ℕ) (a b : Fin 58) : List (Fin 58 × ℤ) :=
 
 lemma T2_mul (d : ℕ) (a b : Fin 58) :
     T2 d a * T2 d b = ((1 / 16 : ℚ) : ℂ) • intLinComb (T2 d) (mulTable2 d a b) := by
-  refine symOp_mul_of_hList scale2 repPerm2 scale2_ne_zero a b
+  refine symOp_mul_of_hListFast h2Perm scale2 repPerm2 scale2_ne_zero a b
     (fun h => hOut2 a b (h2Equiv h)) (fun h => ?_) (1 / 16) (mulTable2 d a b) (fun c => ?_)
   · have hr := verifyRow2_all a
     simp only [verifyRow2, List.all_eq_true, List.mem_finRange, true_implies] at hr
