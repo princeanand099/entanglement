@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
 import Entanglement.ChoiSandwich
-import Entanglement.SymPowerMul
+import Entanglement.SymPowerNat
 
 /-!
 # Section 6: Shared `k = 2` Symmetric-Power Algebra (`N = 58`)
@@ -327,12 +327,29 @@ def hOut2 (a b : Fin 58) (h : Fin 4) : Fin 58 × ℕ :=
   let L := code % 4
   (if hc : c < 58 then ⟨c, hc⟩ else 0, L)
 
+def s2FwdPack : Array Nat := #[8, 1]
+def s2BwdPack : Array Nat := #[8, 1]
+def repFwd2Pack : Array Nat := #[34476, 46124, 103468, 107052, 35050, 47146, 104490, 50730, 136746, 115242, 143914, 35554, 47650, 104994, 54818, 169506, 119330, 176674, 35610, 51738, 137754, 55322, 170010, 152090, 180762, 47272, 104616, 50856, 136872, 108648, 115816, 144488, 47776, 105120, 54944, 169632, 109152, 119904, 177248, 47888, 105232, 51920, 137936, 55504, 170192, 117328, 146000, 120912, 178256, 153168, 181840, 109320, 117384, 146056, 120968, 178312, 153224, 181896]
+def repBwd2Pack : Array Nat := #[34476, 35050, 35554, 35610, 46124, 47146, 47650, 50730, 54818, 51738, 55322, 103468, 104490, 104994, 136746, 169506, 137754, 170010, 107052, 115242, 119330, 143914, 176674, 152090, 180762, 47272, 47776, 50856, 54944, 47888, 51920, 55504, 104616, 105120, 136872, 169632, 105232, 137936, 170192, 108648, 109152, 115816, 119904, 144488, 177248, 117328, 120912, 146000, 178256, 153168, 181840, 109320, 117384, 120968, 146056, 178312, 153224, 181896]
+
+lemma s2FwdPack_eq (i : Fin 2) (x : Fin 2) :
+    pGet3 (s2FwdPack.getD i.1 0) x.1 = (h2Perm i x).1 := by revert i x; decide
+
+lemma s2BwdPack_eq (i : Fin 2) (x : Fin 2) :
+    pGet3 (s2BwdPack.getD i.1 0) x.1 = ((h2Perm i)⁻¹ x).1 := by revert i x; decide
+
+lemma repFwd2Pack_eq (a : Fin 58) (x : Fin 6) :
+    pGet3 (repFwd2Pack.getD a.1 0) x.1 = (repPerm2 a x).1 := by revert a x; decide
+
+lemma repBwd2Pack_eq (a : Fin 58) (x : Fin 6) :
+    pGet3 (repBwd2Pack.getD a.1 0) x.1 = ((repPerm2 a)⁻¹ x).1 := by revert a x; decide
+
 def verifyRow2 (a : Fin 58) : Bool :=
   (List.finRange 58).all fun b =>
     (List.finRange 4).all fun h =>
       let res := hOut2 a b h
-      let p := h2Equiv.symm h
-      verifySingleHStepFast h2Perm repPerm2 a b res.1 p.1 p.2 res.2
+      verifySingleHStepNat 2 2 s2FwdPack s2BwdPack repFwd2Pack repBwd2Pack
+        a.1 b.1 res.1.1 (h.1 / 2) (h.1 % 2) res.2
 
 set_option maxHeartbeats 2000000 in
 private lemma verifyRow2_0 : ∀ a : Fin 6, verifyRow2 ⟨a.1 + 0, by omega⟩ = true := by decide
@@ -388,12 +405,16 @@ def mulTable2 (d : ℕ) (a b : Fin 58) : List (Fin 58 × ℤ) :=
 
 lemma T2_mul (d : ℕ) (a b : Fin 58) :
     T2 d a * T2 d b = ((1 / 16 : ℚ) : ℂ) • intLinComb (T2 d) (mulTable2 d a b) := by
-  refine symOp_mul_of_hListFast h2Perm scale2 repPerm2 scale2_ne_zero a b
+  refine symOp_mul_of_hListNat (by omega) h2Perm scale2 repPerm2
+    s2FwdPack s2BwdPack repFwd2Pack repBwd2Pack
+    s2FwdPack_eq s2BwdPack_eq repFwd2Pack_eq repBwd2Pack_eq
+    scale2_ne_zero a b
+    (fun h => (⟨(h2Equiv h).1 / 2, by omega⟩, ⟨(h2Equiv h).1 % 2, by omega⟩))
+    (fun h => ⟨congr_arg Prod.fst (h2Equiv.left_inv h), congr_arg Prod.snd (h2Equiv.left_inv h)⟩)
     (fun h => hOut2 a b (h2Equiv h)) (fun h => ?_) (1 / 16) (mulTable2 d a b) (fun c => ?_)
   · have hr := verifyRow2_all a
     simp only [verifyRow2, List.all_eq_true, List.mem_finRange, true_implies] at hr
-    have hstep := hr b (h2Equiv h)
-    simpa [Equiv.symm_apply_apply] using hstep
+    exact hr b (h2Equiv h)
   · rw [Fintype.sum_equiv h2Equiv _ (fun i : Fin 4 =>
       if (hOut2 a b i).1 = c then ((d : ℚ) ^ (hOut2 a b i).2) / scale2 c else 0) (fun _ => rfl)]
     have hdiv : ∀ i : Fin 4,

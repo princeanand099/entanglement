@@ -4,7 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
 import Entanglement.ChoiSandwich
-import Entanglement.SymPowerMul
+import Entanglement.SymPowerNat
 import Entanglement.LowDimK3Mul0
 import Entanglement.LowDimK3Mul1
 import Entanglement.LowDimK3Mul2
@@ -17,7 +17,7 @@ import Entanglement.LowDimK3Reps2
 
 Defines the `N = 92` double-coset basis `T3 a`, verifies adjoints, partial-transpose
 conjugation, stabilizer orbits `RStab(a) \ (S_3 × S_3) / LStab(b)`, and the full
-multiplication table `mulTable3` using 36-bit orbit masks over precomputed orbit reps.
+multiplication table `mulTable3` using on-the-fly orbit-representative computation.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -598,7 +598,7 @@ lemma T3_ptSwap (a : Fin 92) :
   congr 1
   exact symOp3_eq_of_checkDoubleCosetEq (scale3 (ptSwap3 a)) _ _ hdc
 
-/-! ### Stabilizer Verification & 36-Bit Orbit Masks -/
+/-! ### Stabilizer Verification & On-The-Fly Orbit Representatives -/
 
 def unpackQuad (code : Nat) : Fin 6 × Fin 6 × Fin 6 × Fin 6 :=
   (⟨(code / 216) % 6, by omega⟩, ⟨(code / 36) % 6, by omega⟩,
@@ -618,6 +618,7 @@ def checkLStabAll : Bool :=
 
 lemma rStab3_ok : checkRStabAll = true := by decide
 lemma lStab3_ok : checkLStabAll = true := by decide
+
 
 def isCanonPair3 (a b : Fin 92) : Bool :=
   a.1 * 92 + b.1 ≤ (adj3 b).1 * 92 + (adj3 a).1
@@ -685,6 +686,23 @@ def mulTable3 (a b : Fin 92) : List (Fin 92 × ℤ) :=
   else
     ((mulRawCanon3 (adj3 b) (adj3 a)).toList.map unpackMul3).map fun p => (adj3 p.1, p.2)
 
+def s3FwdPack : Array Nat := #[136, 80, 129, 17, 66, 10]
+def s3BwdPack : Array Nat := #[136, 80, 129, 66, 17, 10]
+def repFwd3Pack : Array Nat := #[4637171, 5640691, 11145715, 11604467, 4674019, 5706211, 11211235, 5935587, 13275619, 12128739, 13963747, 4706723, 5738915, 11243939, 6197667, 15372707, 12390819, 16060835, 4710755, 6000995, 13341027, 6230371, 15405411, 14487907, 16322915, 4638704, 5649392, 11154416, 11641840, 4676056, 5719000, 11224024, 5948376, 13288408, 11740120, 12198872, 14033880, 4708760, 5751704, 11256728, 6210456, 15385496, 11772824, 12460952, 16130968, 4713240, 5759768, 11264792, 6017816, 13357848, 6247192, 15422232, 12296984, 14131992, 12526360, 16196376, 14590744, 16425752, 5720008, 11225032, 5949384, 13289416, 11744712, 12203464, 14038472, 5752712, 11257736, 6211464, 15386504, 11777416, 12465544, 16135560, 5761224, 11266248, 6019272, 13359304, 6248648, 15423688, 11789512, 12305608, 14140616, 12534984, 16205000, 14599368, 16434376, 11789960, 12306056, 14141064, 12535432, 16205448, 14599816, 16434824]
+def repBwd3Pack : Array Nat := #[4637171, 4674019, 4706723, 4710755, 5640691, 5706211, 5738915, 5935587, 6197667, 6000995, 6230371, 11145715, 11211235, 11243939, 13275619, 15372707, 13341027, 15405411, 11604467, 12128739, 12390819, 13963747, 16060835, 14487907, 16322915, 4638704, 4676056, 4708760, 4713240, 5649392, 5719000, 5751704, 5948376, 6210456, 5759768, 6017816, 6247192, 11154416, 11224024, 11256728, 13288408, 15385496, 11264792, 13357848, 15422232, 11641840, 11740120, 11772824, 12198872, 12460952, 14033880, 16130968, 12296984, 12526360, 14131992, 16196376, 14590744, 16425752, 5720008, 5752712, 5949384, 6211464, 5761224, 6019272, 6248648, 11225032, 11257736, 13289416, 15386504, 11266248, 13359304, 15423688, 11744712, 11777416, 12203464, 12465544, 14038472, 16135560, 11789512, 12305608, 12534984, 14140616, 16205000, 14599368, 16434376, 11789960, 12306056, 12535432, 14141064, 16205448, 14599816, 16434824]
+
+lemma s3FwdPack_eq (i : Fin 6) (x : Fin 3) :
+    pGet3 (s3FwdPack.getD i.1 0) x.1 = (s3Perm i x).1 := by revert i x; decide
+
+lemma s3BwdPack_eq (i : Fin 6) (x : Fin 3) :
+    pGet3 (s3BwdPack.getD i.1 0) x.1 = ((s3Perm i)⁻¹ x).1 := by revert i x; decide
+
+lemma repFwd3Pack_eq (a : Fin 92) (x : Fin 8) :
+    pGet3 (repFwd3Pack.getD a.1 0) x.1 = (repPerm3 a x).1 := by revert a x; decide
+
+lemma repBwd3Pack_eq (a : Fin 92) (x : Fin 8) :
+    pGet3 (repBwd3Pack.getD a.1 0) x.1 = ((repPerm3 a)⁻¹ x).1 := by revert a x; decide
+
 def verifyCanonRow3 (a : Fin 92) : Bool :=
   let sa := scale3Arr.getD a.1 1
   (List.finRange 92).all fun b =>
@@ -692,8 +710,8 @@ def verifyCanonRow3 (a : Fin 92) : Bool :=
       let sb := scale3Arr.getD b.1 1
       let okReps := (canonRepsRaw3 a b).toList.all fun code =>
         let (hRep, c, L, _) := unpackRep3 code
-        let p := h3Equiv.symm hRep
-        verifySingleHStepFast s3Perm repPerm3 a b c p.1 p.2 L
+        verifySingleHStepNat 3 6 s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
+          a.1 b.1 c.1 (hRep.1 / 6) (hRep.1 % 6) L
       let okPart := checkOrbitMasks3 a b 0 (canonRepsRaw3 a b).toList
       let okSum := (List.finRange 92).all fun c =>
         let sc := scale3Arr.getD c.1 1

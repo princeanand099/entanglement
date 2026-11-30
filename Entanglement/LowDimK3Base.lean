@@ -179,9 +179,12 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
       unfold orbitOut3; rw [hrepCode]
     rw [hout]
     have hrep_ok := hreps_b code hcode_mem
-    have hbase := symProj_wbOp_mul_of_verifySingleHStepFast (d := 5) s3Perm repPerm3 a b
-      (unpackRep3 code).2.1 (h3Equiv.symm (unpackRep3 code).1).1
-      (h3Equiv.symm (unpackRep3 code).1).2 (unpackRep3 code).2.2.1 hrep_ok
+    have hbase := symProj_wbOp_mul_of_verifySingleHStepNat (d := 5) (by omega) s3Perm repPerm3
+      s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
+      s3FwdPack_eq s3BwdPack_eq repFwd3Pack_eq repBwd3Pack_eq
+      a b (unpackRep3 code).2.1
+      ⟨(unpackRep3 code).1.1 / 6, by omega⟩ ⟨(unpackRep3 code).1.1 % 6, by omega⟩
+      (unpackRep3 code).2.2.1 hrep_ok
     rcases testBit_orbitMask3 a b (unpackRep3 code).1 hi hbit with ⟨rc, hrc_mem, lc, hlc_mem, heq0, heq1⟩
     have hr_stab : isRStab (repPerm3 a) (s3Perm (unpackQuad rc).1) (s3Perm (unpackQuad rc).2.1)
         (s3Perm (unpackQuad rc).2.2.1) (s3Perm (unpackQuad rc).2.2.2) = true := by
