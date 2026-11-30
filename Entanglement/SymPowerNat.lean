@@ -783,12 +783,16 @@ def checkDoubleCosetEqNat (k M : ℕ) (sFwd : Array ℕ) (p1f p2f : ℕ) : Bool 
           let sp1f := sFwd.getD p1 0
           allRange n (fun m => embedHNat k sp0f sp1f (pGet3 pcq m) == pGet3 p1f m)
 
+def swap01Nat (k x : ℕ) : ℕ :=
+  if x < k then k + x else if x < 2 * k then x - k else x
+
+lemma swap01Nat_eq {k : ℕ} (x : Fin (2 * k + 2)) :
+    swap01Nat k x.1 = (swap01Perm k x).1 := by
+  simp only [swap01Nat, swap01Perm, Equiv.coe_fn_mk]
+  split_ifs <;> rfl
+
 def conjSwap01Pack (k : ℕ) (pf : ℕ) : ℕ :=
-  pPack3 (2 * k + 2) (fun i =>
-    if hi : i < 2 * k + 2 then
-      let y := pGet3 pf (swap01Perm k ⟨i, hi⟩).1
-      if hy : y < 2 * k + 2 then (swap01Perm k ⟨y, hy⟩).1 else 0
-    else 0)
+  pPack3 (2 * k + 2) (fun i => swap01Nat k (pGet3 pf (swap01Nat k i)))
 
 lemma symOp_eq_of_checkDoubleCosetEqNat {k d M : ℕ} (hk : k ≤ 3) (s : ℚ)
     (sPerm : Fin M → Equiv.Perm (Fin k)) (sFwd : Array ℕ)
@@ -843,20 +847,10 @@ lemma conjSwap01Pack_eq {k : ℕ} (hk : k ≤ 3) (π : Equiv.Perm (Fin (2 * k + 
     (hf : ∀ x : Fin (2 * k + 2), pGet3 pf x.1 = (π x).1) (x : Fin (2 * k + 2)) :
     pGet3 (conjSwap01Pack k pf) x.1 = ((swap01Perm k * π * swap01Perm k) x).1 := by
   have hfn : ∀ i (hi : i < 2 * k + 2),
-      (if hi' : i < 2 * k + 2 then
-        let y := pGet3 pf (swap01Perm k ⟨i, hi'⟩).1
-        if hy : y < 2 * k + 2 then (swap01Perm k ⟨y, hy⟩).1 else 0
-      else 0) = ((swap01Perm k * π * swap01Perm k) ⟨i, hi⟩).1 := by
+      swap01Nat k (pGet3 pf (swap01Nat k i)) = ((swap01Perm k * π * swap01Perm k) ⟨i, hi⟩).1 := by
     intro i hi
-    simp only [hi, ↓reduceDIte]
-    have hy_eq : pGet3 pf (swap01Perm k ⟨i, hi⟩).1 = (π (swap01Perm k ⟨i, hi⟩)).1 :=
-      hf (swap01Perm k ⟨i, hi⟩)
-    have hy_lt : pGet3 pf (swap01Perm k ⟨i, hi⟩).1 < 2 * k + 2 := by
-      rw [hy_eq]; exact (π (swap01Perm k ⟨i, hi⟩)).2
-    simp only [hy_lt, ↓reduceDIte]
-    have hfin : (⟨pGet3 pf (swap01Perm k ⟨i, hi⟩).1, hy_lt⟩ : Fin (2 * k + 2)) =
-        π (swap01Perm k ⟨i, hi⟩) := Fin.ext hy_eq
-    rw [hfin]; rfl
+    rw [swap01Nat_eq ⟨i, hi⟩, hf (swap01Perm k ⟨i, hi⟩), swap01Nat_eq (π (swap01Perm k ⟨i, hi⟩))]
+    rfl
   simp only [conjSwap01Pack]
   rw [pGet3_pPack3 (2 * k + 2) _ (fun i hi => by
     rw [hfn i hi]; have := ((swap01Perm k * π * swap01Perm k) ⟨i, hi⟩).2; omega) x.1 x.2]
