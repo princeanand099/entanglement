@@ -225,6 +225,15 @@ private lemma IntTree.mkNodeL_eq (r l : IntTree) : IntTree.mkNodeL r l = .node l
 private lemma IntTree.mkNodeR_eq (l r : IntTree) : IntTree.mkNodeR l r = .node l r := by
   cases r <;> rfl
 
+private def IntTree.mkNodeBoth : IntTree → IntTree → IntTree
+  | .leaf v1, .leaf v2 => .node (.leaf v1) (.leaf v2)
+  | .leaf v1, .node rl rr => .node (.leaf v1) (.node rl rr)
+  | .node ll lr, .leaf v2 => .node (.node ll lr) (.leaf v2)
+  | .node ll lr, .node rl rr => .node (.node ll lr) (.node rl rr)
+
+private lemma IntTree.mkNodeBoth_eq (l r : IntTree) : IntTree.mkNodeBoth l r = .node l r := by
+  cases l <;> cases r <;> rfl
+
 private def IntTree.mkLeaf : ℤ → IntTree
   | .ofNat 0 => .leaf (.ofNat 0)
   | .ofNat (k + 1) => .leaf (.ofNat (k + 1))
@@ -246,7 +255,7 @@ private def IntTree.addAt : IntTree → ℕ → ℤ → IntTree
 private def IntTree.addTree : IntTree → IntTree → IntTree
   | .leaf v1, .leaf v2 => IntTree.mkLeaf (v1 + v2)
   | .node l1 r1, .node l2 r2 =>
-    IntTree.mkNodeL (IntTree.addTree r1 r2) (IntTree.addTree l1 l2)
+    IntTree.mkNodeBoth (IntTree.addTree l1 l2) (IntTree.addTree r1 r2)
   | t1, _ => t1
 
 /-- Single-pass structural traversal checking a predicate on every leaf (prevents kernel zeta re-evaluation). -/
@@ -371,7 +380,7 @@ private lemma IntTree.addTree_full (d : ℕ) (t1 t2 : IntTree) (h1 : t1.Full d) 
       cases t2 with
       | leaf _ => exact absurd h2 id
       | node l2 r2 =>
-        simp only [IntTree.addTree, IntTree.mkNodeL_eq]
+        simp only [IntTree.addTree, IntTree.mkNodeBoth_eq]
         exact ⟨ih l1 l2 h1.1 h2.1, ih r1 r2 h1.2 h2.2⟩
 
 private lemma IntTree.get_addTree (d : ℕ) (t1 t2 : IntTree) (h1 : t1.Full d) (h2 : t2.Full d) (k : ℕ) :
@@ -392,7 +401,7 @@ private lemma IntTree.get_addTree (d : ℕ) (t1 t2 : IntTree) (h1 : t1.Full d) (
       cases t2 with
       | leaf _ => exact absurd h2 id
       | node l2 r2 =>
-        simp only [IntTree.addTree, IntTree.mkNodeL_eq, IntTree.get]
+        simp only [IntTree.addTree, IntTree.mkNodeBoth_eq, IntTree.get]
         split_ifs
         · exact ih l1 l2 h1.1 h2.1 (k / 2)
         · exact ih r1 r2 h1.2 h2.2 (k / 2)
@@ -793,7 +802,7 @@ private def gramSOSTree {N : ℕ} (adj : Fin N → Fin N)
           if a.1 ≤ bIdx then
             addMulRow adj mulTable a ⟨bIdx, hb⟩ acc2 gab
           else acc2
-        else acc2) 3 0 1
+        else acc2) 0 0 1
     else IntTree.zero 7) 7 0
 
 private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
@@ -892,14 +901,14 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
         (gramRowTree scaledTerms a).foldLeavesSplit (fun acc2 bIdx gab =>
           if hb : bIdx < N then
             if a.1 ≤ bIdx then addMulRow adj mulTable a ⟨bIdx, hb⟩ acc2 gab else acc2
-          else acc2) 3 0 1
+          else acc2) 0 0 1
        else IntTree.zero 7).Full 7 ∧
       ∑ c : Fin N, (((if ha : aIdx < N then
         let a : Fin N := ⟨aIdx, ha⟩
         (gramRowTree scaledTerms a).foldLeavesSplit (fun acc2 bIdx gab =>
           if hb : bIdx < N then
             if a.1 ≤ bIdx then addMulRow adj mulTable a ⟨bIdx, hb⟩ acc2 gab else acc2
-          else acc2) 3 0 1
+          else acc2) 0 0 1
        else IntTree.zero 7).get c.1 : ℤ) : ℂ) • T c = rowMat aIdx := by
     intro aIdx
     by_cases ha : aIdx < N
@@ -935,7 +944,7 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
             exact ⟨ht', by simp only [g, dif_pos hb, if_neg hab, add_zero]⟩
         · rw [dif_neg hb]
           exact ⟨ht', by simp only [g, dif_neg hb, add_zero]⟩
-      obtain ⟨hfull, hsum⟩ := IntTree.foldLeavesSplit_spec T 3 7 (gramRowTree scaledTerms a) hrow_spec.1
+      obtain ⟨hfull, hsum⟩ := IntTree.foldLeavesSplit_spec T 0 7 (gramRowTree scaledTerms a) hrow_spec.1
         _ g hleaf_step 0 1
       refine ⟨hfull, ?_⟩
       rw [hsum]
