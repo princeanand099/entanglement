@@ -587,13 +587,13 @@ private lemma sumRangeTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
           else Sum.inr ⟨m.1 - 2 ^ d, by rw [pow_succ] at m; omega⟩
         left_inv := fun x => by
           cases x with
-          | inl k => simp only [Sum.elim_inl, dif_pos k.2, Fin.eta]
+          | inl k => simp only [Sum.elim_inl, k.2, ↓reduceDIte, Fin.eta]
           | inr k =>
             have hge : ¬ (2 ^ d + k.1 < 2 ^ d) := by omega
-            simp only [Sum.elim_inr, dif_neg hge, show 2 ^ d + k.1 - 2 ^ d = k.1 by omega, Fin.eta]
+            simp only [Sum.elim_inr, hge, ↓reduceDIte, show 2 ^ d + k.1 - 2 ^ d = k.1 by omega, Fin.eta]
         right_inv := fun m => by
           by_cases hm : m.1 < 2 ^ d
-          · simp only [dif_pos hm, Sum.elim_inl]; apply Fin.ext; rfl
+          · simp only [dif_pos hm, Sum.elim_inl, Fin.eta]
           · simp only [dif_neg hm, Sum.elim_inr]; apply Fin.ext; dsimp only; omega }
     symm
     rw [← Fintype.sum_equiv e _ _ (fun _ => rfl), Fintype.sum_sum_type]
