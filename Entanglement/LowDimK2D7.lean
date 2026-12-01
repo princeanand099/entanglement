@@ -93,34 +93,46 @@ private def sosPT_d7 : List (ℕ × List (Fin 58 × ℤ)) :=
   (6330249005611821826265417587996807353096292574280868036215339749511600, mkIntVec2 [(5, -1), (6, 1), (7, 5), (8, -5), (9, -2), (10, 2), (12, 1), (13, -1), (14, -5), (15, 5), (16, 2), (17, -2), (19, -2), (20, 2), (21, 2), (22, -2), (23, -4), (24, 4), (25, 9), (26, -9), (27, -54), (28, 54), (30, 9), (31, -9), (32, -9), (33, 9), (34, 54), (35, -54), (37, -9), (38, 9), (41, 9), (42, -9), (43, -9), (44, 9), (45, 1), (46, -1), (47, -1), (48, 1), (49, 14), (50, -14), (52, -18), (53, 18), (54, 18), (55, -18), (56, -108), (57, 108)])
 ]
 
-private def coeffPlus_d7_arr : Array ℚ := #[(3 / 2000 : ℚ), (-33 / 20000 : ℚ), (3 / 2500 : ℚ), (-603 / 560000 : ℚ), (-33 / 20000 : ℚ), (-1 / 5000 : ℚ), (-43 / 40000 : ℚ), (67 / 20000 : ℚ), (-31 / 20000 : ℚ), (297 / 160000 : ℚ), (3 / 17500 : ℚ), (3 / 2500 : ℚ), (-43 / 40000 : ℚ), (1 / 1000 : ℚ), (-31 / 20000 : ℚ), (21 / 20000 : ℚ), (-1101 / 1120000 : ℚ), (-423 / 560000 : ℚ), (-603 / 560000 : ℚ), (297 / 160000 : ℚ), (-1101 / 1120000 : ℚ), (3 / 17500 : ℚ), (-423 / 560000 : ℚ), (-121 / 3136000 : ℚ), (21207 / 15680000 : ℚ), (9 / 10000 : ℚ), (-3 / 2000 : ℚ), (11 / 5000 : ℚ), (-71 / 40000 : ℚ), (3 / 4000 : ℚ), (7 / 8000 : ℚ), (19 / 20000 : ℚ), (-3 / 2000 : ℚ), (-653 / 20000 : ℚ), (-71 / 40000 : ℚ), (-441 / 20000 : ℚ), (-1 / 1000 : ℚ), (-41 / 40000 : ℚ), (-21 / 20000 : ℚ), (3 / 4000 : ℚ), (-1 / 1000 : ℚ), (7 / 8000 : ℚ), (-41 / 40000 : ℚ), (19 / 20000 : ℚ), (-21 / 20000 : ℚ), (11 / 20000 : ℚ), (11 / 20000 : ℚ), (11 / 20000 : ℚ), (11 / 20000 : ℚ), (11 / 20000 : ℚ), (11 / 20000 : ℚ), (0 : ℚ), (161 / 2000 : ℚ), (0 : ℚ), (0 : ℚ), (0 : ℚ), (0 : ℚ), (1159 / 20000 : ℚ)]
+private def coeffPlus_d7_nd_arr : Array (ℤ × ℕ) := #[(3, 2000), (-33, 20000), (3, 2500), (-603, 560000), (-33, 20000), (-1, 5000), (-43, 40000), (67, 20000), (-31, 20000), (297, 160000), (3, 17500), (3, 2500), (-43, 40000), (1, 1000), (-31, 20000), (21, 20000), (-1101, 1120000), (-423, 560000), (-603, 560000), (297, 160000), (-1101, 1120000), (3, 17500), (-423, 560000), (-121, 3136000), (21207, 15680000), (9, 10000), (-3, 2000), (11, 5000), (-71, 40000), (3, 4000), (7, 8000), (19, 20000), (-3, 2000), (-653, 20000), (-71, 40000), (-441, 20000), (-1, 1000), (-41, 40000), (-21, 20000), (3, 4000), (-1, 1000), (7, 8000), (-41, 40000), (19, 20000), (-21, 20000), (11, 20000), (11, 20000), (11, 20000), (11, 20000), (11, 20000), (11, 20000), (0, 1), (161, 2000), (0, 1), (0, 1), (0, 1), (0, 1), (1159, 20000)]
 
-private def coeffPlus_d7 (c : Fin 58) : ℚ := coeffPlus_d7_arr.getD c.1 0
+def coeffPlus_d7_nd (c : Fin 58) : ℤ × ℕ := coeffPlus_d7_nd_arr.getD c.1 (0, 1)
 
-private def coeffMinus_d7_arr : Array ℚ := #[(-3 / 2000 : ℚ), (33 / 20000 : ℚ), (-3 / 2500 : ℚ), (603 / 560000 : ℚ), (33 / 20000 : ℚ), (1 / 5000 : ℚ), (43 / 40000 : ℚ), (-67 / 20000 : ℚ), (31 / 20000 : ℚ), (-297 / 160000 : ℚ), (-3 / 17500 : ℚ), (-3 / 2500 : ℚ), (43 / 40000 : ℚ), (-1 / 1000 : ℚ), (31 / 20000 : ℚ), (-21 / 20000 : ℚ), (1101 / 1120000 : ℚ), (423 / 560000 : ℚ), (603 / 560000 : ℚ), (-297 / 160000 : ℚ), (1101 / 1120000 : ℚ), (-3 / 17500 : ℚ), (423 / 560000 : ℚ), (121 / 3136000 : ℚ), (-21207 / 15680000 : ℚ), (-9 / 10000 : ℚ), (3 / 2000 : ℚ), (-11 / 5000 : ℚ), (71 / 40000 : ℚ), (-3 / 4000 : ℚ), (-7 / 8000 : ℚ), (-19 / 20000 : ℚ), (3 / 2000 : ℚ), (-727 / 20000 : ℚ), (71 / 40000 : ℚ), (-519 / 20000 : ℚ), (1 / 1000 : ℚ), (41 / 40000 : ℚ), (21 / 20000 : ℚ), (-3 / 4000 : ℚ), (1 / 1000 : ℚ), (-7 / 8000 : ℚ), (41 / 40000 : ℚ), (-19 / 20000 : ℚ), (21 / 20000 : ℚ), (-11 / 20000 : ℚ), (-11 / 20000 : ℚ), (-11 / 20000 : ℚ), (-11 / 20000 : ℚ), (-11 / 20000 : ℚ), (-11 / 20000 : ℚ), (0 : ℚ), (161 / 2000 : ℚ), (0 : ℚ), (0 : ℚ), (0 : ℚ), (0 : ℚ), (1081 / 20000 : ℚ)]
+lemma coeffPlus_d7_nd_pos : ∀ c : Fin 58, 0 < (coeffPlus_d7_nd c).2 := by decide +kernel
 
-private def coeffMinus_d7 (c : Fin 58) : ℚ := coeffMinus_d7_arr.getD c.1 0
+private def coeffPlus_d7 (c : Fin 58) : ℚ := ((coeffPlus_d7_nd c).1 : ℚ) / ((coeffPlus_d7_nd c).2 : ℚ)
 
-private def coeffPT_d7_arr : Array ℚ := #[(0 : ℚ), (-1 / 1000 : ℚ), (3 / 4000 : ℚ), (-603 / 560000 : ℚ), (-1 / 1000 : ℚ), (1 / 1000 : ℚ), (-43 / 40000 : ℚ), (11 / 20000 : ℚ), (11 / 20000 : ℚ), (297 / 160000 : ℚ), (-1101 / 1120000 : ℚ), (3 / 4000 : ℚ), (-43 / 40000 : ℚ), (-1 / 5000 : ℚ), (11 / 20000 : ℚ), (11 / 20000 : ℚ), (3 / 17500 : ℚ), (-423 / 560000 : ℚ), (-603 / 560000 : ℚ), (297 / 160000 : ℚ), (3 / 17500 : ℚ), (-1101 / 1120000 : ℚ), (-423 / 560000 : ℚ), (-121 / 3136000 : ℚ), (21207 / 15680000 : ℚ), (37 / 20000 : ℚ), (-3 / 2000 : ℚ), (0 : ℚ), (0 : ℚ), (3 / 2500 : ℚ), (7 / 8000 : ℚ), (-41 / 40000 : ℚ), (-3 / 2000 : ℚ), (9 / 10000 : ℚ), (0 : ℚ), (0 : ℚ), (-33 / 20000 : ℚ), (19 / 20000 : ℚ), (-21 / 20000 : ℚ), (3 / 2500 : ℚ), (-33 / 20000 : ℚ), (7 / 8000 : ℚ), (19 / 20000 : ℚ), (-41 / 40000 : ℚ), (-21 / 20000 : ℚ), (67 / 20000 : ℚ), (-31 / 20000 : ℚ), (-31 / 20000 : ℚ), (21 / 20000 : ℚ), (11 / 20000 : ℚ), (11 / 20000 : ℚ), (3 / 2000 : ℚ), (11 / 5000 : ℚ), (-71 / 40000 : ℚ), (-71 / 40000 : ℚ), (39 / 20000 : ℚ), (0 : ℚ), (39 / 20000 : ℚ)]
+private def coeffMinus_d7_nd_arr : Array (ℤ × ℕ) := #[(-3, 2000), (33, 20000), (-3, 2500), (603, 560000), (33, 20000), (1, 5000), (43, 40000), (-67, 20000), (31, 20000), (-297, 160000), (-3, 17500), (-3, 2500), (43, 40000), (-1, 1000), (31, 20000), (-21, 20000), (1101, 1120000), (423, 560000), (603, 560000), (-297, 160000), (1101, 1120000), (-3, 17500), (423, 560000), (121, 3136000), (-21207, 15680000), (-9, 10000), (3, 2000), (-11, 5000), (71, 40000), (-3, 4000), (-7, 8000), (-19, 20000), (3, 2000), (-727, 20000), (71, 40000), (-519, 20000), (1, 1000), (41, 40000), (21, 20000), (-3, 4000), (1, 1000), (-7, 8000), (41, 40000), (-19, 20000), (21, 20000), (-11, 20000), (-11, 20000), (-11, 20000), (-11, 20000), (-11, 20000), (-11, 20000), (0, 1), (161, 2000), (0, 1), (0, 1), (0, 1), (0, 1), (1081, 20000)]
 
-private def coeffPT_d7 (c : Fin 58) : ℚ := coeffPT_d7_arr.getD c.1 0
+def coeffMinus_d7_nd (c : Fin 58) : ℤ × ℕ := coeffMinus_d7_nd_arr.getD c.1 (0, 1)
+
+lemma coeffMinus_d7_nd_pos : ∀ c : Fin 58, 0 < (coeffMinus_d7_nd c).2 := by decide +kernel
+
+private def coeffMinus_d7 (c : Fin 58) : ℚ := ((coeffMinus_d7_nd c).1 : ℚ) / ((coeffMinus_d7_nd c).2 : ℚ)
+
+private def coeffPT_d7_nd_arr : Array (ℤ × ℕ) := #[(0, 1), (-1, 1000), (3, 4000), (-603, 560000), (-1, 1000), (1, 1000), (-43, 40000), (11, 20000), (11, 20000), (297, 160000), (-1101, 1120000), (3, 4000), (-43, 40000), (-1, 5000), (11, 20000), (11, 20000), (3, 17500), (-423, 560000), (-603, 560000), (297, 160000), (3, 17500), (-1101, 1120000), (-423, 560000), (-121, 3136000), (21207, 15680000), (37, 20000), (-3, 2000), (0, 1), (0, 1), (3, 2500), (7, 8000), (-41, 40000), (-3, 2000), (9, 10000), (0, 1), (0, 1), (-33, 20000), (19, 20000), (-21, 20000), (3, 2500), (-33, 20000), (7, 8000), (19, 20000), (-41, 40000), (-21, 20000), (67, 20000), (-31, 20000), (-31, 20000), (21, 20000), (11, 20000), (11, 20000), (3, 2000), (11, 5000), (-71, 40000), (-71, 40000), (39, 20000), (0, 1), (39, 20000)]
+
+def coeffPT_d7_nd (c : Fin 58) : ℤ × ℕ := coeffPT_d7_nd_arr.getD c.1 (0, 1)
+
+lemma coeffPT_d7_nd_pos : ∀ c : Fin 58, 0 < (coeffPT_d7_nd c).2 := by decide +kernel
+
+private def coeffPT_d7 (c : Fin 58) : ℚ := ((coeffPT_d7_nd c).1 : ℚ) / ((coeffPT_d7_nd c).2 : ℚ)
 
 
 
 set_option maxHeartbeats 2000000 in
 private lemma hmatchPlus_d7 :
-    checkScaledIntSOS adj2 (mulTable2 7) commonDenPlus_d7 16 sosPlus_d7 coeffPlus_d7 = true := by
-  decide
+    checkScaledIntSOS adj2 (mulTable2 7) commonDenPlus_d7 16 sosPlus_d7 coeffPlus_d7_nd = true := by
+  decide +kernel
 
 set_option maxHeartbeats 2000000 in
 private lemma hmatchMinus_d7 :
-    checkScaledIntSOS adj2 (mulTable2 7) commonDenMinus_d7 16 sosMinus_d7 coeffMinus_d7 = true := by
-  decide
+    checkScaledIntSOS adj2 (mulTable2 7) commonDenMinus_d7 16 sosMinus_d7 coeffMinus_d7_nd = true := by
+  decide +kernel
 
 set_option maxHeartbeats 2000000 in
 private lemma hmatchPT_d7 :
-    checkScaledIntSOS adj2 (mulTable2 7) commonDenPT_d7 16 sosPT_d7 coeffPT_d7 = true := by
-  decide
+    checkScaledIntSOS adj2 (mulTable2 7) commonDenPT_d7 16 sosPT_d7 coeffPT_d7_nd = true := by
+  decide +kernel
 
 set_option maxHeartbeats 2000000 in
 private lemma haff_check_d7 :
@@ -173,8 +185,8 @@ theorem proposition_6_1_d7 :
       simp only [Qmat, ← Finset.sum_add_distrib]
       refine Finset.sum_congr rfl fun c _ => by rw [← add_smul]; congr 1; push_cast; ring
     rw [hsum]
-    exact (linComb_posSemidef_of_scaledIntSOS (T2 7) adj2 (1 / 16) 16 (by omega) (by norm_num) (mulTable2 7)
-      (T2_adj 7) (T2_mul 7) commonDenPlus_d7 (by decide) sosPlus_d7 coeffPlus_d7 hmatchPlus_d7).submatrix _
+    exact (linComb_posSemidef_of_scaledIntSOS (T2 7) adj2 (by decide) (1 / 16) 16 (by omega) (by norm_num) (mulTable2 7)
+      (T2_adj 7) (T2_mul 7) commonDenPlus_d7 (by decide) sosPlus_d7 coeffPlus_d7_nd coeffPlus_d7_nd_pos coeffPlus_d7 (fun _ => rfl) hmatchPlus_d7).submatrix _
   have hminus : (J - Q).PosSemidef := by
     rw [hJ_sub, ← Matrix.submatrix_sub]
     have hsub : (∑ c : Fin 58, (((coeffPlus_d7 c + coeffMinus_d7 c) / 2 : ℚ) : ℂ) • T2 7 c) - Qmat =
@@ -182,8 +194,8 @@ theorem proposition_6_1_d7 :
       simp only [Qmat, ← Finset.sum_sub_distrib]
       refine Finset.sum_congr rfl fun c _ => by rw [← sub_smul]; congr 1; push_cast; ring
     rw [hsub]
-    exact (linComb_posSemidef_of_scaledIntSOS (T2 7) adj2 (1 / 16) 16 (by omega) (by norm_num) (mulTable2 7)
-      (T2_adj 7) (T2_mul 7) commonDenMinus_d7 (by decide) sosMinus_d7 coeffMinus_d7 hmatchMinus_d7).submatrix _
+    exact (linComb_posSemidef_of_scaledIntSOS (T2 7) adj2 (by decide) (1 / 16) 16 (by omega) (by norm_num) (mulTable2 7)
+      (T2_adj 7) (T2_mul 7) commonDenMinus_d7 (by decide) sosMinus_d7 coeffMinus_d7_nd coeffMinus_d7_nd_pos coeffMinus_d7 (fun _ => rfl) hmatchMinus_d7).submatrix _
   have hpt : (partialTransposeIn Q).PosSemidef := by
     apply partialTransposeIn_posSemidef_of_conj
     have hpt_eq : (partialTransposeIn Q).submatrix (swapInEquiv 2 7) (swapInEquiv 2 7) =
@@ -213,8 +225,8 @@ theorem proposition_6_1_d7 :
           simp only [ePT, Equiv.coe_fn_mk, hcm])]
       refine Finset.sum_congr rfl fun c _ => by rw [Matrix.submatrix_smul]
     rw [hpt_eq]
-    exact (linComb_posSemidef_of_scaledIntSOS (T2 7) adj2 (1 / 16) 16 (by omega) (by norm_num) (mulTable2 7)
-      (T2_adj 7) (T2_mul 7) commonDenPT_d7 (by decide) sosPT_d7 coeffPT_d7 hmatchPT_d7).submatrix _
+    exact (linComb_posSemidef_of_scaledIntSOS (T2 7) adj2 (by decide) (1 / 16) 16 (by omega) (by norm_num) (mulTable2 7)
+      (T2_adj 7) (T2_mul 7) commonDenPT_d7 (by decide) sosPT_d7 coeffPT_d7_nd coeffPT_d7_nd_pos coeffPT_d7 (fun _ => rfl) hmatchPT_d7).submatrix _
   have haff : ∀ (a : Fin (7 ^ 2) × Fin (7 ^ 2)) (i j : Fin 7 × Fin 7),
       ∑ b : Fin (7 ^ 2) × Fin (7 ^ 2), (J (a, i) (b, j) - Q (a, i) (b, j)) * maxEntVec (7 ^ 2) b = 0 := by
     let M : Matrix (Fin 6 → Fin 7) (Fin 6 → Fin 7) ℂ :=
