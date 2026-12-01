@@ -545,8 +545,10 @@ def scale3 (a : Fin 92) : ℚ := (scale3Arr.getD a.1 1 : ℚ)
 lemma scale3_ne_zero (a : Fin 92) : scale3 a ≠ 0 := by
   revert a; decide
 
+def adj3Big : Nat := 52301879600965792459911896275442464077016181451167402009525527426471950733462185201659349861065250194739926371575027307116677874609140581587663170252268526662843125912943278814392552092034318848
+
 def adj3 (a : Fin 92) : Fin 92 :=
-  let v := adj3Arr.getD a.1 0
+  let v := (adj3Big / 128 ^ a.1) % 128
   if h : v < 92 then ⟨v, h⟩ else 0
 
 def ptSwap3 (a : Fin 92) : Fin 92 :=
