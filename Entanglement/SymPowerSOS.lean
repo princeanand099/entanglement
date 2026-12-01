@@ -211,14 +211,28 @@ private def IntTree.get : IntTree → ℕ → ℤ
   | .leaf v, _ => v
   | .node l r, idx => if idx % 2 == 0 then l.get (idx / 2) else r.get (idx / 2)
 
+private def IntTree.mkNodeL (r : IntTree) : IntTree → IntTree
+  | .leaf v => .node (.leaf v) r
+  | .node ll lr => .node (.node ll lr) r
+
+private def IntTree.mkNodeR (l : IntTree) : IntTree → IntTree
+  | .leaf v => .node l (.leaf v)
+  | .node rl rr => .node l (.node rl rr)
+
+private lemma IntTree.mkNodeL_eq (r l : IntTree) : IntTree.mkNodeL r l = .node l r := by
+  cases l <;> rfl
+
+private lemma IntTree.mkNodeR_eq (l r : IntTree) : IntTree.mkNodeR l r = .node l r := by
+  cases r <;> rfl
+
 private def IntTree.addAt : IntTree → ℕ → ℤ → IntTree
   | .leaf v, _, x =>
     match v + x with
     | .ofNat n => .leaf (.ofNat n)
     | .negSucc n => .leaf (.negSucc n)
   | .node l r, idx, x =>
-    if idx % 2 == 0 then .node (l.addAt (idx / 2) x) r
-    else .node l (r.addAt (idx / 2) x)
+    if idx % 2 == 0 then IntTree.mkNodeL r (l.addAt (idx / 2) x)
+    else IntTree.mkNodeR l (r.addAt (idx / 2) x)
 
 /-- Single-pass structural traversal checking a predicate on every leaf (prevents kernel zeta re-evaluation). -/
 private def IntTree.allLeaves (p : ℕ → ℤ → Bool) : IntTree → ℕ → ℕ → Bool
@@ -260,7 +274,7 @@ private lemma IntTree.addAt_full (d : ℕ) (t : IntTree) (idx : ℕ) (x : ℤ) (
     cases t with
     | leaf _ => exact absurd ht id
     | node l r =>
-      simp only [IntTree.addAt]
+      simp only [IntTree.addAt, IntTree.mkNodeL_eq, IntTree.mkNodeR_eq]
       split_ifs
       · exact ⟨ih l (idx / 2) ht.1, ht.2⟩
       · exact ⟨ht.1, ih r (idx / 2) ht.2⟩
@@ -282,7 +296,7 @@ private lemma IntTree.get_addAt (d : ℕ) (t : IntTree) (idx k : ℕ) (x : ℤ)
     | node l r =>
       have hi' : idx / 2 < 2 ^ d := by rw [pow_succ] at hi; omega
       have hk' : k / 2 < 2 ^ d := by rw [pow_succ] at hk; omega
-      simp only [IntTree.addAt]
+      simp only [IntTree.addAt, IntTree.mkNodeL_eq, IntTree.mkNodeR_eq]
       by_cases h1 : (idx % 2 == 0) = true
       · rw [if_pos h1]
         simp only [IntTree.get]
