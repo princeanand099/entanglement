@@ -12,8 +12,9 @@ Provides:
 1. `haff_of_mul_swap01Perm`: reduces the Section 3 affine annihilation condition
    `∑ b, M (a, i) (b, j) * maxEntVec (d^k) b = 0` directly to the algebraic identity
    `M * symOp k d 1 (swap01Perm k) = 0`.
-2. `linComb_posSemidef_of_intSOS` and `linComb_posSemidef_of_scaledIntSOS`: fast
-   integer-accumulated SOS positivity theorems keeping all arithmetic in pure GMP `ℤ`.
+2. `linComb_posSemidef_of_scaledIntSOS`: pure-integer Gram-matrix-collapsed SOS
+   positivity theorem using O(log N) balanced-tree accumulation (zero `Rat.add`,
+   zero `Nat.gcd`, zero big-integer `Nat.pow`).
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -188,481 +189,558 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
       rw [hsw, hd1] at hm; simpa [eKFin, eK, z0, hlt1, hlt2, hne] using hm
   · intro h; exact absurd (Finset.mem_univ _) h
 
-/-! ### 2. Fast Integer-Accumulated SOS Positivity Engine -/
-
-/-- Add `val` to entry `idx` of a fixed-length integer list `l`. -/
-def listAddAt (l : List ℤ) (idx : ℕ) (val : ℤ) : List ℤ :=
-  l.set idx (l.getD idx 0 + val)
-
-lemma listAddAt_length (l : List ℤ) (idx : ℕ) (val : ℤ) :
-    (listAddAt l idx val).length = l.length :=
-  List.length_set
-
-lemma listAddAt_getD (l : List ℤ) (idx k : ℕ) (val : ℤ) (hk : k < l.length) :
-    (listAddAt l idx val).getD k 0 = l.getD k 0 + if k = idx then val else 0 := by
-  simp only [listAddAt, List.getD_eq_getElem?_getD]
-  rw [List.getElem?_set]
-  by_cases h : idx = k
-  · subst h
-    rw [if_pos rfl, if_pos rfl, List.getElem?_eq_getElem hk, if_pos hk]
-    rfl
-  · have h' : k ≠ idx := Ne.symm h
-    rw [if_neg h, if_neg h', add_zero]
-
-/-- Base `2^256` for O(1) GMP polynomial accumulation in `intTermVec`. -/
-private def sosPolyBase : ℕ := 2 ^ 256
-
-private def intTermPoly {N : ℕ} (adj : Fin N → Fin N)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (v : List (Fin N × ℤ)) : ℕ × ℕ × ℕ :=
-  v.foldl (fun acc1 (a, na) =>
-    let aa := adj a
-    v.foldl (fun acc2 (b, nb) =>
-      let prod := na * nb
-      (mulTable aa b).foldl (fun (p, n, bnd) (c, mc) =>
-        let val := prod * mc
-        let sh := 2 ^ (256 * c.1)
-        if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
-        else (p, n + (-val).toNat * sh, bnd + (-val).toNat)) acc2) acc1) (0, 0, 0)
-
-/-- Reference list accumulator for a single integer SOS vector `v`. -/
-private def intTermVecSlow {N : ℕ} (adj : Fin N → Fin N)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (v : List (Fin N × ℤ)) : List ℤ :=
-  v.foldl (fun acc1 (a, na) =>
-    v.foldl (fun acc2 (b, nb) =>
-      let prod := na * nb
-      (mulTable (adj a) b).foldl (fun acc3 (c, mc) =>
-        listAddAt acc3 c.1 (prod * mc)) acc2) acc1) (List.replicate N 0)
-
-/-- Accumulate a single integer SOS vector `v` into a length-`N` integer list
-using O(1) GMP base-`2^256` polynomial arithmetic (falling back to `intTermVecSlow` if needed). -/
-def intTermVec {N : ℕ} (adj : Fin N → Fin N)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (v : List (Fin N × ℤ)) : List ℤ :=
-  let res := intTermPoly adj mulTable v
-  if res.2.2 < sosPolyBase then
-    (List.range N).map fun i =>
-      (((res.1 / 2 ^ (256 * i)) % sosPolyBase : ℕ) : ℤ) -
-      (((res.2.1 / 2 ^ (256 * i)) % sosPolyBase : ℕ) : ℤ)
-  else
-    intTermVecSlow adj mulTable v
-
-/-- Rational SOS coefficient at basis index `c` computed via pure-integer inner accumulation. -/
-def intSOSCoeff {N : ℕ} (adj : Fin N → Fin N) (intScale : ℚ)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (sosTerms : List (ℚ × List (Fin N × ℤ))) : List ℚ :=
-  sosTerms.foldl (fun acc (w, v) =>
-    let iv := intTermVec adj mulTable v
-    let sc := w * intScale
-    List.zipWith (fun (q : ℚ) (z : ℤ) => q + sc * (z : ℚ)) acc iv) (List.replicate N 0)
+/-! ### 2. Fast Pure-Integer Gram-Collapsed SOS Positivity Engine -/
 
 /-- Sum of `List (Fin N × ℤ)` against basis matrices `T`. -/
 def intLinComb {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (T : Fin N → Matrix ι ι ℂ) (v : List (Fin N × ℤ)) : Matrix ι ι ℂ :=
   v.foldr (fun (a, na) acc => ((na : ℤ) : ℂ) • T a + acc) 0
 
-private lemma intTermVecSlow_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
+/-- Balanced binary tree of `ℤ` for O(log N) kernel updates (depth 7 covers `N ≤ 128`). -/
+private inductive IntTree
+  | leaf (v : ℤ)
+  | node (l r : IntTree)
+
+private def IntTree.zero : ℕ → IntTree
+  | 0 => .leaf 0
+  | d + 1 =>
+    let t := IntTree.zero d
+    .node t t
+
+private def IntTree.get : IntTree → ℕ → ℤ
+  | .leaf v, _ => v
+  | .node l r, idx => if idx % 2 == 0 then l.get (idx / 2) else r.get (idx / 2)
+
+private def IntTree.addAt : IntTree → ℕ → ℤ → IntTree
+  | .leaf v, _, x => .leaf (v + x)
+  | .node l r, idx, x =>
+    if idx % 2 == 0 then .node (l.addAt (idx / 2) x) r
+    else .node l (r.addAt (idx / 2) x)
+
+private def IntTree.Full : ℕ → IntTree → Prop
+  | 0, .leaf _ => True
+  | d + 1, .node l r => l.Full d ∧ r.Full d
+  | _, _ => False
+
+private lemma IntTree.zero_full (d : ℕ) : (IntTree.zero d).Full d := by
+  induction d with
+  | zero => trivial
+  | succ d ih => exact ⟨ih, ih⟩
+
+private lemma IntTree.get_zero (d idx : ℕ) : (IntTree.zero d).get idx = 0 := by
+  induction d generalizing idx with
+  | zero => rfl
+  | succ d ih =>
+    simp only [IntTree.zero, IntTree.get]
+    split_ifs <;> exact ih _
+
+private lemma IntTree.addAt_full (d : ℕ) (t : IntTree) (idx : ℕ) (x : ℤ) (ht : t.Full d) :
+    (t.addAt idx x).Full d := by
+  induction d generalizing t idx with
+  | zero => cases t <;> simp_all [IntTree.Full, IntTree.addAt]
+  | succ d ih =>
+    cases t with
+    | leaf _ => exact absurd ht id
+    | node l r =>
+      simp only [IntTree.addAt]
+      split_ifs
+      · exact ⟨ih l (idx / 2) ht.1, ht.2⟩
+      · exact ⟨ht.1, ih r (idx / 2) ht.2⟩
+
+private lemma IntTree.get_addAt (d : ℕ) (t : IntTree) (idx k : ℕ) (x : ℤ)
+    (ht : t.Full d) (hi : idx < 2 ^ d) (hk : k < 2 ^ d) :
+    (t.addAt idx x).get k = t.get k + if k = idx then x else 0 := by
+  induction d generalizing t idx k with
+  | zero =>
+    cases t with
+    | leaf v =>
+      have hki : k = idx := by omega
+      simp [IntTree.addAt, IntTree.get, hki]
+    | node _ _ => exact absurd ht id
+  | succ d ih =>
+    cases t with
+    | leaf _ => exact absurd ht id
+    | node l r =>
+      have hi' : idx / 2 < 2 ^ d := by rw [pow_succ] at hi; omega
+      have hk' : k / 2 < 2 ^ d := by rw [pow_succ] at hk; omega
+      simp only [IntTree.addAt]
+      by_cases h1 : (idx % 2 == 0) = true
+      · rw [if_pos h1]
+        simp only [IntTree.get]
+        by_cases h2 : (k % 2 == 0) = true
+        · rw [if_pos h2, if_pos h2, ih l (idx / 2) (k / 2) ht.1 hi' hk']
+          have hiff : (k / 2 = idx / 2) ↔ (k = idx) := by
+            simp only [beq_iff_eq] at h1 h2; omega
+          by_cases hki : k = idx
+          · simp [hki, hiff.mpr hki]
+          · simp [hki, mt hiff.mp hki]
+        · rw [if_neg h2, if_neg h2]
+          have hne : k ≠ idx := by simp only [beq_iff_eq] at h1 h2; omega
+          simp [hne]
+      · rw [if_neg h1]
+        simp only [IntTree.get]
+        by_cases h2 : (k % 2 == 0) = true
+        · rw [if_pos h2, if_pos h2]
+          have hne : k ≠ idx := by simp only [beq_iff_eq] at h1 h2; omega
+          simp [hne]
+        · rw [if_neg h2, if_neg h2, ih r (idx / 2) (k / 2) ht.2 hi' hk']
+          have hiff : (k / 2 = idx / 2) ↔ (k = idx) := by
+            simp only [beq_iff_eq] at h1 h2; omega
+          by_cases hki : k = idx
+          · simp [hki, hiff.mpr hki]
+          · simp [hki, mt hiff.mp hki]
+
+private def vecCoeff {N : ℕ} (v : List (Fin N × ℤ)) (a : Fin N) : ℤ :=
+  v.foldl (fun s (x, nx) => if x == a then s + nx else s) 0
+
+private lemma vecCoeff_foldl_add {N : ℕ} (v : List (Fin N × ℤ)) (a : Fin N) (init : ℤ) :
+    v.foldl (fun s (x, nx) => if x == a then s + nx else s) init = init + vecCoeff v a := by
+  induction v generalizing init with
+  | nil => simp [vecCoeff]
+  | cons p rest ih =>
+    rcases p with ⟨x, nx⟩
+    simp only [vecCoeff, List.foldl_cons]
+    rw [ih, ih (if x == a then 0 + nx else 0)]
+    split_ifs <;> ring
+
+private lemma intLinComb_eq_sum_vecCoeff {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (T : Fin N → Matrix ι ι ℂ) (v : List (Fin N × ℤ)) :
+    intLinComb T v = ∑ a : Fin N, ((vecCoeff v a : ℤ) : ℂ) • T a := by
+  induction v with
+  | nil => simp [intLinComb, vecCoeff]
+  | cons p rest ih =>
+    rcases p with ⟨x, nx⟩
+    simp only [intLinComb, List.foldr_cons, ih]
+    have hvc : ∀ a : Fin N, vecCoeff ((x, nx) :: rest) a = (if x = a then nx else 0) + vecCoeff rest a := by
+      intro a
+      simp only [vecCoeff, List.foldl_cons]
+      rw [vecCoeff_foldl_add]
+      by_cases hxa : x = a
+      · subst hxa; simp
+      · simp [hxa, beq_iff_eq]
+    simp_rw [hvc, Int.cast_add, add_smul]
+    rw [Finset.sum_add_distrib]
+    congr 1
+    rw [Finset.sum_eq_single x]
+    · simp
+    · intro a _ hax; simp [Ne.symm hax]
+    · intro h; exact absurd (Finset.mem_univ _) h
+
+private def gramEntry {N : ℕ} (scaledTerms : List (ℕ × List (Fin N × ℤ))) (a b : Fin N) : ℤ :=
+  scaledTerms.foldl (fun s (w, v) => s + (w : ℤ) * vecCoeff v a * vecCoeff v b) 0
+
+private lemma gramEntry_foldl_add {N : ℕ} (terms : List (ℕ × List (Fin N × ℤ))) (a b : Fin N) (init : ℤ) :
+    terms.foldl (fun s (w, v) => s + (w : ℤ) * vecCoeff v a * vecCoeff v b) init =
+    init + gramEntry terms a b := by
+  induction terms generalizing init with
+  | nil => simp [gramEntry]
+  | cons t rest ih =>
+    rcases t with ⟨w, v⟩
+    simp only [gramEntry, List.foldl_cons]
+    rw [ih, ih (0 + (w : ℤ) * vecCoeff v a * vecCoeff v b)]
+    ring
+
+private lemma gramEntry_comm {N : ℕ} (terms : List (ℕ × List (Fin N × ℤ))) (a b : Fin N) :
+    gramEntry terms a b = gramEntry terms b a := by
+  induction terms with
+  | nil => rfl
+  | cons t rest ih =>
+    rcases t with ⟨w, v⟩
+    simp only [gramEntry, List.foldl_cons]
+    rw [gramEntry_foldl_add, gramEntry_foldl_add, ih]
+    ring
+
+private def gramRowTree {N : ℕ} (scaledTerms : List (ℕ × List (Fin N × ℤ))) (a : Fin N) : IntTree :=
+  scaledTerms.foldl (fun row (w, v) =>
+    let va := vecCoeff v a
+    if va == 0 then row
+    else
+      let wva := (w : ℤ) * va
+      v.foldl (fun r (b, nb) =>
+        if a.1 ≤ b.1 then r.addAt b.1 (wva * nb) else r) row) (IntTree.zero 7)
+
+private lemma gramRowTree_spec {N : ℕ} (hN : N ≤ 128)
+    (scaledTerms : List (ℕ × List (Fin N × ℤ))) (a : Fin N) :
+    (gramRowTree scaledTerms a).Full 7 ∧
+    ∀ b : Fin N, a.1 ≤ b.1 → (gramRowTree scaledTerms a).get b.1 = gramEntry scaledTerms a b := by
+  have hv_step : ∀ (v : List (Fin N × ℤ)) (r : IntTree) (c : ℤ),
+      r.Full 7 →
+      (v.foldl (fun r (b, nb) => if a.1 ≤ b.1 then r.addAt b.1 (c * nb) else r) r).Full 7 ∧
+      ∀ b : Fin N, a.1 ≤ b.1 →
+        (v.foldl (fun r (b, nb) => if a.1 ≤ b.1 then r.addAt b.1 (c * nb) else r) r).get b.1 =
+          r.get b.1 + c * vecCoeff v b := by
+    intro v r c hr
+    induction v generalizing r with
+    | nil => simp [vecCoeff, hr]
+    | cons p rest ih =>
+      rcases p with ⟨x, nx⟩
+      simp only [List.foldl_cons]
+      let r' := if a.1 ≤ x.1 then r.addAt x.1 (c * nx) else r
+      have hr' : r'.Full 7 := by
+        dsimp only [r']; split_ifs
+        · exact IntTree.addAt_full 7 r x.1 (c * nx) hr
+        · exact hr
+      obtain ⟨hfull, hget⟩ := ih r' hr'
+      refine ⟨hfull, fun b hab => ?_⟩
+      rw [hget b hab]
+      have hvc : vecCoeff ((x, nx) :: rest) b = (if x = b then nx else 0) + vecCoeff rest b := by
+        simp only [vecCoeff, List.foldl_cons]
+        rw [vecCoeff_foldl_add]
+        by_cases hxb : x = b
+        · subst hxb; simp
+        · simp [hxb, beq_iff_eq]
+      rw [hvc]
+      have hr'_get : r'.get b.1 = r.get b.1 + c * (if x = b then nx else 0) := by
+        dsimp only [r']
+        by_cases hax : a.1 ≤ x.1
+        · rw [if_pos hax, IntTree.get_addAt 7 r x.1 b.1 (c * nx) hr (by omega) (by omega)]
+          by_cases hxb : x = b
+          · subst hxb; simp
+          · have hne : b.1 ≠ x.1 := fun h => hxb (Fin.ext h.symm)
+            simp [hxb, hne]
+        · rw [if_neg hax]
+          have hxb : x ≠ b := fun h => hax (h ▸ hab)
+          simp [hxb]
+      rw [hr'_get]; ring
+  have hfold : ∀ (terms : List (ℕ × List (Fin N × ℤ))) (row : IntTree),
+      row.Full 7 →
+      (terms.foldl (fun row (w, v) =>
+        let va := vecCoeff v a
+        if va == 0 then row
+        else
+          let wva := (w : ℤ) * va
+          v.foldl (fun r (b, nb) =>
+            if a.1 ≤ b.1 then r.addAt b.1 (wva * nb) else r) row) row).Full 7 ∧
+      ∀ b : Fin N, a.1 ≤ b.1 →
+        (terms.foldl (fun row (w, v) =>
+          let va := vecCoeff v a
+          if va == 0 then row
+          else
+            let wva := (w : ℤ) * va
+            v.foldl (fun r (b, nb) =>
+              if a.1 ≤ b.1 then r.addAt b.1 (wva * nb) else r) row) row).get b.1 =
+        row.get b.1 + gramEntry terms a b := by
+    intro terms row hrow
+    induction terms generalizing row with
+    | nil => simp [gramEntry, hrow]
+    | cons t rest ih =>
+      rcases t with ⟨w, v⟩
+      simp only [List.foldl_cons, gramEntry]
+      rw [gramEntry_foldl_add]
+      by_cases hva : (vecCoeff v a == 0) = true
+      · rw [if_pos hva]
+        have hva0 : vecCoeff v a = 0 := beq_iff_eq.mp hva
+        obtain ⟨hfull, hget⟩ := ih row hrow
+        refine ⟨hfull, fun b hab => ?_⟩
+        rw [hget b hab, hva0]; ring
+      · rw [if_neg hva]
+        obtain ⟨hr', hget'⟩ := hv_step v row ((w : ℤ) * vecCoeff v a) hrow
+        obtain ⟨hfull, hget⟩ := ih _ hr'
+        refine ⟨hfull, fun b hab => ?_⟩
+        rw [hget b hab, hget' b hab]; ring
+  obtain ⟨hfull, hget⟩ := hfold scaledTerms (IntTree.zero 7) (IntTree.zero_full 7)
+  refine ⟨hfull, fun b hab => ?_⟩
+  rw [hget b hab, IntTree.get_zero, zero_add]
+
+private def gramSOSTree {N : ℕ} (adj : Fin N → Fin N)
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (scaledTerms : List (ℕ × List (Fin N × ℤ))) : IntTree :=
+  (List.finRange N).foldl (fun acc a =>
+    let row := gramRowTree scaledTerms a
+    let aa := adj a
+    (List.finRange N).foldl (fun acc2 b =>
+      if a.1 ≤ b.1 then
+        let gab := row.get b.1
+        if gab == 0 then acc2
+        else if a.1 == b.1 then
+          (mulTable aa b).foldl (fun t (c, mc) => t.addAt c.1 (gab * mc)) acc2
+        else
+          (mulTable aa b).foldl (fun t (c, mc) =>
+            let val := gab * mc
+            (t.addAt c.1 val).addAt (adj c).1 val) acc2
+      else acc2) acc) (IntTree.zero 7)
+
+private lemma foldl_add_tree {α : Type*} {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (T : Fin N → Matrix ι ι ℂ) (step : IntTree → α → IntTree) (f : α → Matrix ι ι ℂ)
+    (hstep : ∀ (t : IntTree) (x : α), t.Full 7 →
+      (step t x).Full 7 ∧
+      ∑ c : Fin N, (((step t x).get c.1 : ℤ) : ℂ) • T c =
+        (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) + f x)
+    (l : List α) (t : IntTree) (ht : t.Full 7) :
+    (l.foldl step t).Full 7 ∧
+    ∑ c : Fin N, (((l.foldl step t).get c.1 : ℤ) : ℂ) • T c =
+      (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) + (l.map f).sum := by
+  induction l generalizing t with
+  | nil => simp [ht]
+  | cons x rest ih =>
+    simp only [List.foldl_cons, List.map_cons, List.sum_cons]
+    obtain ⟨ht', h1⟩ := hstep t x ht
+    obtain ⟨hfull, h2⟩ := ih (step t x) ht'
+    exact ⟨hfull, by rw [h2, h1, add_assoc]⟩
+
+private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (hN : N ≤ 128)
     (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (intScale : ℚ)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (hadj : ∀ a : Fin N, (T a)ᴴ = T (adj a))
     (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
-    (v : List (Fin N × ℤ)) :
-    (intTermVecSlow adj mulTable v).length = N ∧
-    (intLinComb T v)ᴴ * intLinComb T v =
+    (scaledTerms : List (ℕ × List (Fin N × ℤ))) :
+    ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
       ((intScale : ℚ) : ℂ) •
-        ∑ c : Fin N, (((intTermVecSlow adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c := by
-  -- Helper: folding `listAddAt` adds `intLinComb`
-  have hfold_add : ∀ (l : List ℤ) (pairs : List (Fin N × ℤ)) (s : ℤ),
-      l.length = N →
-      (pairs.foldl (fun acc (c, mc) => listAddAt acc c.1 (s * mc)) l).length = N ∧
-      ∑ c : Fin N, (((pairs.foldl (fun acc (c, mc) => listAddAt acc c.1 (s * mc)) l).getD c.1 0 : ℤ) : ℂ) • T c =
-        (∑ c : Fin N, ((l.getD c.1 0 : ℤ) : ℂ) • T c) + ((s : ℤ) : ℂ) • intLinComb T pairs := by
-    intro l pairs s hl
-    induction pairs generalizing l with
-    | nil => simp [intLinComb, hl]
+        ∑ c : Fin N, (((gramSOSTree adj mulTable scaledTerms).get c.1 : ℤ) : ℂ) • T c = P := by
+  have hadd_one : ∀ (t : IntTree) (c0 : Fin N) (val : ℤ),
+      t.Full 7 →
+      (t.addAt c0.1 val).Full 7 ∧
+      ∑ c : Fin N, (((t.addAt c0.1 val).get c.1 : ℤ) : ℂ) • T c =
+        (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) + ((val : ℤ) : ℂ) • T c0 := by
+    intro t c0 val ht
+    refine ⟨IntTree.addAt_full 7 t c0.1 val ht, ?_⟩
+    have hterm : ∀ c : Fin N,
+        (((t.addAt c0.1 val).get c.1 : ℤ) : ℂ) • T c =
+        ((t.get c.1 : ℤ) : ℂ) • T c + (if c = c0 then ((val : ℤ) : ℂ) • T c else 0) := by
+      intro c
+      rw [IntTree.get_addAt 7 t c0.1 c.1 val ht (by omega) (by omega)]
+      by_cases hc : c = c0
+      · subst hc; simp [add_smul]
+      · have hne : c.1 ≠ c0.1 := fun h => hc (Fin.ext h)
+        simp [hc, hne]
+    simp_rw [hterm]
+    rw [Finset.sum_add_distrib]
+    simp [Finset.sum_ite_eq']
+  have hadd_pairs : ∀ (t : IntTree) (pairs : List (Fin N × ℤ)) (s : ℤ),
+      t.Full 7 →
+      (pairs.foldl (fun t (c, mc) => t.addAt c.1 (s * mc)) t).Full 7 ∧
+      ∑ c : Fin N, (((pairs.foldl (fun t (c, mc) => t.addAt c.1 (s * mc)) t).get c.1 : ℤ) : ℂ) • T c =
+        (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) + ((s : ℤ) : ℂ) • intLinComb T pairs := by
+    intro t pairs s ht
+    induction pairs generalizing t with
+    | nil => simp [intLinComb, ht]
     | cons p rest ih =>
       rcases p with ⟨c0, mc⟩
       simp only [List.foldl_cons, intLinComb, List.foldr_cons]
-      have hl' : (listAddAt l c0.1 (s * mc)).length = N := by rw [listAddAt_length, hl]
-      obtain ⟨hlen, hsum⟩ := ih (listAddAt l c0.1 (s * mc)) hl'
-      refine ⟨hlen, ?_⟩
-      rw [hsum]
-      have hstep : ∑ c : Fin N, (((listAddAt l c0.1 (s * mc)).getD c.1 0 : ℤ) : ℂ) • T c =
-          (∑ c : Fin N, ((l.getD c.1 0 : ℤ) : ℂ) • T c) + (((s * mc : ℤ) : ℂ) • T c0) := by
-        have hterm : ∀ c : Fin N,
-            (((listAddAt l c0.1 (s * mc)).getD c.1 0 : ℤ) : ℂ) • T c =
-            ((l.getD c.1 0 : ℤ) : ℂ) • T c + (if c = c0 then (((s * mc : ℤ) : ℂ) • T c) else 0) := by
-          intro c
-          rw [listAddAt_getD l c0.1 c.1 (s * mc) (by rw [hl]; exact c.2)]
-          by_cases hc : c = c0
-          · subst hc; simp [add_smul]
-          · have hne : c.1 ≠ c0.1 := fun h => hc (Fin.ext h)
-            simp [hc, hne]
-        simp_rw [hterm]
-        rw [Finset.sum_add_distrib]
-        simp [Finset.sum_ite_eq']
-      change _ = (∑ c : Fin N, ((l.getD c.1 0 : ℤ) : ℂ) • T c) +
-        ((s : ℤ) : ℂ) • (((mc : ℤ) : ℂ) • T c0 + intLinComb T rest)
-      rw [hstep, smul_add, smul_smul, Int.cast_mul]; abel
-  have hfold_b : ∀ (l : List ℤ) (a : Fin N) (na : ℤ) (vs : List (Fin N × ℤ)),
-      l.length = N →
-      (vs.foldl (fun acc2 (b, nb) =>
-        (mulTable (adj a) b).foldl (fun acc3 (c, mc) => listAddAt acc3 c.1 (na * nb * mc)) acc2) l).length = N ∧
-      ((intScale : ℚ) : ℂ) •
-        ∑ c : Fin N, (((vs.foldl (fun acc2 (b, nb) =>
-          (mulTable (adj a) b).foldl (fun acc3 (c, mc) => listAddAt acc3 c.1 (na * nb * mc)) acc2) l).getD c.1 0 : ℤ) : ℂ) • T c =
-        ((intScale : ℚ) : ℂ) • (∑ c : Fin N, ((l.getD c.1 0 : ℤ) : ℂ) • T c) +
-          (((na : ℤ) : ℂ) • T a)ᴴ * intLinComb T vs := by
-    intro l a na vs hl
-    induction vs generalizing l with
-    | nil => simp [intLinComb, hl]
+      obtain ⟨ht', h1⟩ := hadd_one t c0 (s * mc) ht
+      obtain ⟨hfull, h2⟩ := ih _ ht'
+      refine ⟨hfull, ?_⟩
+      rw [h2, h1, smul_add, smul_smul, Int.cast_mul]; abel
+  have hadd_pairs_sym : ∀ (t : IntTree) (pairs : List (Fin N × ℤ)) (s : ℤ),
+      t.Full 7 →
+      (pairs.foldl (fun t (c, mc) => let val := s * mc; (t.addAt c.1 val).addAt (adj c).1 val) t).Full 7 ∧
+      ∑ c : Fin N, (((pairs.foldl (fun t (c, mc) => let val := s * mc; (t.addAt c.1 val).addAt (adj c).1 val) t).get c.1 : ℤ) : ℂ) • T c =
+        (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) + ((s : ℤ) : ℂ) • (intLinComb T pairs + (intLinComb T pairs)ᴴ) := by
+    intro t pairs s ht
+    induction pairs generalizing t with
+    | nil => simp [intLinComb, ht]
     | cons p rest ih =>
-      rcases p with ⟨b, nb⟩
-      simp only [List.foldl_cons, intLinComb, List.foldr_cons]
-      obtain ⟨hl', hstep⟩ := hfold_add l (mulTable (adj a) b) (na * nb) hl
-      obtain ⟨hlen, hsum⟩ := ih _ hl'
-      refine ⟨hlen, ?_⟩
-      rw [hsum, hstep, smul_add, mul_add]
-      have hterm : ((intScale : ℚ) : ℂ) • (((na * nb : ℤ) : ℂ) • intLinComb T (mulTable (adj a) b)) =
-          (((na : ℤ) : ℂ) • T a)ᴴ * (((nb : ℤ) : ℂ) • T b) := by
-        rw [Matrix.conjTranspose_smul, hadj a, Matrix.smul_mul, Matrix.mul_smul, hmul (adj a) b,
-          smul_smul, smul_smul, smul_smul]
-        congr 1; simp [Complex.star_def]; ring
-      rw [hterm, add_assoc]; rfl
-  have hfold_a : ∀ (l : List ℤ) (us : List (Fin N × ℤ)),
-      l.length = N →
-      (us.foldl (fun acc1 (a, na) =>
-        v.foldl (fun acc2 (b, nb) =>
-          (mulTable (adj a) b).foldl (fun acc3 (c, mc) => listAddAt acc3 c.1 (na * nb * mc)) acc2) acc1) l).length = N ∧
-      ((intScale : ℚ) : ℂ) •
-        ∑ c : Fin N, (((us.foldl (fun acc1 (a, na) =>
-          v.foldl (fun acc2 (b, nb) =>
-            (mulTable (adj a) b).foldl (fun acc3 (c, mc) => listAddAt acc3 c.1 (na * nb * mc)) acc2) acc1) l).getD c.1 0 : ℤ) : ℂ) • T c =
-        ((intScale : ℚ) : ℂ) • (∑ c : Fin N, ((l.getD c.1 0 : ℤ) : ℂ) • T c) +
-          (intLinComb T us)ᴴ * intLinComb T v := by
-    intro l us hl
-    induction us generalizing l with
-    | nil => simp [intLinComb, hl]
-    | cons p rest ih =>
-      rcases p with ⟨a, na⟩
-      simp only [List.foldl_cons, intLinComb, List.foldr_cons, Matrix.conjTranspose_add, add_mul]
-      obtain ⟨hl', hstep⟩ := hfold_b l a na v hl
-      obtain ⟨hlen, hsum⟩ := ih _ hl'
-      refine ⟨hlen, ?_⟩
-      rw [hsum, hstep, add_assoc]; rfl
-  obtain ⟨hlen, hsum⟩ := hfold_a (List.replicate N 0) v (List.length_replicate)
-  refine ⟨hlen, ?_⟩
-  have hzero : ∑ c : Fin N, (((List.replicate N (0 : ℤ)).getD c.1 0 : ℤ) : ℂ) • T c = 0 := by
-    apply Finset.sum_eq_zero; intro c _
-    simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, c.2]
-  rw [hzero, smul_zero, zero_add] at hsum
-  exact hsum.symm
-
-private lemma nat_poly_lt_pow {N : ℕ} (B : ℕ) (hB : 0 < B) (f : Fin N → ℕ)
-    (hf : ∀ j : Fin N, f j < B) :
-    ∀ k : ℕ, ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < k), f j * B ^ j.1 < B ^ k := by
-  intro k
-  induction k with
-  | zero =>
-    have h0 : Finset.univ.filter (fun j : Fin N => j.1 < 0) = ∅ := by ext j; simp
-    rw [h0, Finset.sum_empty, pow_zero]; omega
-  | succ k ih =>
-    by_cases hk : k < N
-    · let jk : Fin N := ⟨k, hk⟩
-      have hsplit : Finset.univ.filter (fun j : Fin N => j.1 < k + 1) =
-          insert jk (Finset.univ.filter (fun j : Fin N => j.1 < k)) := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
-          Fin.ext_iff, jk]; omega
-      have hnotmem : jk ∉ Finset.univ.filter (fun j : Fin N => j.1 < k) := by simp [jk]
-      rw [hsplit, Finset.sum_insert hnotmem]
-      calc f jk * B ^ k + ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < k), f j * B ^ j.1
-          < f jk * B ^ k + B ^ k := Nat.add_lt_add_left ih _
-        _ = (f jk + 1) * B ^ k := by ring
-        _ ≤ B * B ^ k := Nat.mul_le_mul_right _ (hf jk)
-        _ = B ^ (k + 1) := by rw [pow_succ']
-    · have hsame : Finset.univ.filter (fun j : Fin N => j.1 < k + 1) =
-          Finset.univ.filter (fun j : Fin N => j.1 < k) := by
-        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and]; have := j.2; omega
-      rw [hsame]
-      calc ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < k), f j * B ^ j.1
-          < B ^ k := ih
-        _ ≤ B ^ (k + 1) := Nat.pow_le_pow_right hB (Nat.le_succ k)
-
-private lemma nat_poly_digit {N : ℕ} (B : ℕ) (f : Fin N → ℕ)
-    (hf : ∀ j : Fin N, f j < B) (i : Fin N) :
-    ((∑ j : Fin N, f j * B ^ j.1) / B ^ i.1) % B = f i := by
-  have hB : 0 < B := lt_of_le_of_lt (Nat.zero_le _) (hf i)
-  have hBi : 0 < B ^ i.1 := pow_pos hB i.1
-  let lo := ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < i.1), f j * B ^ j.1
-  let hi := ∑ j ∈ Finset.univ.filter (fun j : Fin N => i.1 < j.1), f j * B ^ j.1
-  have hsum_eq : ∑ j : Fin N, f j * B ^ j.1 = lo + f i * B ^ i.1 + hi := by
-    rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun j : Fin N => j.1 < i.1)]
-    have hnot : Finset.univ.filter (fun j : Fin N => ¬ j.1 < i.1) =
-        insert i (Finset.univ.filter (fun j : Fin N => i.1 < j.1)) := by
-      ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
-        Fin.ext_iff]; omega
-    have hni : i ∉ Finset.univ.filter (fun j : Fin N => i.1 < j.1) := by simp
-    rw [hnot, Finset.sum_insert hni]; ring
-  have hlo : lo < B ^ i.1 := nat_poly_lt_pow B hB f hf i.1
-  have hdvd : B ^ (i.1 + 1) ∣ hi := by
-    apply Finset.dvd_sum
-    intro j hj
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj
-    exact dvd_mul_of_dvd_right (pow_dvd_pow B hj) _
-  rcases hdvd with ⟨q, hq⟩
-  have hdecomp : ∑ j : Fin N, f j * B ^ j.1 = lo + (f i + B * q) * B ^ i.1 := by
-    rw [hsum_eq, hq, pow_succ']; ring
-  rw [hdecomp, Nat.add_mul_div_right _ _ hBi, Nat.div_eq_of_lt hlo, zero_add,
-    Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (hf i)]
-
-private lemma intTermVec_eq_slow {N : ℕ} (adj : Fin N → Fin N)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (v : List (Fin N × ℤ)) :
-    (intTermVec adj mulTable v).length = N ∧
-    ∀ c : Fin N, (intTermVec adj mulTable v).getD c.1 0 = (intTermVecSlow adj mulTable v).getD c.1 0 := by
-  let PInv (p n bnd : ℕ) (l : List ℤ) : Prop :=
-    l.length = N ∧
-    ∃ (pf nf : Fin N → ℕ),
-      p = ∑ c : Fin N, pf c * sosPolyBase ^ c.1 ∧
-      n = ∑ c : Fin N, nf c * sosPolyBase ^ c.1 ∧
-      (∀ c : Fin N, pf c ≤ bnd ∧ nf c ≤ bnd) ∧
-      (∀ c : Fin N, (pf c : ℤ) - (nf c : ℤ) = l.getD c.1 0)
-  have hstep_pair : ∀ (p n bnd : ℕ) (l : List ℤ) (c0 : Fin N) (val : ℤ),
-      PInv p n bnd l →
-      let sh := 2 ^ (256 * c0.1)
-      let st' := if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
-                 else (p, n + (-val).toNat * sh, bnd + (-val).toNat)
-      PInv st'.1 st'.2.1 st'.2.2 (listAddAt l c0.1 val) := by
-    intro p n bnd l c0 val ⟨hlen, pf, nf, hp, hn, hbnd, hdiff⟩
-    have hsh : 2 ^ (256 * c0.1) = sosPolyBase ^ c0.1 := by
-      simp only [sosPolyBase, ← pow_mul]
+      rcases p with ⟨c0, mc⟩
+      simp only [List.foldl_cons, intLinComb, List.foldr_cons, Matrix.conjTranspose_add,
+        Matrix.conjTranspose_smul, hadj c0]
+      obtain ⟨ht1, h1⟩ := hadd_one t c0 (s * mc) ht
+      obtain ⟨ht2, h2⟩ := hadd_one (t.addAt c0.1 (s * mc)) (adj c0) (s * mc) ht1
+      obtain ⟨hfull, h3⟩ := ih _ ht2
+      refine ⟨hfull, ?_⟩
+      have hstar : star ((mc : ℤ) : ℂ) = ((mc : ℤ) : ℂ) := by simp [Complex.star_def]
+      rw [h3, h2, h1, hstar, smul_add, smul_add, smul_add, smul_smul, Int.cast_mul]
+      abel
+  have hstep_b : ∀ (a : Fin N) (t : IntTree) (b : Fin N),
+      t.Full 7 →
+      let row := gramRowTree scaledTerms a
+      let step := if a.1 ≤ b.1 then
+        let gab := row.get b.1
+        if gab == 0 then t
+        else if a.1 == b.1 then
+          (mulTable (adj a) b).foldl (fun t (c, mc) => t.addAt c.1 (gab * mc)) t
+        else
+          (mulTable (adj a) b).foldl (fun t (c, mc) =>
+            let val := gab * mc
+            (t.addAt c.1 val).addAt (adj c).1 val) t
+      else t
+      step.Full 7 ∧
+      ∑ c : Fin N, ((step.get c.1 : ℤ) : ℂ) • T c =
+        (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) +
+          (if a.1 ≤ b.1 then
+            if a.1 = b.1 then ((gramEntry scaledTerms a b : ℤ) : ℂ) • intLinComb T (mulTable (adj a) b)
+            else ((gramEntry scaledTerms a b : ℤ) : ℂ) •
+              (intLinComb T (mulTable (adj a) b) + (intLinComb T (mulTable (adj a) b))ᴴ)
+          else 0) := by
+    intro a t b ht
     dsimp only
-    split_ifs with hval
-    · refine ⟨by rw [listAddAt_length, hlen],
-        fun c => pf c + if c = c0 then val.toNat else 0, nf, ?_, hn, ?_, ?_⟩
-      · rw [hp, hsh]
-        have hsum : ∑ c : Fin N, (pf c + if c = c0 then val.toNat else 0) * sosPolyBase ^ c.1 =
-            (∑ c : Fin N, pf c * sosPolyBase ^ c.1) +
-            ∑ c : Fin N, (if c = c0 then val.toNat * sosPolyBase ^ c.1 else 0) := by
-          rw [← Finset.sum_add_distrib]
-          refine Finset.sum_congr rfl fun c _ => by split_ifs <;> ring
-        rw [hsum, Finset.sum_ite_eq']; simp
-      · intro c
-        dsimp only
-        have ⟨h1, h2⟩ := hbnd c
-        split_ifs <;> omega
-      · intro c
-        rw [listAddAt_getD l c0.1 c.1 val (by rw [hlen]; exact c.2), ← hdiff c]
-        by_cases hc : c = c0
-        · subst hc; simp only [↓reduceIte, Nat.cast_add, Int.toNat_of_nonneg hval]; ring
-        · have hne : c.1 ≠ c0.1 := fun h => hc (Fin.ext h)
-          simp [hc, hne]
-    · have hneg : 0 ≤ -val := by omega
-      refine ⟨by rw [listAddAt_length, hlen],
-        pf, fun c => nf c + if c = c0 then (-val).toNat else 0, hp, ?_, ?_, ?_⟩
-      · rw [hn, hsh]
-        have hsum : ∑ c : Fin N, (nf c + if c = c0 then (-val).toNat else 0) * sosPolyBase ^ c.1 =
-            (∑ c : Fin N, nf c * sosPolyBase ^ c.1) +
-            ∑ c : Fin N, (if c = c0 then (-val).toNat * sosPolyBase ^ c.1 else 0) := by
-          rw [← Finset.sum_add_distrib]
-          refine Finset.sum_congr rfl fun c _ => by split_ifs <;> ring
-        rw [hsum, Finset.sum_ite_eq']; simp
-      · intro c
-        dsimp only
-        have ⟨h1, h2⟩ := hbnd c
-        split_ifs <;> omega
-      · intro c
-        rw [listAddAt_getD l c0.1 c.1 val (by rw [hlen]; exact c.2), ← hdiff c]
-        by_cases hc : c = c0
-        · subst hc; simp only [↓reduceIte, Nat.cast_add, Int.toNat_of_nonneg hneg]; ring
-        · have hne : c.1 ≠ c0.1 := fun h => hc (Fin.ext h)
-          simp [hc, hne]
-  have hfold_pairs : ∀ (st : ℕ × ℕ × ℕ) (l : List ℤ) (pairs : List (Fin N × ℤ)) (prod : ℤ),
-      PInv st.1 st.2.1 st.2.2 l →
-      let st' := pairs.foldl (fun (p, n, bnd) (c, mc) =>
-        let val := prod * mc
-        let sh := 2 ^ (256 * c.1)
-        if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
-        else (p, n + (-val).toNat * sh, bnd + (-val).toNat)) st
-      let l' := pairs.foldl (fun acc (c, mc) => listAddAt acc c.1 (prod * mc)) l
-      PInv st'.1 st'.2.1 st'.2.2 l' := by
-    intro st l pairs prod hinv
-    induction pairs generalizing st l with
-    | nil => exact hinv
-    | cons x rest ih =>
-      rcases x with ⟨c0, mc⟩
-      exact ih _ _ (hstep_pair st.1 st.2.1 st.2.2 l c0 (prod * mc) hinv)
-  have hfold_b : ∀ (st : ℕ × ℕ × ℕ) (l : List ℤ) (a : Fin N) (na : ℤ) (vs : List (Fin N × ℤ)),
-      PInv st.1 st.2.1 st.2.2 l →
-      let st' := vs.foldl (fun acc2 (b, nb) =>
-        let prod := na * nb
-        (mulTable (adj a) b).foldl (fun (p, n, bnd) (c, mc) =>
-          let val := prod * mc
-          let sh := 2 ^ (256 * c.1)
-          if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
-          else (p, n + (-val).toNat * sh, bnd + (-val).toNat)) acc2) st
-      let l' := vs.foldl (fun acc2 (b, nb) =>
-        let prod := na * nb
-        (mulTable (adj a) b).foldl (fun acc3 (c, mc) => listAddAt acc3 c.1 (prod * mc)) acc2) l
-      PInv st'.1 st'.2.1 st'.2.2 l' := by
-    intro st l a na vs hinv
-    induction vs generalizing st l with
-    | nil => exact hinv
-    | cons x rest ih =>
-      rcases x with ⟨b, nb⟩
-      exact ih _ _ (hfold_pairs st l (mulTable (adj a) b) (na * nb) hinv)
-  have hfold_a : ∀ (st : ℕ × ℕ × ℕ) (l : List ℤ) (us : List (Fin N × ℤ)),
-      PInv st.1 st.2.1 st.2.2 l →
-      let st' := us.foldl (fun acc1 (a, na) =>
-        let aa := adj a
-        v.foldl (fun acc2 (b, nb) =>
-          let prod := na * nb
-          (mulTable aa b).foldl (fun (p, n, bnd) (c, mc) =>
-            let val := prod * mc
-            let sh := 2 ^ (256 * c.1)
-            if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
-            else (p, n + (-val).toNat * sh, bnd + (-val).toNat)) acc2) acc1) st
-      let l' := us.foldl (fun acc1 (a, na) =>
-        v.foldl (fun acc2 (b, nb) =>
-          let prod := na * nb
-          (mulTable (adj a) b).foldl (fun acc3 (c, mc) => listAddAt acc3 c.1 (prod * mc)) acc2) acc1) l
-      PInv st'.1 st'.2.1 st'.2.2 l' := by
-    intro st l us hinv
-    induction us generalizing st l with
-    | nil => exact hinv
-    | cons x rest ih =>
-      rcases x with ⟨a, na⟩
-      exact ih _ _ (hfold_b st l a na v hinv)
-  have hinit : PInv 0 0 0 (List.replicate N 0) := by
-    refine ⟨List.length_replicate, fun _ => 0, fun _ => 0, by simp, by simp, fun _ => ⟨le_rfl, le_rfl⟩, ?_⟩
-    intro c
-    simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, c.2]
-  have hfinal : PInv (intTermPoly adj mulTable v).1 (intTermPoly adj mulTable v).2.1
-      (intTermPoly adj mulTable v).2.2 (intTermVecSlow adj mulTable v) :=
-    hfold_a (0, 0, 0) (List.replicate N 0) v hinit
-  rcases hfinal with ⟨hlen, pf, nf, hp, hn, hbnd, hdiff⟩
-  unfold intTermVec
-  dsimp only
-  split_ifs with hlt
-  · refine ⟨by simp, ?_⟩
-    intro c
-    have hpf : ∀ j : Fin N, pf j < sosPolyBase := fun j => lt_of_le_of_lt (hbnd j).1 hlt
-    have hnf : ∀ j : Fin N, nf j < sosPolyBase := fun j => lt_of_le_of_lt (hbnd j).2 hlt
-    have hsh : 2 ^ (256 * c.1) = sosPolyBase ^ c.1 := by simp only [sosPolyBase, ← pow_mul]
-    have hget : ((List.range N).map fun i =>
-        ((( (intTermPoly adj mulTable v).1 / 2 ^ (256 * i)) % sosPolyBase : ℕ) : ℤ) -
-        ((( (intTermPoly adj mulTable v).2.1 / 2 ^ (256 * i)) % sosPolyBase : ℕ) : ℤ)).getD c.1 0 =
-        ((((intTermPoly adj mulTable v).1 / 2 ^ (256 * c.1)) % sosPolyBase : ℕ) : ℤ) -
-        ((((intTermPoly adj mulTable v).2.1 / 2 ^ (256 * c.1)) % sosPolyBase : ℕ) : ℤ) := by
-      simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range c.2]
-    rw [hget, hsh, hp, hn, nat_poly_digit sosPolyBase pf hpf c, nat_poly_digit sosPolyBase nf hnf c]
-    exact hdiff c
-  · exact ⟨hlen, fun _ => rfl⟩
-
-private lemma intTermVec_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (intScale : ℚ)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (hadj : ∀ a : Fin N, (T a)ᴴ = T (adj a))
-    (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
-    (v : List (Fin N × ℤ)) :
-    (intTermVec adj mulTable v).length = N ∧
-    (intLinComb T v)ᴴ * intLinComb T v =
-      ((intScale : ℚ) : ℂ) •
-        ∑ c : Fin N, (((intTermVec adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c := by
-  obtain ⟨hlen, heq⟩ := intTermVec_eq_slow adj mulTable v
-  obtain ⟨_, hspec⟩ := intTermVecSlow_spec T adj intScale mulTable hadj hmul v
-  refine ⟨hlen, ?_⟩
-  rw [hspec]
-  congr 1
-  refine Finset.sum_congr rfl fun c _ => by rw [heq c]
-
-/-- **Fast Integer-Factored Rational SOS Positivity Theorem**:
-If every SOS term has nonnegative weight `w ≥ 0` and `intSOSCoeff` matches `target`,
-then `∑ c, (target c : ℂ) • T c` is positive semidefinite. -/
-theorem linComb_posSemidef_of_intSOS {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (intScale : ℚ)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (hadj : ∀ a : Fin N, (T a)ᴴ = T (adj a))
-    (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
-    (sosTerms : List (ℚ × List (Fin N × ℤ)))
-    (target : Fin N → ℚ)
-    (hw : ∀ t ∈ sosTerms, 0 ≤ t.1)
-    (hmatch : ∀ c : Fin N, (intSOSCoeff adj intScale mulTable sosTerms).getD c.1 0 = target c) :
-    (∑ c : Fin N, ((target c : ℚ) : ℂ) • T c).PosSemidef := by
-  have hfold : ∀ (acc : List ℚ) (terms : List (ℚ × List (Fin N × ℤ))),
-      acc.length = N →
-      (∀ t ∈ terms, 0 ≤ t.1) →
-      (terms.foldl (fun a (w, v) =>
-        List.zipWith (fun (q : ℚ) (z : ℤ) => q + (w * intScale) * (z : ℚ)) a (intTermVec adj mulTable v)) acc).length = N ∧
-      ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
-        ∑ c : Fin N,
-          (((terms.foldl (fun a (w, v) =>
-            List.zipWith (fun (q : ℚ) (z : ℤ) => q + (w * intScale) * (z : ℚ)) a (intTermVec adj mulTable v)) acc).getD c.1 0 : ℚ) : ℂ) • T c =
-          (∑ c : Fin N, ((acc.getD c.1 0 : ℚ) : ℂ) • T c) + P := by
-    intro acc terms hacc hwt
-    induction terms generalizing acc with
-    | nil => exact ⟨hacc, 0, Matrix.PosSemidef.zero, by simp⟩
+    by_cases hab : a.1 ≤ b.1
+    · rw [if_pos hab, if_pos hab]
+      have hrow_eq : (gramRowTree scaledTerms a).get b.1 = gramEntry scaledTerms a b :=
+        (gramRowTree_spec hN scaledTerms a).2 b hab
+      rw [hrow_eq]
+      by_cases h0 : (gramEntry scaledTerms a b == 0) = true
+      · rw [if_pos h0]
+        have h0' : gramEntry scaledTerms a b = 0 := beq_iff_eq.mp h0
+        refine ⟨ht, ?_⟩
+        rw [h0']; split_ifs <;> simp
+      · rw [if_neg h0]
+        by_cases heq : (a.1 == b.1) = true
+        · rw [if_pos heq]
+          have heq' : a.1 = b.1 := beq_iff_eq.mp heq
+          rw [if_pos heq']
+          exact hadd_pairs t (mulTable (adj a) b) (gramEntry scaledTerms a b) ht
+        · rw [if_neg heq]
+          have hne' : a.1 ≠ b.1 := fun h => heq (beq_iff_eq.mpr h)
+          rw [if_neg hne']
+          exact hadd_pairs_sym t (mulTable (adj a) b) (gramEntry scaledTerms a b) ht
+    · rw [if_neg hab, if_neg hab]
+      exact ⟨ht, by simp⟩
+  have hstep_a : ∀ (t : IntTree) (a : Fin N),
+      t.Full 7 →
+      let step := (List.finRange N).foldl (fun acc2 b =>
+        if a.1 ≤ b.1 then
+          let gab := (gramRowTree scaledTerms a).get b.1
+          if gab == 0 then acc2
+          else if a.1 == b.1 then
+            (mulTable (adj a) b).foldl (fun t (c, mc) => t.addAt c.1 (gab * mc)) acc2
+          else
+            (mulTable (adj a) b).foldl (fun t (c, mc) =>
+              let val := gab * mc
+              (t.addAt c.1 val).addAt (adj c).1 val) acc2
+        else acc2) t
+      step.Full 7 ∧
+      ∑ c : Fin N, ((step.get c.1 : ℤ) : ℂ) • T c =
+        (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) +
+          ∑ b : Fin N,
+            (if a.1 ≤ b.1 then
+              if a.1 = b.1 then ((gramEntry scaledTerms a b : ℤ) : ℂ) • intLinComb T (mulTable (adj a) b)
+              else ((gramEntry scaledTerms a b : ℤ) : ℂ) •
+                (intLinComb T (mulTable (adj a) b) + (intLinComb T (mulTable (adj a) b))ᴴ)
+            else 0) := by
+    intro t a ht
+    obtain ⟨hfull, hsum⟩ := foldl_add_tree T _ _ (fun t' b ht' => hstep_b a t' b ht') (List.finRange N) t ht
+    rw [← Fin.sum_univ_def] at hsum
+    exact ⟨hfull, hsum⟩
+  obtain ⟨_, hmain⟩ := foldl_add_tree T _ _ hstep_a (List.finRange N) (IntTree.zero 7) (IntTree.zero_full 7)
+  rw [← Fin.sum_univ_def] at hmain
+  have hzero : ∑ c : Fin N, (((IntTree.zero 7).get c.1 : ℤ) : ℂ) • T c = 0 := by
+    apply Finset.sum_eq_zero; intro c _; simp [IntTree.get_zero]
+  rw [hzero, zero_add] at hmain
+  have hscaled : ((intScale : ℚ) : ℂ) •
+      ∑ c : Fin N, (((gramSOSTree adj mulTable scaledTerms).get c.1 : ℤ) : ℂ) • T c =
+      ∑ a : Fin N, ∑ b : Fin N, ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b) := by
+    dsimp only [gramSOSTree]
+    rw [hmain]
+    rw [Finset.smul_sum]
+    have hinner : ∀ a : Fin N,
+        ((intScale : ℚ) : ℂ) • ∑ b : Fin N,
+          (if a.1 ≤ b.1 then
+            if a.1 = b.1 then ((gramEntry scaledTerms a b : ℤ) : ℂ) • intLinComb T (mulTable (adj a) b)
+            else ((gramEntry scaledTerms a b : ℤ) : ℂ) •
+              (intLinComb T (mulTable (adj a) b) + (intLinComb T (mulTable (adj a) b))ᴴ)
+          else 0) =
+        ∑ b : Fin N,
+          (if a.1 ≤ b.1 then
+            if a.1 = b.1 then ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b)
+            else ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b + T (adj b) * T a)
+          else 0) := by
+      intro a
+      rw [Finset.smul_sum]
+      refine Finset.sum_congr rfl fun b _ => ?_
+      by_cases hab : a.1 ≤ b.1
+      · rw [if_pos hab, if_pos hab]
+        by_cases heq : a.1 = b.1
+        · rw [if_pos heq, if_pos heq, smul_comm, ← hmul (adj a) b]
+        · rw [if_neg heq, if_neg heq, smul_comm, smul_add, ← hmul (adj a) b]
+          have hconj : ((intScale : ℚ) : ℂ) • (intLinComb T (mulTable (adj a) b))ᴴ = T (adj b) * T a := by
+            have h1 : (T (adj a) * T b)ᴴ = T (adj b) * T a := by
+              rw [Matrix.conjTranspose_mul, hadj b, ← hadj a, Matrix.conjTranspose_conjTranspose]
+            rw [← h1, hmul (adj a) b, Matrix.conjTranspose_smul]
+            have hstar : star ((intScale : ℚ) : ℂ) = ((intScale : ℚ) : ℂ) := by simp [Complex.star_def]
+            rw [hstar]
+          rw [hconj]
+      · rw [if_neg hab, if_neg hab, smul_zero]
+    simp_rw [hinner]
+    let F : Fin N → Fin N → Matrix ι ι ℂ := fun a b => ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b)
+    have hsplitL : ∀ a b : Fin N,
+        (if a.1 ≤ b.1 then
+          if a.1 = b.1 then F a b else ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b + T (adj b) * T a)
+        else 0) =
+        (if a.1 = b.1 then F a b else 0) + (if a.1 < b.1 then F a b else 0) + (if a.1 < b.1 then F b a else 0) := by
+      intro a b
+      by_cases hab : a.1 ≤ b.1
+      · rw [if_pos hab]
+        by_cases heq : a.1 = b.1
+        · have hlt : ¬ a.1 < b.1 := by omega
+          simp [heq, hlt]
+        · have hlt : a.1 < b.1 := by omega
+          rw [if_neg heq, if_neg heq, if_pos hlt, if_pos hlt, zero_add, smul_add]
+          simp only [F, gramEntry_comm scaledTerms a b]
+      · have heq : a.1 ≠ b.1 := by omega
+        have hlt : ¬ a.1 < b.1 := by omega
+        simp [hab, heq, hlt]
+    have hsplitR : ∀ a b : Fin N,
+        F a b = (if a.1 = b.1 then F a b else 0) + (if a.1 < b.1 then F a b else 0) + (if b.1 < a.1 then F a b else 0) := by
+      intro a b
+      rcases lt_trichotomy a.1 b.1 with hlt | heq | hgt
+      · have hne : a.1 ≠ b.1 := by omega
+        have hngt : ¬ b.1 < a.1 := by omega
+        simp [hlt, hne, hngt]
+      · have hn1 : ¬ a.1 < b.1 := by omega
+        have hn2 : ¬ b.1 < a.1 := by omega
+        simp [heq, hn1, hn2]
+      · have hne : a.1 ≠ b.1 := by omega
+        have hnlt : ¬ a.1 < b.1 := by omega
+        simp [hgt, hne, hnlt]
+    change ∑ a : Fin N, ∑ b : Fin N,
+        (if a.1 ≤ b.1 then
+          if a.1 = b.1 then F a b else ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b + T (adj b) * T a)
+        else 0) = ∑ a : Fin N, ∑ b : Fin N, F a b
+    simp_rw [hsplitL, Finset.sum_add_distrib]
+    conv_rhs => simp_rw [hsplitR, Finset.sum_add_distrib]
+    congr 1
+    rw [Finset.sum_comm]
+  have hgram_eq : ∑ a : Fin N, ∑ b : Fin N, ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b) =
+      scaledTerms.foldr (fun (w, v) acc => ((w : ℕ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + acc) 0 := by
+    induction scaledTerms with
+    | nil => simp [gramEntry]
     | cons t rest ih =>
       rcases t with ⟨w, v⟩
-      have hw0 : 0 ≤ w := hwt (w, v) (List.mem_cons_self ..)
-      have hw_rest : ∀ t' ∈ rest, 0 ≤ t'.1 := fun t' ht' => hwt t' (List.mem_cons_of_mem _ ht')
-      obtain ⟨hiv_len, hiv_eq⟩ := intTermVec_spec T adj intScale mulTable hadj hmul v
-      let acc' := List.zipWith (fun (q : ℚ) (z : ℤ) => q + (w * intScale) * (z : ℚ)) acc (intTermVec adj mulTable v)
-      have hacc' : acc'.length = N := by simp [acc', List.length_zipWith, hacc, hiv_len]
-      obtain ⟨hlen, P_rest, hP_rest, hsum_rest⟩ := ih acc' hacc' hw_rest
-      refine ⟨hlen, ((w : ℚ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + P_rest, ?_, ?_⟩
-      · have hwc : (0 : ℂ) ≤ ((w : ℚ) : ℂ) := by rw [Complex.le_def]; exact ⟨by exact_mod_cast hw0, by simp⟩
-        exact ((Matrix.posSemidef_conjTranspose_mul_self _).smul hwc).add hP_rest
-      · simp only [List.foldl_cons]
-        rw [hsum_rest, hiv_eq]
-        have hstep : ∑ c : Fin N, ((acc'.getD c.1 0 : ℚ) : ℂ) • T c =
-            (∑ c : Fin N, ((acc.getD c.1 0 : ℚ) : ℂ) • T c) +
-            ((w : ℚ) : ℂ) • (((intScale : ℚ) : ℂ) •
-              ∑ c : Fin N, (((intTermVec adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c) := by
-          rw [smul_smul, Finset.smul_sum, ← Finset.sum_add_distrib]
-          refine Finset.sum_congr rfl fun c _ => ?_
-          have hc1 : c.1 < acc.length := by rw [hacc]; exact c.2
-          have hc2 : c.1 < (intTermVec adj mulTable v).length := by rw [hiv_len]; exact c.2
-          have hget : acc'.getD c.1 0 = acc.getD c.1 0 + (w * intScale) * ((intTermVec adj mulTable v).getD c.1 0 : ℚ) := by
-            simp only [acc', List.getD_eq_getElem?_getD, List.getElem?_zipWith,
-              List.getElem?_eq_getElem hc1, List.getElem?_eq_getElem hc2, Option.map_some,
-              Option.seq_some, Option.getD_some]
-          rw [hget, smul_smul, ← add_smul]
-          congr 1; push_cast; ring
-        rw [hstep, add_assoc]
-  obtain ⟨_, P, hP, hsum⟩ := hfold (List.replicate N 0) sosTerms List.length_replicate hw
-  have hzero : ∑ c : Fin N, (((List.replicate N (0 : ℚ)).getD c.1 0 : ℚ) : ℂ) • T c = 0 := by
-    apply Finset.sum_eq_zero; intro c _
-    simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, c.2]
-  rw [hzero, zero_add] at hsum
-  have heq : ∑ c : Fin N, ((target c : ℚ) : ℂ) • T c = P := by
-    rw [← hsum]
-    refine Finset.sum_congr rfl fun c _ => by rw [← hmatch c]; rfl
-  rw [heq]; exact hP
+      simp only [List.foldr_cons, gramEntry, List.foldl_cons]
+      have hge : ∀ a b : Fin N,
+          rest.foldl (fun s (w', v') => s + (w' : ℤ) * vecCoeff v' a * vecCoeff v' b)
+            (0 + (w : ℤ) * vecCoeff v a * vecCoeff v b) =
+          (w : ℤ) * vecCoeff v a * vecCoeff v b + gramEntry rest a b := by
+        intro a b; rw [gramEntry_foldl_add]; ring
+      simp_rw [hge, Int.cast_add, add_smul, Finset.sum_add_distrib, ih]
+      congr 1
+      rw [intLinComb_eq_sum_vecCoeff T v, Matrix.conjTranspose_sum, Finset.sum_mul, Finset.smul_sum]
+      refine Finset.sum_congr rfl fun a _ => ?_
+      rw [Finset.mul_sum, Finset.smul_sum]
+      refine Finset.sum_congr rfl fun b _ => ?_
+      rw [Matrix.conjTranspose_smul, hadj a, Matrix.smul_mul, Matrix.mul_smul, smul_smul, smul_smul]
+      congr 1
+      have hstar : star ((vecCoeff v a : ℤ) : ℂ) = ((vecCoeff v a : ℤ) : ℂ) := by simp [Complex.star_def]
+      rw [hstar]; push_cast; ring
+  have hpsd : (scaledTerms.foldr (fun (w, v) acc => ((w : ℕ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + acc) 0).PosSemidef := by
+    induction scaledTerms with
+    | nil => exact Matrix.PosSemidef.zero
+    | cons t rest ih =>
+      rcases t with ⟨w, v⟩
+      simp only [List.foldr_cons]
+      have hwc : (0 : ℂ) ≤ ((w : ℕ) : ℂ) := by rw [Complex.le_def]; exact ⟨by exact_mod_cast Nat.zero_le w, by simp⟩
+      exact ((Matrix.posSemidef_conjTranspose_mul_self _).smul hwc).add ih
+  exact ⟨_, hpsd, hscaled.trans hgram_eq⟩
 
-/-- Pure-integer common-denominator SOS coefficient accumulator (zero `ℚ` / zero `Nat.gcd`). -/
-def scaledIntSOSCoeff {N : ℕ} (adj : Fin N → Fin N)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (scaledTerms : List (ℕ × List (Fin N × ℤ))) : List ℤ :=
-  scaledTerms.foldl (fun acc (w, v) =>
-    let iv := intTermVec adj mulTable v
-    List.zipWith (fun (z0 z : ℤ) => z0 + (w : ℤ) * z) acc iv) (List.replicate N 0)
-
-/-- Single-pass pure-integer SOS certificate checker (zero `Rat.add` / zero `Nat.gcd`). -/
+/-- Single-pass pure-integer SOS certificate checker using Gram-matrix collapse and O(log N)
+balanced-tree accumulation for `N ≤ 128` (zero `Rat.add`, zero `Nat.gcd`, zero big-int `Nat.pow`). -/
 def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (commonDen scaleDen : ℕ)
     (scaledTerms : List (ℕ × List (Fin N × ℤ)))
     (target : Fin N → ℚ) : Bool :=
-  let res := scaledIntSOSCoeff adj mulTable scaledTerms
-  let ds : ℤ := ((commonDen * scaleDen : ℕ) : ℤ)
-  (List.finRange N).all fun c =>
-    let q := target c
-    res.getD c.1 0 * (q.den : ℤ) == q.num * ds
+  if N ≤ 128 then
+    let ds : ℤ := ((commonDen * scaleDen : ℕ) : ℤ)
+    let res := gramSOSTree adj mulTable scaledTerms
+    (List.finRange N).all fun c =>
+      let q := target c
+      res.get c.1 * (q.den : ℤ) == q.num * ds
+  else false
 
-/-- **Pure-Integer Common-Denominator SOS Positivity Theorem**:
-Eliminates all rational arithmetic and `Nat.gcd` reductions from the SOS kernel check. -/
+/-- **Pure-Integer Gram-Collapsed SOS Positivity Theorem**:
+Eliminates all rational arithmetic, `Nat.gcd`, and big-integer `Nat.pow` reductions from the
+SOS kernel check. -/
 theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (intScale : ℚ)
     (scaleDen : ℕ) (hS : 0 < scaleDen) (hScale : intScale = 1 / (scaleDen : ℚ))
@@ -674,80 +752,46 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
     (target : Fin N → ℚ)
     (hmatch : checkScaledIntSOS adj mulTable commonDen scaleDen scaledTerms target = true) :
     (∑ c : Fin N, ((target c : ℚ) : ℂ) • T c).PosSemidef := by
-  have hmatch' : ∀ c : Fin N,
-      (scaledIntSOSCoeff adj mulTable scaledTerms).getD c.1 0 * ((target c).den : ℤ) =
-      (target c).num * ((commonDen * scaleDen : ℕ) : ℤ) := by
-    intro c
-    exact beq_iff_eq.mp (List.all_eq_true.mp hmatch c (List.mem_finRange c))
-  let invDS : ℂ := (((1 : ℚ) / ((commonDen * scaleDen : ℕ) : ℚ) : ℚ) : ℂ)
-  have hfold : ∀ (acc : List ℤ) (terms : List (ℕ × List (Fin N × ℤ))),
-      acc.length = N →
-      (terms.foldl (fun a (w, v) =>
-        List.zipWith (fun (z0 z : ℤ) => z0 + (w : ℤ) * z) a (intTermVec adj mulTable v)) acc).length = N ∧
-      ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
-        invDS • ∑ c : Fin N,
-          (((terms.foldl (fun a (w, v) =>
-            List.zipWith (fun (z0 z : ℤ) => z0 + (w : ℤ) * z) a (intTermVec adj mulTable v)) acc).getD c.1 0 : ℤ) : ℂ) • T c =
-          invDS • (∑ c : Fin N, ((acc.getD c.1 0 : ℤ) : ℂ) • T c) + P := by
-    intro acc terms hacc
-    induction terms generalizing acc with
-    | nil => exact ⟨hacc, 0, Matrix.PosSemidef.zero, by simp⟩
-    | cons t rest ih =>
-      rcases t with ⟨w, v⟩
-      obtain ⟨hiv_len, hiv_eq⟩ := intTermVec_spec T adj intScale mulTable hadj hmul v
-      let acc' := List.zipWith (fun (z0 z : ℤ) => z0 + (w : ℤ) * z) acc (intTermVec adj mulTable v)
-      have hacc' : acc'.length = N := by simp [acc', List.length_zipWith, hacc, hiv_len]
-      obtain ⟨hlen, P_rest, hP_rest, hsum_rest⟩ := ih acc' hacc'
-      refine ⟨hlen, (((w : ℚ) / (commonDen : ℚ) : ℚ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + P_rest, ?_, ?_⟩
-      · have hw0 : (0 : ℚ) ≤ (w : ℚ) / (commonDen : ℚ) := div_nonneg (Nat.cast_nonneg w) (Nat.cast_nonneg commonDen)
-        have hwc : (0 : ℂ) ≤ (((w : ℚ) / (commonDen : ℚ) : ℚ) : ℂ) := by
-          rw [Complex.le_def]; exact ⟨by exact_mod_cast hw0, by simp⟩
-        exact ((Matrix.posSemidef_conjTranspose_mul_self _).smul hwc).add hP_rest
-      · simp only [List.foldl_cons]
-        rw [hsum_rest, hiv_eq]
-        have hstep : invDS • ∑ c : Fin N, ((acc'.getD c.1 0 : ℤ) : ℂ) • T c =
-            invDS • (∑ c : Fin N, ((acc.getD c.1 0 : ℤ) : ℂ) • T c) +
-            (((w : ℚ) / (commonDen : ℚ) : ℚ) : ℂ) • (((intScale : ℚ) : ℂ) •
-              ∑ c : Fin N, (((intTermVec adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c) := by
-          rw [smul_smul, Finset.smul_sum, Finset.smul_sum, Finset.smul_sum, ← Finset.sum_add_distrib]
-          refine Finset.sum_congr rfl fun c _ => ?_
-          have hc1 : c.1 < acc.length := by rw [hacc]; exact c.2
-          have hc2 : c.1 < (intTermVec adj mulTable v).length := by rw [hiv_len]; exact c.2
-          have hget : acc'.getD c.1 0 = acc.getD c.1 0 + (w : ℤ) * (intTermVec adj mulTable v).getD c.1 0 := by
-            simp only [acc', List.getD_eq_getElem?_getD, List.getElem?_zipWith,
-              List.getElem?_eq_getElem hc1, List.getElem?_eq_getElem hc2, Option.map_some,
-              Option.seq_some, Option.getD_some]
-          rw [hget, smul_smul, smul_smul, smul_smul, ← add_smul]
-          congr 1
-          simp only [invDS, hScale]
-          push_cast; ring
-        rw [hstep, add_assoc]
-  obtain ⟨_, P, hP, hsum⟩ := hfold (List.replicate N 0) scaledTerms List.length_replicate
-  have hzero : ∑ c : Fin N, (((List.replicate N (0 : ℤ)).getD c.1 0 : ℤ) : ℂ) • T c = 0 := by
-    apply Finset.sum_eq_zero; intro c _
-    simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, c.2]
-  rw [hzero, smul_zero, zero_add] at hsum
-  have heq : ∑ c : Fin N, ((target c : ℚ) : ℂ) • T c = P := by
-    rw [← hsum, Finset.smul_sum]
-    refine Finset.sum_congr rfl fun c _ => ?_
-    rw [smul_smul]
-    congr 1
-    have hq : target c = (1 / ((commonDen * scaleDen : ℕ) : ℚ)) *
-        ((scaledIntSOSCoeff adj mulTable scaledTerms).getD c.1 0 : ℚ) := by
-      have hden : ((target c).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (target c).den_nz
-      have hDS : ((commonDen * scaleDen : ℕ) : ℚ) ≠ 0 :=
-        Nat.cast_ne_zero.mpr (Nat.mul_ne_zero hD.ne' hS.ne')
-      have hm : (((scaledIntSOSCoeff adj mulTable scaledTerms).getD c.1 0 : ℤ) : ℚ) * ((target c).den : ℚ) =
-          ((target c).num : ℚ) * ((commonDen * scaleDen : ℕ) : ℚ) := by
-        exact_mod_cast hmatch' c
-      rw [← Rat.num_div_den (target c)]
-      field_simp
-      linarith [hm]
-    have hc : ((target c : ℚ) : ℂ) = invDS * (((scaledIntSOSCoeff adj mulTable scaledTerms).getD c.1 0 : ℤ) : ℂ) := by
-      simp only [invDS]
-      rw [hq, Rat.cast_mul, Rat.cast_intCast]
-    exact hc
-  rw [heq]; exact hP
+  by_cases hN : N ≤ 128
+  · have hmatch' : ∀ c : Fin N,
+        (gramSOSTree adj mulTable scaledTerms).get c.1 * ((target c).den : ℤ) =
+        (target c).num * ((commonDen * scaleDen : ℕ) : ℤ) := by
+      intro c
+      unfold checkScaledIntSOS at hmatch
+      rw [if_pos hN] at hmatch
+      exact beq_iff_eq.mp (List.all_eq_true.mp hmatch c (List.mem_finRange c))
+    obtain ⟨P, hP, hsum⟩ := gramSOSTree_spec hN T adj intScale mulTable hadj hmul scaledTerms
+    let invD : ℂ := (((1 : ℚ) / (commonDen : ℚ) : ℚ) : ℂ)
+    have hinvD_nn : (0 : ℂ) ≤ invD := by
+      rw [Complex.le_def]
+      exact ⟨by exact_mod_cast div_nonneg (by norm_num : (0 : ℚ) ≤ 1) (Nat.cast_nonneg commonDen), by simp [invD]⟩
+    have heq : ∑ c : Fin N, ((target c : ℚ) : ℂ) • T c = invD • P := by
+      rw [← hsum, smul_smul, Finset.smul_sum]
+      refine Finset.sum_congr rfl fun c _ => ?_
+      rw [smul_smul]
+      congr 1
+      have hq : target c = (1 / ((commonDen * scaleDen : ℕ) : ℚ)) *
+          ((gramSOSTree adj mulTable scaledTerms).get c.1 : ℚ) := by
+        have hden : ((target c).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (target c).den_nz
+        have hDS : ((commonDen * scaleDen : ℕ) : ℚ) ≠ 0 :=
+          Nat.cast_ne_zero.mpr (Nat.mul_ne_zero hD.ne' hS.ne')
+        have hm : (((gramSOSTree adj mulTable scaledTerms).get c.1 : ℤ) : ℚ) * ((target c).den : ℚ) =
+            ((target c).num : ℚ) * ((commonDen * scaleDen : ℕ) : ℚ) := by
+          exact_mod_cast hmatch' c
+        rw [← Rat.num_div_den (target c)]
+        field_simp
+        linarith [hm]
+      have hc : ((target c : ℚ) : ℂ) =
+          (invD * ((intScale : ℚ) : ℂ)) * (((gramSOSTree adj mulTable scaledTerms).get c.1 : ℤ) : ℂ) := by
+        simp only [invD, hScale]
+        rw [hq]
+        push_cast; ring
+      exact hc
+    rw [heq]
+    exact hP.smul hinvD_nn
+  · unfold checkScaledIntSOS at hmatch
+    rw [if_neg hN] at hmatch
+    exact absurd hmatch Bool.false_ne_true
 
 end SymPower
 
