@@ -135,18 +135,33 @@ private lemma hwMinus_d5 : ∀ t ∈ sosMinus_d5, (0 : ℚ) ≤ t.1 := by decide
 private lemma hwPT_d5 : ∀ t ∈ sosPT_d5, (0 : ℚ) ≤ t.1 := by decide
 
 set_option maxHeartbeats 2000000 in
+private lemma hmatchPlus_d5_list :
+    intSOSCoeff adj3 (1 / 1296) mulTable3 sosPlus_d5 = coeffPlus_d5_arr.toList := by
+  decide
+
 private lemma hmatchPlus_d5 :
     ∀ c : Fin 92, (intSOSCoeff adj3 (1 / 1296) mulTable3 sosPlus_d5).getD c.1 0 = coeffPlus_d5 c := by
+  rw [hmatchPlus_d5_list]
   decide
 
 set_option maxHeartbeats 2000000 in
+private lemma hmatchMinus_d5_list :
+    intSOSCoeff adj3 (1 / 1296) mulTable3 sosMinus_d5 = coeffMinus_d5_arr.toList := by
+  decide
+
 private lemma hmatchMinus_d5 :
     ∀ c : Fin 92, (intSOSCoeff adj3 (1 / 1296) mulTable3 sosMinus_d5).getD c.1 0 = coeffMinus_d5 c := by
+  rw [hmatchMinus_d5_list]
   decide
 
 set_option maxHeartbeats 2000000 in
+private lemma hmatchPT_d5_list :
+    intSOSCoeff adj3 (1 / 1296) mulTable3 sosPT_d5 = coeffPT_d5_arr.toList := by
+  decide
+
 private lemma hmatchPT_d5 :
     ∀ c : Fin 92, (intSOSCoeff adj3 (1 / 1296) mulTable3 sosPT_d5).getD c.1 0 = coeffPT_d5 c := by
+  rw [hmatchPT_d5_list]
   decide
 
 set_option maxHeartbeats 2000000 in
