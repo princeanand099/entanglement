@@ -62,7 +62,7 @@ def coeffPlus_d5 (c : Fin 92) : ℚ := coeffPlus_d5_arr.getD c.1 0
 set_option maxHeartbeats 2000000 in
 lemma hmatchPlus_d5 :
     checkScaledIntSOS adj3 mulTable3 commonDenPlus_d5 1296 sosPlus_d5 coeffPlus_d5 = true := by
-  decide
+  decide +kernel
 
 
 end LowDimK3

@@ -225,21 +225,26 @@ private lemma IntTree.mkNodeL_eq (r l : IntTree) : IntTree.mkNodeL r l = .node l
 private lemma IntTree.mkNodeR_eq (l r : IntTree) : IntTree.mkNodeR l r = .node l r := by
   cases r <;> rfl
 
+private def IntTree.mkLeaf : ℤ → IntTree
+  | .ofNat 0 => .leaf (.ofNat 0)
+  | .ofNat (k + 1) => .leaf (.ofNat (k + 1))
+  | .negSucc 0 => .leaf (.negSucc 0)
+  | .negSucc (k + 1) => .leaf (.negSucc (k + 1))
+
+private lemma IntTree.mkLeaf_eq (x : ℤ) : IntTree.mkLeaf x = .leaf x := by
+  cases x with
+  | ofNat n => cases n <;> rfl
+  | negSucc n => cases n <;> rfl
+
 private def IntTree.addAt : IntTree → ℕ → ℤ → IntTree
-  | .leaf v, _, x =>
-    match v + x with
-    | .ofNat n => .leaf (.ofNat n)
-    | .negSucc n => .leaf (.negSucc n)
+  | .leaf v, _, x => IntTree.mkLeaf (v + x)
   | .node l r, idx, x =>
     if idx % 2 == 0 then IntTree.mkNodeL r (l.addAt (idx / 2) x)
     else IntTree.mkNodeR l (r.addAt (idx / 2) x)
 
 /-- Pointwise addition of two full `IntTree`s (strict at leaves and internal nodes). -/
 private def IntTree.addTree : IntTree → IntTree → IntTree
-  | .leaf v1, .leaf v2 =>
-    match v1 + v2 with
-    | .ofNat n => .leaf (.ofNat n)
-    | .negSucc n => .leaf (.negSucc n)
+  | .leaf v1, .leaf v2 => IntTree.mkLeaf (v1 + v2)
   | .node l1 r1, .node l2 r2 =>
     IntTree.mkNodeL (IntTree.addTree r1 r2) (IntTree.addTree l1 l2)
   | t1, _ => t1
@@ -295,7 +300,7 @@ private lemma IntTree.addAt_full (d : ℕ) (t : IntTree) (idx : ℕ) (x : ℤ) (
   induction d generalizing t idx with
   | zero =>
     cases t with
-    | leaf v => simp only [IntTree.addAt]; cases v + x <;> trivial
+    | leaf v => simp only [IntTree.addAt, IntTree.mkLeaf_eq]; trivial
     | node _ _ => exact absurd ht id
   | succ d ih =>
     cases t with
@@ -314,8 +319,7 @@ private lemma IntTree.get_addAt (d : ℕ) (t : IntTree) (idx k : ℕ) (x : ℤ)
     cases t with
     | leaf v =>
       have hki : k = idx := by omega
-      simp only [IntTree.addAt, IntTree.get, hki, ↓reduceIte]
-      cases hvx : v + x <;> rfl
+      simp only [IntTree.addAt, IntTree.mkLeaf_eq, IntTree.get, hki, ↓reduceIte]
     | node _ _ => exact absurd ht id
   | succ d ih =>
     cases t with
@@ -357,7 +361,7 @@ private lemma IntTree.addTree_full (d : ℕ) (t1 t2 : IntTree) (h1 : t1.Full d) 
     cases t1 with
     | leaf v1 =>
       cases t2 with
-      | leaf v2 => simp only [IntTree.addTree]; cases v1 + v2 <;> trivial
+      | leaf v2 => simp only [IntTree.addTree, IntTree.mkLeaf_eq]; trivial
       | node _ _ => exact absurd h2 id
     | node _ _ => exact absurd h1 id
   | succ d ih =>
@@ -378,8 +382,7 @@ private lemma IntTree.get_addTree (d : ℕ) (t1 t2 : IntTree) (h1 : t1.Full d) (
     | leaf v1 =>
       cases t2 with
       | leaf v2 =>
-        simp only [IntTree.addTree, IntTree.get]
-        cases hv : v1 + v2 <;> rfl
+        simp only [IntTree.addTree, IntTree.mkLeaf_eq, IntTree.get]
       | node _ _ => exact absurd h2 id
     | node _ _ => exact absurd h1 id
   | succ d ih =>
