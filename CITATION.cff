@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "If you use this formalization, please cite it as below."
+title: "NPT Bound Entanglement via Symmetric-Power Choi Sandwiches (Lean 4 Formalization)"
+authors:
+  - family-names: "Anand"
+    given-names: "Prince"
+date-released: "2026-11-29"
+license: "Apache-2.0"
+repository-code: "https://github.com/princeanand099/entanglement"
