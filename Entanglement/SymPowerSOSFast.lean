@@ -1483,7 +1483,7 @@ theorem linComb_posSemidef_of_packedNatSOS {N : ℕ} {ι : Type*} [Fintype ι] [
               rw [← Fintype.sum_equiv eAdj _ _ (fun c => by
                 rw [Matrix.conjTranspose_smul, hadj c, Complex.star_def, Complex.conj_intCast]
                 simp only [eAdj, Equiv.coe_fn_mk, hadj_inv])]
-            rw [hH_mul, hHh_mul, ← smul_add, ← Finset.sum_add_distrib]
+            rw [hHh_mul, hH_mul, ← smul_add, ← Finset.sum_add_distrib]
             congr 1
             refine Finset.sum_congr rfl fun c _ => ?_
             rw [← add_smul]
@@ -1534,12 +1534,16 @@ theorem linComb_posSemidef_of_packedNatSOS {N : ℕ} {ι : Type*} [Fintype ι] [
             have h2_ne : (2 : ℂ) ≠ 0 := by norm_num
             have h2cd_ne : 2 * (commonDen : ℂ) ≠ 0 := mul_ne_zero h2_ne hcd_ne
             apply smul_right_injective (Matrix ι ι ℂ) h2cd_ne
+            dsimp only
             rw [htarget_mat, smul_smul]
             congr 1
             push_cast
             field_simp [hcd_ne]
-          rw [hfinal, ← Complex.real_smul]
-          exact hP_psd.smul (by positivity)
+          have hinvD_nn : (0 : ℂ) ≤ (((1 / (commonDen : ℝ)) : ℝ) : ℂ) := by
+            rw [Complex.le_def]
+            exact ⟨by positivity, by simp⟩
+          rw [hfinal]
+          exact hP_psd.smul hinvD_nn
     · rw [if_neg hgb] at hmatch; exact absurd hmatch (by decide)
 
 end SymPower
