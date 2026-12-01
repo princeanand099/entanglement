@@ -11,6 +11,9 @@ import Entanglement.LowDimK3Mul2
 import Entanglement.LowDimK3Reps0
 import Entanglement.LowDimK3Reps1
 import Entanglement.LowDimK3Reps2
+import Entanglement.LowDimK3Wit0
+import Entanglement.LowDimK3Wit1
+import Entanglement.LowDimK3Wit2
 
 /-!
 # Section 6: `k = 3`, `d = 5` Symmetric-Power Algebra (`N = 92`)
@@ -622,6 +625,11 @@ def unpackRep3 (code : Nat) : Fin 36 × Fin 92 × ℕ × ℕ :=
    if hc : c < 92 then ⟨c, hc⟩ else 0,
    L, mult)
 
+def canonWitRaw3 (a b : Fin 92) : Nat :=
+  if a.1 < 31 then (canonWit3Part0.getD a.1 #[]).getD b.1 0
+  else if a.1 < 62 then (canonWit3Part1.getD (a.1 - 31) #[]).getD b.1 0
+  else (canonWit3Part2.getD (a.1 - 62) #[]).getD b.1 0
+
 def canonRepsRaw3 (a b : Fin 92) : Array Nat :=
   if a.1 < 25 then (canonReps3Part0.getD a.1 #[]).getD b.1 #[]
   else if a.1 < 50 then (canonReps3Part1.getD (a.1 - 25) #[]).getD b.1 #[]
@@ -776,69 +784,13 @@ def accumRhs3 (muls : List ℕ) : ℕ :=
     let v := code / 92
     acc + v * polyBase3 ^ c0) 0
 
-def verifySingleHStepFast3 (p1f p1b pbf pbb pcf0 pcb0 h0i h1i L : ℕ) : Bool :=
-  let idS := pPack3 3 (fun i => i)
-  let h0f := s3FwdPack.getD h0i 0
-  let h0b := s3BwdPack.getD h0i 0
-  let h1f := s3FwdPack.getD h1i 0
-  let h1b := s3BwdPack.getD h1i 0
-  let p2f := pPack3 8 (fun x => embedHNat 3 idS h1f (pGet3 pbf (embedHNat 3 h0f idS x)))
-  let p2b := pPack3 8 (fun x => embedHNat 3 h0b idS (pGet3 pbb (embedHNat 3 idS h1b x)))
-  let tauVal := pPack3 8 (fun m =>
-    if symDualNat 3 m then
-      let step := wbStep2Nat 3 p2f p2b 1 m
-      wbWalkToOutNat 3 p1f p1b p2f p2b 9 false step.1 step.2
-    else
-      let step := wbStep1Nat 3 p1f p1b 0 m
-      wbWalkToOutNat 3 p1f p1b p2f p2b 9 true step.1 step.2)
-  match findRange 6 (fun i =>
-    let si := s3FwdPack.getD i 0
-    allRange 3 (fun m => symBlockNat 3 (pGet3 pcf0 (pGet3 si m)) == symBlockNat 3 (pGet3 tauVal m))) with
-  | none => false
-  | some q0 =>
-    match findRange 6 (fun i =>
-      let si := s3FwdPack.getD i 0
-      allRange 3 (fun m => symBlockNat 3 (pGet3 pcf0 (3 + pGet3 si m)) == symBlockNat 3 (pGet3 tauVal (3 + m)))) with
-    | none => false
-    | some q1 =>
-      let sq0f := s3FwdPack.getD q0 0
-      let sq1f := s3FwdPack.getD q1 0
-      let pcq := pPack3 8 (fun m => pGet3 pcf0 (embedHNat 3 sq0f sq1f m))
-      match findRange 6 (fun i =>
-        let si := s3FwdPack.getD i 0
-        allRange 8 (fun m =>
-          let y := pGet3 pcq m
-          if y < 3 then pGet3 si y == pGet3 tauVal m else true)) with
-      | none => false
-      | some p0 =>
-        match findRange 6 (fun i =>
-          let si := s3FwdPack.getD i 0
-          allRange 8 (fun m =>
-            let y := pGet3 pcq m
-            if 3 ≤ y ∧ y < 6 then 3 + pGet3 si (y - 3) == pGet3 tauVal m else true)) with
-        | none => false
-        | some p1 =>
-          let sp0f := s3FwdPack.getD p0 0
-          let sp1f := s3FwdPack.getD p1 0
-          let sp0b := s3BwdPack.getD p0 0
-          let sp1b := s3BwdPack.getD p1 0
-          let sq0b := s3BwdPack.getD q0 0
-          let sq1b := s3BwdPack.getD q1 0
-          let pcf := pPack3 8 (fun x => embedHNat 3 sp0f sp1f (pGet3 pcq x))
-          let pcb := pPack3 8 (fun x => embedHNat 3 sq0b sq1b (pGet3 pcb0 (embedHNat 3 sp0b sp1b x)))
-          let w := computeMidWitnessNat 3 L 9 p1f p1b p2f p2b pcb
-          w.1 && checkWBMulNat 3 L 9 p1f p1b p2f p2b pcf pcb w.2.2 w.2.1
-
-lemma verifySingleHStepFast3_eq (a b c : Fin 92) (h0i h1i : Fin 6) (L : ℕ) :
-    verifySingleHStepFast3 (repFwd3Nat a.1) (repBwd3Nat a.1)
-      (repFwd3Nat b.1) (repBwd3Nat b.1)
-      (repFwd3Nat c.1) (repBwd3Nat c.1) h0i.1 h1i.1 L =
-    verifySingleHStepNat 3 6 s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
-      a.1 b.1 c.1 h0i.1 h1i.1 L := by
-  unfold verifySingleHStepFast3 verifySingleHStepNat
-  dsimp only
-  rw [repFwd3Nat_eq a, repBwd3Nat_eq a, repFwd3Nat_eq b, repBwd3Nat_eq b,
-    repFwd3Nat_eq c, repBwd3Nat_eq c]
+def checkRepsWit3 (p1f p1b pbf pbb : Nat) : List Nat → Nat → Bool
+  | [], _ => true
+  | code :: rest, w =>
+    let (hRep, c, L, _) := unpackRep3 code
+    verifySingleHStepWitNat 3 6 s3FwdPack s3BwdPack p1f p1b pbf pbb
+      (repFwd3Nat c.1) (repBwd3Nat c.1) (hRep.1 / 6) (hRep.1 % 6) L (w % 1296) &&
+    checkRepsWit3 p1f p1b pbf pbb rest (w / 1296)
 
 def verifyCanonRow3 (a : Fin 92) : Bool :=
   let sa := scale3Nat a.1
@@ -853,10 +805,7 @@ def verifyCanonRow3 (a : Fin 92) : Bool :=
       let lStab := (lStab3Arr.getD b.1 #[]).toList
       let reps := (canonRepsRaw3 a b).toList
       let muls := (mulRawCanon3 a b).toList
-      let okReps := reps.all fun code =>
-        let (hRep, c, L, _) := unpackRep3 code
-        verifySingleHStepFast3 p1f p1b pbf pbb (repFwd3Nat c.1) (repBwd3Nat c.1)
-          (hRep.1 / 6) (hRep.1 % 6) L
+      let okReps := checkRepsWit3 p1f p1b pbf pbb reps (canonWitRaw3 a b)
       let okPart := checkOrbitMasks3Fast rStab lStab 0 reps
       let okBnd := decide (muls.foldl (fun acc code => acc + code / 92) 0 < polyBase3)
       let okSum := okBnd && (accumLhs3 sa sb reps == accumRhs3 muls)

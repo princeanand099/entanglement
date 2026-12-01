@@ -620,6 +620,21 @@ private lemma list_sum_map_add {α : Type*} (l : List α) (f g : α → ℚ) :
   | nil => simp
   | cons x xs ih => simp only [List.map_cons, List.sum_cons, ih]; ring
 
+private lemma checkRepsWit3_spec (p1f p1b pbf pbb : Nat) (l : List Nat) (w : Nat)
+    (h : checkRepsWit3 p1f p1b pbf pbb l w = true) :
+    ∀ code ∈ l, ∃ wit : Nat,
+      let (hRep, c, L, _) := unpackRep3 code
+      verifySingleHStepWitNat 3 6 s3FwdPack s3BwdPack p1f p1b pbf pbb
+        (repFwd3Nat c.1) (repBwd3Nat c.1) (hRep.1 / 6) (hRep.1 % 6) L wit = true := by
+  induction l generalizing w with
+  | nil => intro code hc; cases hc
+  | cons code rest ih =>
+    simp only [checkRepsWit3, Bool.and_eq_true] at h
+    intro c' hc'
+    rcases List.mem_cons.mp hc' with rfl | hmem
+    · exact ⟨w % 1296, h.1⟩
+    · exact ih (w / 1296) h.2 c' hmem
+
 private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
     T3 a * T3 b = ((1 / 1296 : ℚ) : ℂ) • intLinComb T3 (mulTable3 a b) := by
   have hrow := verifyCanonRow3_all a
@@ -646,16 +661,17 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
     have hout : orbitOut3 a b hi = ((unpackRep3 code).2.1, (unpackRep3 code).2.2.1) := by
       unfold orbitOut3; rw [hrepCode]
     rw [hout]
-    have hrep_ok := hreps_b code hcode_mem
-    rw [verifySingleHStepFast3_eq a b (unpackRep3 code).2.1
-      ⟨(unpackRep3 code).1.1 / 6, by omega⟩ ⟨(unpackRep3 code).1.1 % 6, by omega⟩
-      (unpackRep3 code).2.2.1] at hrep_ok
-    have hbase := symProj_wbOp_mul_of_verifySingleHStepNat (d := 5) (by omega) s3Perm repPerm3
-      s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
+    obtain ⟨wit, hrep_ok⟩ := checkRepsWit3_spec (repFwd3Nat a.1) (repBwd3Nat a.1)
+      (repFwd3Nat b.1) (repBwd3Nat b.1) (canonRepsRaw3 a b).toList (canonWitRaw3 a b) hreps_b code hcode_mem
+    dsimp only at hrep_ok
+    rw [repFwd3Nat_eq a, repBwd3Nat_eq a, repFwd3Nat_eq b, repBwd3Nat_eq b,
+      repFwd3Nat_eq (unpackRep3 code).2.1, repBwd3Nat_eq (unpackRep3 code).2.1] at hrep_ok
+    have hbase := symProj_wbOp_mul_of_verifySingleHStepWitNat (d := 5) (by omega) (by omega)
+      s3Perm repPerm3 s3FwdPack s3BwdPack repFwd3Pack repBwd3Pack
       s3FwdPack_eq s3BwdPack_eq repFwd3Pack_eq repBwd3Pack_eq
       a b (unpackRep3 code).2.1
       ⟨(unpackRep3 code).1.1 / 6, by omega⟩ ⟨(unpackRep3 code).1.1 % 6, by omega⟩
-      (unpackRep3 code).2.2.1 hrep_ok
+      (unpackRep3 code).2.2.1 wit hrep_ok
     rcases getBit36_orbitMask3 a b (unpackRep3 code).1 hi hbit with ⟨rc, hrc_mem, lc, hlc_mem, heq0, heq1⟩
     have hr_stab : isRStab (repPerm3 a) (s3Perm (unpackQuad rc).1) (s3Perm (unpackQuad rc).2.1)
         (s3Perm (unpackQuad rc).2.2.1) (s3Perm (unpackQuad rc).2.2.2) = true := by

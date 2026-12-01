@@ -659,6 +659,159 @@ lemma symProj_wbOp_mul_of_verifySingleHStepNat {k d M N : ℕ} (hk : k ≤ 3)
           congr 1
           exact symProj_wbOp_double_coset k d (sPerm p0f) (sPerm p1f) (sPerm q0f) (sPerm q1f) (π c)
 
+def verifySingleHStepWitNat (k M : ℕ) (sFwd sBwd : Array ℕ)
+    (p1f p1b pbf pbb pcf0 pcb0 : ℕ)
+    (h0i h1i L wit : ℕ) : Bool :=
+  let n := 2 * k + 2
+  let fuel := 2 * k + 3
+  let idS := pPack3 k (fun i => i)
+  let p1 := wit % M
+  let w1 := wit / M
+  let p0 := w1 % M
+  let w2 := w1 / M
+  let q1 := w2 % M
+  let q0 := w2 / M
+  if hq : q0 < M then
+    let h0f := sFwd.getD h0i 0
+    let h0b := sBwd.getD h0i 0
+    let h1f := sFwd.getD h1i 0
+    let h1b := sBwd.getD h1i 0
+    let sq0f := sFwd.getD q0 0
+    let sq1f := sFwd.getD q1 0
+    let sp0f := sFwd.getD p0 0
+    let sp1f := sFwd.getD p1 0
+    let sq0b := sBwd.getD q0 0
+    let sq1b := sBwd.getD q1 0
+    let sp0b := sBwd.getD p0 0
+    let sp1b := sBwd.getD p1 0
+    let p2f := pPack3 n (fun x => embedHNat k idS h1f (pGet3 pbf (embedHNat k h0f idS x)))
+    let p2b := pPack3 n (fun x => embedHNat k h0b idS (pGet3 pbb (embedHNat k idS h1b x)))
+    let pcf := pPack3 n (fun x => embedHNat k sp0f sp1f (pGet3 pcf0 (embedHNat k sq0f sq1f x)))
+    let pcb := pPack3 n (fun x => embedHNat k sq0b sq1b (pGet3 pcb0 (embedHNat k sp0b sp1b x)))
+    let w := computeMidWitnessNat k L fuel p1f p1b p2f p2b pcb
+    w.1 && checkWBMulNat k L fuel p1f p1b p2f p2b pcf pcb w.2.2 w.2.1
+  else false
+
+lemma symProj_wbOp_mul_of_verifySingleHStepWitNat {k d M N : ℕ} (hk : k ≤ 3) (hM : 0 < M)
+    (sPerm : Fin M → Equiv.Perm (Fin k))
+    (π : Fin N → Equiv.Perm (Fin (2 * k + 2)))
+    (sFwd sBwd repFwd repBwd : Array ℕ)
+    (hsf : ∀ i : Fin M, ∀ x : Fin k, pGet3 (sFwd.getD i.1 0) x.1 = (sPerm i x).1)
+    (hsb : ∀ i : Fin M, ∀ x : Fin k, pGet3 (sBwd.getD i.1 0) x.1 = ((sPerm i)⁻¹ x).1)
+    (hrf : ∀ a : Fin N, ∀ x : Fin (2 * k + 2), pGet3 (repFwd.getD a.1 0) x.1 = (π a x).1)
+    (hrb : ∀ a : Fin N, ∀ x : Fin (2 * k + 2), pGet3 (repBwd.getD a.1 0) x.1 = ((π a)⁻¹ x).1)
+    (a b c : Fin N) (h0i h1i : Fin M) (L wit : ℕ)
+    (h : verifySingleHStepWitNat k M sFwd sBwd
+      (repFwd.getD a.1 0) (repBwd.getD a.1 0)
+      (repFwd.getD b.1 0) (repBwd.getD b.1 0)
+      (repFwd.getD c.1 0) (repBwd.getD c.1 0)
+      h0i.1 h1i.1 L wit = true) :
+    symProj k d * (wbOp (d := d) (symDual k) (π a) *
+      (wbOp (d := d) (symDual k) (embedH k (sPerm h0i) (sPerm h1i)) *
+       wbOp (d := d) (symDual k) (π b))) * symProj k d =
+    (d : ℂ) ^ L • (symProj k d * wbOp (d := d) (symDual k) (π c) * symProj k d) := by
+  rw [wbOp_embedH_mul_any k d (sPerm h0i) (sPerm h1i) (π b)]
+  have hid : ∀ x : Fin k, pGet3 (pPack3 k (fun i => i)) x.1 = ((1 : Equiv.Perm (Fin k)) x).1 := by
+    intro x
+    rw [pGet3_pPack3 k (fun i => i) (fun i hi => by omega) x.1 x.2]
+    rfl
+  let π2 := embedH k 1 (sPerm h1i) * π b * embedH k (sPerm h0i) 1
+  have hp2f_eq : ∀ x : Fin (2 * k + 2),
+      embedHNat k (pPack3 k (fun i => i)) (sFwd.getD h1i.1 0)
+        (pGet3 (repFwd.getD b.1 0) (embedHNat k (sFwd.getD h0i.1 0) (pPack3 k (fun i => i)) x.1)) =
+      (π2 x).1 := by
+    intro x
+    rw [embedHNat_eq _ _ (sPerm h0i) 1 (hsf h0i) hid x]
+    rw [hrf b (embedH k (sPerm h0i) 1 x)]
+    rw [embedHNat_eq _ _ 1 (sPerm h1i) hid (hsf h1i) (π b (embedH k (sPerm h0i) 1 x))]
+    rfl
+  have hp2b_eq : ∀ x : Fin (2 * k + 2),
+      embedHNat k (sBwd.getD h0i.1 0) (pPack3 k (fun i => i))
+        (pGet3 (repBwd.getD b.1 0) (embedHNat k (pPack3 k (fun i => i)) (sBwd.getD h1i.1 0) x.1)) =
+      (π2⁻¹ x).1 := by
+    intro x
+    rw [embedHNat_eq _ _ 1 (sPerm h1i)⁻¹ hid (hsb h1i) x]
+    rw [hrb b (embedH k 1 (sPerm h1i)⁻¹ x)]
+    rw [embedHNat_eq _ _ (sPerm h0i)⁻¹ 1 (hsb h0i) hid ((π b)⁻¹ (embedH k 1 (sPerm h1i)⁻¹ x))]
+    have hinv : π2⁻¹ = embedH k (sPerm h0i)⁻¹ 1 * (π b)⁻¹ * embedH k 1 (sPerm h1i)⁻¹ := by
+      simp only [π2, mul_inv_rev, embedH_inv_eq, inv_one, mul_assoc]
+    rw [hinv]; rfl
+  have hp2f : ∀ x : Fin (2 * k + 2),
+      pGet3 (pPack3 (2 * k + 2) (fun i =>
+        embedHNat k (pPack3 k (fun j => j)) (sFwd.getD h1i.1 0)
+          (pGet3 (repFwd.getD b.1 0) (embedHNat k (sFwd.getD h0i.1 0) (pPack3 k (fun j => j)) i)))) x.1 =
+      (π2 x).1 := by
+    intro x
+    rw [pGet3_pPack3 (2 * k + 2) _ (fun i hi => by
+      rw [hp2f_eq ⟨i, hi⟩]; have := (π2 ⟨i, hi⟩).2; omega) x.1 x.2]
+    exact hp2f_eq x
+  have hp2b : ∀ x : Fin (2 * k + 2),
+      pGet3 (pPack3 (2 * k + 2) (fun i =>
+        embedHNat k (sBwd.getD h0i.1 0) (pPack3 k (fun j => j))
+          (pGet3 (repBwd.getD b.1 0) (embedHNat k (pPack3 k (fun j => j)) (sBwd.getD h1i.1 0) i)))) x.1 =
+      (π2⁻¹ x).1 := by
+    intro x
+    rw [pGet3_pPack3 (2 * k + 2) _ (fun i hi => by
+      rw [hp2b_eq ⟨i, hi⟩]; have := (π2⁻¹ ⟨i, hi⟩).2; omega) x.1 x.2]
+    exact hp2b_eq x
+  unfold verifySingleHStepWitNat at h
+  dsimp only at h
+  split_ifs at h with hq0
+  · dsimp only at h
+    rw [Bool.and_eq_true] at h
+    let p1f : Fin M := ⟨wit % M, Nat.mod_lt _ hM⟩
+    let p0f : Fin M := ⟨(wit / M) % M, Nat.mod_lt _ hM⟩
+    let q1f : Fin M := ⟨((wit / M) / M) % M, Nat.mod_lt _ hM⟩
+    let q0f : Fin M := ⟨((wit / M) / M) / M, hq0⟩
+    let τ' := embedH k (sPerm p0f) (sPerm p1f) * π c * embedH k (sPerm q0f) (sPerm q1f)
+    have hpcf_eq : ∀ x : Fin (2 * k + 2),
+        embedHNat k (sFwd.getD p0f.1 0) (sFwd.getD p1f.1 0)
+          (pGet3 (repFwd.getD c.1 0) (embedHNat k (sFwd.getD q0f.1 0) (sFwd.getD q1f.1 0) x.1)) =
+        (τ' x).1 := by
+      intro x
+      rw [embedHNat_eq _ _ (sPerm q0f) (sPerm q1f) (hsf q0f) (hsf q1f) x]
+      rw [hrf c (embedH k (sPerm q0f) (sPerm q1f) x)]
+      rw [embedHNat_eq _ _ (sPerm p0f) (sPerm p1f) (hsf p0f) (hsf p1f)
+        (π c (embedH k (sPerm q0f) (sPerm q1f) x))]
+      rfl
+    have hpcf : ∀ x : Fin (2 * k + 2),
+        pGet3 (pPack3 (2 * k + 2) (fun i =>
+          embedHNat k (sFwd.getD p0f.1 0) (sFwd.getD p1f.1 0)
+            (pGet3 (repFwd.getD c.1 0) (embedHNat k (sFwd.getD q0f.1 0) (sFwd.getD q1f.1 0) i)))) x.1 =
+        (τ' x).1 := by
+      intro x
+      rw [pGet3_pPack3 (2 * k + 2) _ (fun i hi => by
+        rw [hpcf_eq ⟨i, hi⟩]; have := (τ' ⟨i, hi⟩).2; omega) x.1 x.2]
+      exact hpcf_eq x
+    have hpcb_eq : ∀ x : Fin (2 * k + 2),
+        embedHNat k (sBwd.getD q0f.1 0) (sBwd.getD q1f.1 0)
+          (pGet3 (repBwd.getD c.1 0) (embedHNat k (sBwd.getD p0f.1 0) (sBwd.getD p1f.1 0) x.1)) =
+        (τ'⁻¹ x).1 := by
+      intro x
+      rw [embedHNat_eq _ _ (sPerm p0f)⁻¹ (sPerm p1f)⁻¹ (hsb p0f) (hsb p1f) x]
+      rw [hrb c (embedH k (sPerm p0f)⁻¹ (sPerm p1f)⁻¹ x)]
+      rw [embedHNat_eq _ _ (sPerm q0f)⁻¹ (sPerm q1f)⁻¹ (hsb q0f) (hsb q1f)
+        ((π c)⁻¹ (embedH k (sPerm p0f)⁻¹ (sPerm p1f)⁻¹ x))]
+      have hinv : τ'⁻¹ = embedH k (sPerm q0f)⁻¹ (sPerm q1f)⁻¹ * (π c)⁻¹ *
+          embedH k (sPerm p0f)⁻¹ (sPerm p1f)⁻¹ := by
+        simp only [τ', mul_inv_rev, embedH_inv_eq, mul_assoc]
+      rw [hinv]; rfl
+    have hpcb : ∀ x : Fin (2 * k + 2),
+        pGet3 (pPack3 (2 * k + 2) (fun i =>
+          embedHNat k (sBwd.getD q0f.1 0) (sBwd.getD q1f.1 0)
+            (pGet3 (repBwd.getD c.1 0) (embedHNat k (sBwd.getD p0f.1 0) (sBwd.getD p1f.1 0) i)))) x.1 =
+        (τ'⁻¹ x).1 := by
+      intro x
+      rw [pGet3_pPack3 (2 * k + 2) _ (fun i hi => by
+        rw [hpcb_eq ⟨i, hi⟩]; have := (τ'⁻¹ ⟨i, hi⟩).2; omega) x.1 x.2]
+      exact hpcb_eq x
+    have hmul := wbOp_mul_of_checkWBMulNat (d := d) (2 * k + 3) _ _ _ _ _ _ _ _
+      (π a) π2 τ' (hrf a) (hrb a) hp2f hp2b hpcf hpcb h.2
+    rw [hmul, Matrix.mul_smul, Matrix.smul_mul]
+    congr 1
+    exact symProj_wbOp_double_coset k d (sPerm p0f) (sPerm p1f) (sPerm q0f) (sPerm q1f) (π c)
+  · exact absurd h (by decide)
+
 lemma symOp_mul_of_hListNat {k d M N : ℕ} (hk : k ≤ 3)
     (sPerm : Fin M → Equiv.Perm (Fin k))
     (scale : Fin N → ℚ) (π : Fin N → Equiv.Perm (Fin (2 * k + 2)))
