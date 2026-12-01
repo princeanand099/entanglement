@@ -12,9 +12,9 @@ Provides:
 1. `haff_of_mul_swap01Perm`: reduces the Section 3 affine annihilation condition
    `∑ b, M (a, i) (b, j) * maxEntVec (d^k) b = 0` directly to the algebraic identity
    `M * symOp k d 1 (swap01Perm k) = 0`.
-2. `linComb_posSemidef_of_scaledIntSOS`: pure-integer Gram-matrix-collapsed SOS
-   positivity theorem using O(log N) balanced-tree accumulation (zero `Rat.add`,
-   zero `Nat.gcd`, zero big-integer `Nat.pow`).
+2. `linComb_posSemidef_of_intSOS`: fast integer-accumulated SOS positivity theorem
+   that keeps all inner quadratic multiplications in pure GMP `ℤ` and performs only
+   `O(N · #terms)` rational additions at the end.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -217,6 +217,18 @@ private def IntTree.addAt : IntTree → ℕ → ℤ → IntTree
     if idx % 2 == 0 then .node (l.addAt (idx / 2) x) r
     else .node l (r.addAt (idx / 2) x)
 
+/-- Single-pass structural traversal checking a predicate on every leaf (prevents kernel zeta re-evaluation). -/
+private def IntTree.allLeaves (p : ℕ → ℤ → Bool) : IntTree → ℕ → ℕ → Bool
+  | .leaf v, base, _ => p base v
+  | .node l r, base, stride =>
+    l.allLeaves p base (2 * stride) && r.allLeaves p (base + stride) (2 * stride)
+
+/-- Single-pass structural fold over all leaves (prevents kernel zeta re-evaluation). -/
+private def IntTree.foldLeaves {α : Type*} (f : α → ℕ → ℤ → α) : IntTree → ℕ → ℕ → α → α
+  | .leaf v, base, _, acc => f acc base v
+  | .node l r, base, stride, acc =>
+    r.foldLeaves f (base + stride) (2 * stride) (l.foldLeaves f base (2 * stride) acc)
+
 private def IntTree.Full : ℕ → IntTree → Prop
   | 0, .leaf _ => True
   | d + 1, .node l r => l.Full d ∧ r.Full d
@@ -289,6 +301,110 @@ private lemma IntTree.get_addAt (d : ℕ) (t : IntTree) (idx k : ℕ) (x : ℤ)
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
+
+private lemma IntTree.allLeaves_eq_true (d : ℕ) (t : IntTree) (ht : t.Full d)
+    (p : ℕ → ℤ → Bool) (base stride : ℕ)
+    (h : t.allLeaves p base stride = true) :
+    ∀ k < 2 ^ d, p (base + stride * k) (t.get k) = true := by
+  induction d generalizing t base stride with
+  | zero =>
+    cases t with
+    | leaf v =>
+      intro k hk
+      have hk0 : k = 0 := by omega
+      subst hk0
+      simpa [IntTree.allLeaves, IntTree.get] using h
+    | node _ _ => exact absurd ht id
+  | succ d ih =>
+    cases t with
+    | leaf _ => exact absurd ht id
+    | node l r =>
+      simp only [IntTree.allLeaves, Bool.and_eq_true] at h
+      intro k hk
+      have hk2 : k / 2 < 2 ^ d := by rw [pow_succ] at hk; omega
+      simp only [IntTree.get]
+      by_cases hev : (k % 2 == 0) = true
+      · rw [if_pos hev]
+        have hk_eq : k = 2 * (k / 2) := by simp only [beq_iff_eq] at hev; omega
+        have hidx : base + stride * k = base + 2 * stride * (k / 2) := by
+          conv_lhs => rw [hk_eq]
+          ring
+        rw [hidx]
+        exact ih l ht.1 base (2 * stride) h.1 (k / 2) hk2
+      · rw [if_neg hev]
+        have hk_eq : k = 2 * (k / 2) + 1 := by simp only [beq_eq_false_iff_ne] at hev; omega
+        have hidx : base + stride * k = base + stride + 2 * stride * (k / 2) := by
+          conv_lhs => rw [hk_eq]
+          ring
+        rw [hidx]
+        exact ih r ht.2 (base + stride) (2 * stride) h.2 (k / 2) hk2
+
+private lemma IntTree.foldLeaves_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (T : Fin N → Matrix ι ι ℂ) (d : ℕ) (row : IntTree) (hrow : row.Full d)
+    (step : IntTree → ℕ → ℤ → IntTree) (g : ℕ → ℤ → Matrix ι ι ℂ)
+    (hstep : ∀ (t : IntTree) (idx : ℕ) (v : ℤ), t.Full 7 →
+      (step t idx v).Full 7 ∧
+      ∑ c : Fin N, (((step t idx v).get c.1 : ℤ) : ℂ) • T c =
+        (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) + g idx v)
+    (base stride : ℕ) (t : IntTree) (ht : t.Full 7) :
+    (row.foldLeaves step base stride t).Full 7 ∧
+    ∑ c : Fin N, (((row.foldLeaves step base stride t).get c.1 : ℤ) : ℂ) • T c =
+      (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) +
+        ∑ k : Fin (2 ^ d), g (base + stride * k.1) (row.get k.1) := by
+  induction d generalizing row base stride t with
+  | zero =>
+    cases row with
+    | leaf v =>
+      obtain ⟨hf, hs⟩ := hstep t base v ht
+      refine ⟨hf, ?_⟩
+      simp only [IntTree.foldLeaves, Nat.pow_zero, Fin.sum_univ_one, Fin.val_zero, mul_zero,
+        add_zero, IntTree.get]
+      exact hs
+    | node _ _ => exact absurd hrow id
+  | succ d ih =>
+    cases row with
+    | leaf _ => exact absurd hrow id
+    | node l r =>
+      simp only [IntTree.foldLeaves]
+      obtain ⟨ht1, hs1⟩ := ih l hrow.1 base (2 * stride) t ht
+      obtain ⟨ht2, hs2⟩ := ih r hrow.2 (base + stride) (2 * stride) _ ht1
+      refine ⟨ht2, ?_⟩
+      rw [hs2, hs1, add_assoc]
+      congr 1
+      let e : Fin (2 ^ d) ⊕ Fin (2 ^ d) ≃ Fin (2 ^ (d + 1)) :=
+        { toFun := Sum.elim
+            (fun k => ⟨2 * k.1, by rw [pow_succ]; omega⟩)
+            (fun k => ⟨2 * k.1 + 1, by rw [pow_succ]; omega⟩)
+          invFun := fun m =>
+            if m.1 % 2 = 0 then Sum.inl ⟨m.1 / 2, by rw [pow_succ] at m; omega⟩
+            else Sum.inr ⟨m.1 / 2, by rw [pow_succ] at m; omega⟩
+          left_inv := fun x => by
+            cases x with
+            | inl k =>
+              simp only [Sum.elim_inl, Nat.mul_mod_right, ↓reduceIte,
+                show 2 * k.1 / 2 = k.1 by omega, Fin.eta]
+            | inr k =>
+              have hodd : (2 * k.1 + 1) % 2 ≠ 0 := by omega
+              simp only [Sum.elim_inr, hodd, ↓reduceIte,
+                show (2 * k.1 + 1) / 2 = k.1 by omega, Fin.eta]
+          right_inv := fun m => by
+            by_cases hm : m.1 % 2 = 0
+            · simp only [hm, ↓reduceIte, Sum.elim_inl]; apply Fin.ext; omega
+            · simp only [hm, ↓reduceIte, Sum.elim_inr]; apply Fin.ext; omega }
+      symm
+      rw [← Fintype.sum_equiv e _ _ (fun _ => rfl), Fintype.sum_sum_type]
+      congr 1
+      · refine Finset.sum_congr rfl fun k _ => ?_
+        have hev : ((2 * k.1) % 2 == 0) = true := by simp [beq_iff_eq]
+        have hdiv : 2 * k.1 / 2 = k.1 := by omega
+        have hidx : base + stride * (2 * k.1) = base + 2 * stride * k.1 := by ring
+        simp only [e, Equiv.coe_fn_mk, Sum.elim_inl, IntTree.get, hev, ↓reduceIte, hdiv, hidx]
+      · refine Finset.sum_congr rfl fun k _ => ?_
+        have hodd : ((2 * k.1 + 1) % 2 == 0) = false := by simp [beq_eq_false_iff_ne]; omega
+        have hdiv : (2 * k.1 + 1) / 2 = k.1 := by omega
+        have hidx : base + stride * (2 * k.1 + 1) = base + stride + 2 * stride * k.1 := by ring
+        simp only [e, Equiv.coe_fn_mk, Sum.elim_inr, IntTree.get, hodd, Bool.false_eq_true,
+          ↓reduceIte, hdiv, hidx]
 
 private def vecCoeff {N : ℕ} (v : List (Fin N × ℤ)) (a : Fin N) : ℤ :=
   v.foldl (fun s (x, nx) => if x == a then s + nx else s) 0
@@ -363,14 +479,17 @@ private lemma gramEntry_comm {N : ℕ} (terms : List (ℕ × List (Fin N × ℤ)
     rw [gramEntry_foldl_add, gramEntry_foldl_add, ih]
     ring
 
+/-- Pattern-matches on `c : ℤ` so the kernel evaluates `w * vecCoeff v a` once per term. -/
+private def addScaledVec {N : ℕ} (aIdx : ℕ) (v : List (Fin N × ℤ)) (row : IntTree) : ℤ → IntTree
+  | .ofNat 0 => row
+  | .ofNat (n + 1) =>
+    v.foldl (fun r (b, nb) => if aIdx ≤ b.1 then r.addAt b.1 (Int.ofNat (n + 1) * nb) else r) row
+  | .negSucc n =>
+    v.foldl (fun r (b, nb) => if aIdx ≤ b.1 then r.addAt b.1 (Int.negSucc n * nb) else r) row
+
 private def gramRowTree {N : ℕ} (scaledTerms : List (ℕ × List (Fin N × ℤ))) (a : Fin N) : IntTree :=
   scaledTerms.foldl (fun row (w, v) =>
-    let va := vecCoeff v a
-    if va == 0 then row
-    else
-      let wva := (w : ℤ) * va
-      v.foldl (fun r (b, nb) =>
-        if a.1 ≤ b.1 then r.addAt b.1 (wva * nb) else r) row) (IntTree.zero 7)
+    addScaledVec a.1 v row ((w : ℤ) * vecCoeff v a)) (IntTree.zero 7)
 
 private lemma gramRowTree_spec {N : ℕ} (hN : N ≤ 128)
     (scaledTerms : List (ℕ × List (Fin N × ℤ))) (a : Fin N) :
@@ -409,23 +528,28 @@ private lemma gramRowTree_spec {N : ℕ} (hN : N ≤ 128)
           have hxb : x ≠ b := fun h => hax (h ▸ hab)
           simp [hxb]
       rw [hr'_get]; ring
+  have hadd_scaled : ∀ (v : List (Fin N × ℤ)) (r : IntTree) (c : ℤ),
+      r.Full 7 →
+      (addScaledVec a.1 v r c).Full 7 ∧
+      ∀ b : Fin N, a.1 ≤ b.1 → (addScaledVec a.1 v r c).get b.1 = r.get b.1 + c * vecCoeff v b := by
+    intro v r c hr
+    cases c with
+    | ofNat n =>
+      cases n with
+      | zero =>
+        refine ⟨hr, fun b _ => ?_⟩
+        simp [addScaledVec]
+      | succ n =>
+        exact hv_step v r (Int.ofNat (n + 1)) hr
+    | negSucc n =>
+      exact hv_step v r (Int.negSucc n) hr
   have hfold : ∀ (terms : List (ℕ × List (Fin N × ℤ))) (row : IntTree),
       row.Full 7 →
       (terms.foldl (fun row (w, v) =>
-        let va := vecCoeff v a
-        if va == 0 then row
-        else
-          let wva := (w : ℤ) * va
-          v.foldl (fun r (b, nb) =>
-            if a.1 ≤ b.1 then r.addAt b.1 (wva * nb) else r) row) row).Full 7 ∧
+        addScaledVec a.1 v row ((w : ℤ) * vecCoeff v a)) row).Full 7 ∧
       ∀ b : Fin N, a.1 ≤ b.1 →
         (terms.foldl (fun row (w, v) =>
-          let va := vecCoeff v a
-          if va == 0 then row
-          else
-            let wva := (w : ℤ) * va
-            v.foldl (fun r (b, nb) =>
-              if a.1 ≤ b.1 then r.addAt b.1 (wva * nb) else r) row) row).get b.1 =
+          addScaledVec a.1 v row ((w : ℤ) * vecCoeff v a)) row).get b.1 =
         row.get b.1 + gramEntry terms a b := by
     intro terms row hrow
     induction terms generalizing row with
@@ -433,39 +557,45 @@ private lemma gramRowTree_spec {N : ℕ} (hN : N ≤ 128)
     | cons t rest ih =>
       rcases t with ⟨w, v⟩
       simp only [List.foldl_cons]
-      by_cases hva : (vecCoeff v a == 0) = true
-      · rw [if_pos hva]
-        have hva0 : vecCoeff v a = 0 := beq_iff_eq.mp hva
-        obtain ⟨hfull, hget⟩ := ih row hrow
-        refine ⟨hfull, fun b hab => ?_⟩
-        rw [hget b hab, gramEntry_cons, hva0]; ring
-      · rw [if_neg hva]
-        obtain ⟨hr', hget'⟩ := hv_step v row ((w : ℤ) * vecCoeff v a) hrow
-        obtain ⟨hfull, hget⟩ := ih _ hr'
-        refine ⟨hfull, fun b hab => ?_⟩
-        rw [hget b hab, hget' b hab, gramEntry_cons]; ring
+      obtain ⟨hr', hget'⟩ := hadd_scaled v row ((w : ℤ) * vecCoeff v a) hrow
+      obtain ⟨hfull, hget⟩ := ih _ hr'
+      refine ⟨hfull, fun b hab => ?_⟩
+      rw [hget b hab, hget' b hab, gramEntry_cons]; ring
   obtain ⟨hfull, hget⟩ := hfold scaledTerms (IntTree.zero 7) (IntTree.zero_full 7)
   refine ⟨hfull, fun b hab => ?_⟩
   dsimp only [gramRowTree]
   rw [hget b hab, IntTree.get_zero, zero_add]
 
+/-- Pattern-matches on `gab : ℤ` so the kernel evaluates `gab` once per nonzero `(a, b)` pair. -/
+private def addMulRow {N : ℕ} (adj : Fin N → Fin N)
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (a b : Fin N) (acc2 : IntTree) : ℤ → IntTree
+  | .ofNat 0 => acc2
+  | .ofNat (n + 1) =>
+    if a.1 == b.1 then
+      (mulTable (adj a) b).foldl (fun t (c, mc) => t.addAt c.1 (Int.ofNat (n + 1) * mc)) acc2
+    else
+      (mulTable (adj a) b).foldl (fun t (c, mc) =>
+        let val := Int.ofNat (n + 1) * mc
+        (t.addAt c.1 val).addAt (adj c).1 val) acc2
+  | .negSucc n =>
+    if a.1 == b.1 then
+      (mulTable (adj a) b).foldl (fun t (c, mc) => t.addAt c.1 (Int.negSucc n * mc)) acc2
+    else
+      (mulTable (adj a) b).foldl (fun t (c, mc) =>
+        let val := Int.negSucc n * mc
+        (t.addAt c.1 val).addAt (adj c).1 val) acc2
+
 private def gramSOSTree {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (scaledTerms : List (ℕ × List (Fin N × ℤ))) : IntTree :=
   (List.finRange N).foldl (fun acc a =>
-    let row := gramRowTree scaledTerms a
-    let aa := adj a
-    (List.finRange N).foldl (fun acc2 b =>
-      if a.1 ≤ b.1 then
-        let gab := row.get b.1
-        if gab == 0 then acc2
-        else if a.1 == b.1 then
-          (mulTable aa b).foldl (fun t (c, mc) => t.addAt c.1 (gab * mc)) acc2
-        else
-          (mulTable aa b).foldl (fun t (c, mc) =>
-            let val := gab * mc
-            (t.addAt c.1 val).addAt (adj c).1 val) acc2
-      else acc2) acc) (IntTree.zero 7)
+    (gramRowTree scaledTerms a).foldLeaves (fun acc2 bIdx gab =>
+      if hb : bIdx < N then
+        if a.1 ≤ bIdx then
+          addMulRow adj mulTable a ⟨bIdx, hb⟩ acc2 gab
+        else acc2
+      else acc2) 0 1 acc) (IntTree.zero 7)
 
 private lemma foldl_add_tree {α : Type*} {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (T : Fin N → Matrix ι ι ℂ) (step : IntTree → α → IntTree) (f : α → Matrix ι ι ℂ)
@@ -492,6 +622,7 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
     (hadj : ∀ a : Fin N, (T a)ᴴ = T (adj a))
     (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
     (scaledTerms : List (ℕ × List (Fin N × ℤ))) :
+    (gramSOSTree adj mulTable scaledTerms).Full 7 ∧
     ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
       ((intScale : ℚ) : ℂ) •
         ∑ c : Fin N, (((gramSOSTree adj mulTable scaledTerms).get c.1 : ℤ) : ℂ) • T c = P := by
@@ -549,64 +680,43 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
       rw [h3, h2, h1, hlin, Matrix.conjTranspose_add, Matrix.conjTranspose_smul, hadj c0, hstar]
       simp only [smul_add, smul_smul, Int.cast_mul]
       abel
-  have hstep_b : ∀ (a : Fin N) (t : IntTree) (b : Fin N),
+  have haddMulRow : ∀ (a b : Fin N) (t : IntTree) (gab : ℤ),
       t.Full 7 →
-      let row := gramRowTree scaledTerms a
-      let step := if a.1 ≤ b.1 then
-        let gab := row.get b.1
-        if gab == 0 then t
-        else if a.1 == b.1 then
-          (mulTable (adj a) b).foldl (fun t (c, mc) => t.addAt c.1 (gab * mc)) t
-        else
-          (mulTable (adj a) b).foldl (fun t (c, mc) =>
-            let val := gab * mc
-            (t.addAt c.1 val).addAt (adj c).1 val) t
-      else t
-      step.Full 7 ∧
-      ∑ c : Fin N, ((step.get c.1 : ℤ) : ℂ) • T c =
+      (addMulRow adj mulTable a b t gab).Full 7 ∧
+      ∑ c : Fin N, (((addMulRow adj mulTable a b t gab).get c.1 : ℤ) : ℂ) • T c =
         (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) +
-          (if a.1 ≤ b.1 then
-            if a.1 = b.1 then ((gramEntry scaledTerms a b : ℤ) : ℂ) • intLinComb T (mulTable (adj a) b)
-            else ((gramEntry scaledTerms a b : ℤ) : ℂ) •
-              (intLinComb T (mulTable (adj a) b) + (intLinComb T (mulTable (adj a) b))ᴴ)
-          else 0) := by
-    intro a t b ht
-    dsimp only
-    by_cases hab : a.1 ≤ b.1
-    · rw [if_pos hab, if_pos hab]
-      have hrow_eq : (gramRowTree scaledTerms a).get b.1 = gramEntry scaledTerms a b :=
-        (gramRowTree_spec hN scaledTerms a).2 b hab
-      rw [hrow_eq]
-      by_cases h0 : (gramEntry scaledTerms a b == 0) = true
-      · rw [if_pos h0]
-        have h0' : gramEntry scaledTerms a b = 0 := beq_iff_eq.mp h0
+          (if a.1 = b.1 then ((gab : ℤ) : ℂ) • intLinComb T (mulTable (adj a) b)
+           else ((gab : ℤ) : ℂ) •
+             (intLinComb T (mulTable (adj a) b) + (intLinComb T (mulTable (adj a) b))ᴴ)) := by
+    intro a b t gab ht
+    cases gab with
+    | ofNat n =>
+      cases n with
+      | zero =>
         refine ⟨ht, ?_⟩
-        rw [h0']; split_ifs <;> simp
-      · rw [if_neg h0]
+        simp [addMulRow]
+      | succ n =>
+        simp only [addMulRow]
         by_cases heq : (a.1 == b.1) = true
-        · rw [if_pos heq]
-          have heq' : a.1 = b.1 := beq_iff_eq.mp heq
-          rw [if_pos heq']
-          exact hadd_pairs t (mulTable (adj a) b) (gramEntry scaledTerms a b) ht
-        · rw [if_neg heq]
-          have hne' : a.1 ≠ b.1 := fun h => heq (beq_iff_eq.mpr h)
-          rw [if_neg hne']
-          exact hadd_pairs_sym t (mulTable (adj a) b) (gramEntry scaledTerms a b) ht
-    · rw [if_neg hab, if_neg hab]
-      exact ⟨ht, by simp⟩
+        · rw [if_pos heq, if_pos (beq_iff_eq.mp heq)]
+          exact hadd_pairs t (mulTable (adj a) b) (Int.ofNat (n + 1)) ht
+        · rw [if_neg heq, if_neg (fun h => heq (beq_iff_eq.mpr h))]
+          exact hadd_pairs_sym t (mulTable (adj a) b) (Int.ofNat (n + 1)) ht
+    | negSucc n =>
+      simp only [addMulRow]
+      by_cases heq : (a.1 == b.1) = true
+      · rw [if_pos heq, if_pos (beq_iff_eq.mp heq)]
+        exact hadd_pairs t (mulTable (adj a) b) (Int.negSucc n) ht
+      · rw [if_neg heq, if_neg (fun h => heq (beq_iff_eq.mpr h))]
+        exact hadd_pairs_sym t (mulTable (adj a) b) (Int.negSucc n) ht
   have hstep_a : ∀ (t : IntTree) (a : Fin N),
       t.Full 7 →
-      let step := (List.finRange N).foldl (fun acc2 b =>
-        if a.1 ≤ b.1 then
-          let gab := (gramRowTree scaledTerms a).get b.1
-          if gab == 0 then acc2
-          else if a.1 == b.1 then
-            (mulTable (adj a) b).foldl (fun t (c, mc) => t.addAt c.1 (gab * mc)) acc2
-          else
-            (mulTable (adj a) b).foldl (fun t (c, mc) =>
-              let val := gab * mc
-              (t.addAt c.1 val).addAt (adj c).1 val) acc2
-        else acc2) t
+      let step := (gramRowTree scaledTerms a).foldLeaves (fun acc2 bIdx gab =>
+        if hb : bIdx < N then
+          if a.1 ≤ bIdx then
+            addMulRow adj mulTable a ⟨bIdx, hb⟩ acc2 gab
+          else acc2
+        else acc2) 0 1 t
       step.Full 7 ∧
       ∑ c : Fin N, ((step.get c.1 : ℤ) : ℂ) • T c =
         (∑ c : Fin N, ((t.get c.1 : ℤ) : ℂ) • T c) +
@@ -617,10 +727,63 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
                 (intLinComb T (mulTable (adj a) b) + (intLinComb T (mulTable (adj a) b))ᴴ)
             else 0) := by
     intro t a ht
-    obtain ⟨hfull, hsum⟩ := foldl_add_tree T _ _ (fun t' b ht' => hstep_b a t' b ht') (List.finRange N) t ht
-    rw [← Fin.sum_univ_def] at hsum
-    exact ⟨hfull, hsum⟩
-  obtain ⟨_, hmain⟩ := foldl_add_tree T _ _ hstep_a (List.finRange N) (IntTree.zero 7) (IntTree.zero_full 7)
+    have hrow_spec := gramRowTree_spec hN scaledTerms a
+    let g : ℕ → ℤ → Matrix ι ι ℂ := fun bIdx gab =>
+      if hb : bIdx < N then
+        if a.1 ≤ bIdx then
+          if a.1 = bIdx then ((gab : ℤ) : ℂ) • intLinComb T (mulTable (adj a) ⟨bIdx, hb⟩)
+          else ((gab : ℤ) : ℂ) •
+            (intLinComb T (mulTable (adj a) ⟨bIdx, hb⟩) + (intLinComb T (mulTable (adj a) ⟨bIdx, hb⟩))ᴴ)
+        else 0
+      else 0
+    have hleaf_step : ∀ (t' : IntTree) (bIdx : ℕ) (gab : ℤ), t'.Full 7 →
+        (if hb : bIdx < N then
+          if a.1 ≤ bIdx then addMulRow adj mulTable a ⟨bIdx, hb⟩ t' gab else t'
+         else t').Full 7 ∧
+        ∑ c : Fin N, (((if hb : bIdx < N then
+          if a.1 ≤ bIdx then addMulRow adj mulTable a ⟨bIdx, hb⟩ t' gab else t'
+         else t').get c.1 : ℤ) : ℂ) • T c =
+          (∑ c : Fin N, ((t'.get c.1 : ℤ) : ℂ) • T c) + g bIdx gab := by
+      intro t' bIdx gab ht'
+      by_cases hb : bIdx < N
+      · rw [dif_pos hb]
+        by_cases hab : a.1 ≤ bIdx
+        · rw [if_pos hab]
+          obtain ⟨hf, hs⟩ := haddMulRow a ⟨bIdx, hb⟩ t' gab ht'
+          refine ⟨hf, ?_⟩
+          simp only [g, dif_pos hb, if_pos hab]
+          exact hs
+        · rw [if_neg hab]
+          simp only [g, dif_pos hb, if_neg hab, add_zero]
+          exact ⟨ht', rfl⟩
+      · rw [dif_neg hb]
+        simp only [g, dif_neg hb, add_zero]
+        exact ⟨ht', rfl⟩
+    obtain ⟨hfull, hsum⟩ := IntTree.foldLeaves_spec T 7 (gramRowTree scaledTerms a) hrow_spec.1
+      _ g hleaf_step 0 1 t ht
+    refine ⟨hfull, ?_⟩
+    rw [hsum]
+    congr 1
+    simp only [zero_add, one_mul]
+    have hsum_restrict :
+        ∑ k : Fin (2 ^ 7), g k.1 ((gramRowTree scaledTerms a).get k.1) =
+        ∑ b : Fin N, g b.1 ((gramRowTree scaledTerms a).get b.1) := by
+      rw [← Finset.sum_filter_of_ne (p := fun k : Fin (2 ^ 7) => k.1 < N)]
+      · refine Finset.sum_bij (fun (k : Fin (2 ^ 7)) hk => (⟨k.1, (Finset.mem_filter.mp hk).2⟩ : Fin N))
+          (fun _ _ => Finset.mem_univ _)
+          (fun k1 _ k2 _ h => Fin.ext (congr_arg Fin.val h))
+          (fun b _ => ⟨⟨b.1, by omega⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, b.2⟩, Fin.ext rfl⟩)
+          (fun _ _ => rfl)
+      · intro k _ hne
+        by_contra hnot
+        exact hne (by simp only [g, dif_neg hnot])
+    rw [hsum_restrict]
+    refine Finset.sum_congr rfl fun b _ => ?_
+    simp only [g, dif_pos b.2]
+    by_cases hab : a.1 ≤ b.1
+    · rw [if_pos hab, if_pos hab, hrow_spec.2 b hab]
+    · rw [if_neg hab, if_neg hab]
+  obtain ⟨hmain_full, hmain⟩ := foldl_add_tree T _ _ hstep_a (List.finRange N) (IntTree.zero 7) (IntTree.zero_full 7)
   rw [← Fin.sum_univ_def] at hmain
   have hzero : ∑ c : Fin N, (((IntTree.zero 7).get c.1 : ℤ) : ℂ) • T c = 0 := by
     apply Finset.sum_eq_zero; intro c _; simp [IntTree.get_zero]
@@ -738,10 +901,10 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
       simp only [List.foldr_cons]
       have hwc : (0 : ℂ) ≤ ((w : ℕ) : ℂ) := by rw [Complex.le_def]; exact ⟨by exact_mod_cast Nat.zero_le w, by simp⟩
       exact ((Matrix.posSemidef_conjTranspose_mul_self _).smul hwc).add ih
-  exact ⟨_, hpsd scaledTerms, hscaled.trans (hgram_eq scaledTerms)⟩
+  exact ⟨hmain_full, _, hpsd scaledTerms, hscaled.trans (hgram_eq scaledTerms)⟩
 
-/-- Single-pass pure-integer SOS certificate checker using Gram-matrix collapse and O(log N)
-balanced-tree accumulation for `N ≤ 128` (zero `Rat.add`, zero `Nat.gcd`, zero big-int `Nat.pow`). -/
+/-- Single-pass pure-integer SOS certificate checker using Gram-matrix collapse and structural
+`IntTree` traversal (`allLeaves`/`foldLeaves`) so the kernel evaluates every tree node once. -/
 def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (commonDen scaleDen : ℕ)
@@ -749,15 +912,16 @@ def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
     (target : Fin N → ℚ) : Bool :=
   if N ≤ 128 then
     let ds : ℤ := ((commonDen * scaleDen : ℕ) : ℤ)
-    let res := gramSOSTree adj mulTable scaledTerms
-    (List.finRange N).all fun c =>
-      let q := target c
-      res.get c.1 * (q.den : ℤ) == q.num * ds
+    (gramSOSTree adj mulTable scaledTerms).allLeaves (fun c val =>
+      if hc : c < N then
+        let q := target ⟨c, hc⟩
+        val * (q.den : ℤ) == q.num * ds
+      else true) 0 1
   else false
 
 /-- **Pure-Integer Gram-Collapsed SOS Positivity Theorem**:
-Eliminates all rational arithmetic, `Nat.gcd`, and big-integer `Nat.pow` reductions from the
-SOS kernel check. -/
+Eliminates all rational arithmetic, `Nat.gcd`, big-integer `Nat.pow`, and kernel `let`
+re-evaluation from the SOS kernel check. -/
 theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (intScale : ℚ)
     (scaleDen : ℕ) (hS : 0 < scaleDen) (hScale : intScale = 1 / (scaleDen : ℚ))
@@ -770,14 +934,16 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
     (hmatch : checkScaledIntSOS adj mulTable commonDen scaleDen scaledTerms target = true) :
     (∑ c : Fin N, ((target c : ℚ) : ℂ) • T c).PosSemidef := by
   by_cases hN : N ≤ 128
-  · have hmatch' : ∀ c : Fin N,
+  · obtain ⟨hfull, P, hP, hsum⟩ := gramSOSTree_spec hN T adj intScale mulTable hadj hmul scaledTerms
+    have hmatch' : ∀ c : Fin N,
         (gramSOSTree adj mulTable scaledTerms).get c.1 * ((target c).den : ℤ) =
         (target c).num * ((commonDen * scaleDen : ℕ) : ℤ) := by
       intro c
       unfold checkScaledIntSOS at hmatch
       rw [if_pos hN] at hmatch
-      exact beq_iff_eq.mp (List.all_eq_true.mp hmatch c (List.mem_finRange c))
-    obtain ⟨P, hP, hsum⟩ := gramSOSTree_spec hN T adj intScale mulTable hadj hmul scaledTerms
+      have hleaf := IntTree.allLeaves_eq_true 7 (gramSOSTree adj mulTable scaledTerms) hfull _ 0 1 hmatch c.1 (by omega)
+      simp only [zero_add, one_mul, dif_pos c.2, Fin.eta, beq_iff_eq] at hleaf
+      exact hleaf
     let invD : ℂ := (((1 : ℚ) / (commonDen : ℚ) : ℚ) : ℂ)
     have hinvD_nn : (0 : ℂ) ≤ invD := by
       rw [Complex.le_def]
