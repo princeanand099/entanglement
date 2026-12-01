@@ -303,6 +303,17 @@ private lemma vecCoeff_foldl_add {N : ℕ} (v : List (Fin N × ℤ)) (a : Fin N)
     rw [ih, ih (if x == a then 0 + nx else 0)]
     split_ifs <;> ring
 
+private lemma vecCoeff_cons {N : ℕ} (x : Fin N) (nx : ℤ) (rest : List (Fin N × ℤ)) (a : Fin N) :
+    vecCoeff ((x, nx) :: rest) a = (if x = a then nx else 0) + vecCoeff rest a := by
+  calc vecCoeff ((x, nx) :: rest) a
+      = rest.foldl (fun s (y, ny) => if y == a then s + ny else s)
+          (if x == a then 0 + nx else 0) := rfl
+    _ = (if x == a then 0 + nx else 0) + vecCoeff rest a := vecCoeff_foldl_add rest a _
+    _ = (if x = a then nx else 0) + vecCoeff rest a := by
+      by_cases hxa : x = a
+      · rw [if_pos (beq_iff_eq.mpr hxa), if_pos hxa, zero_add]
+      · rw [if_neg (by simp [beq_iff_eq, hxa]), if_neg hxa]
+
 private lemma intLinComb_eq_sum_vecCoeff {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (T : Fin N → Matrix ι ι ℂ) (v : List (Fin N × ℤ)) :
     intLinComb T v = ∑ a : Fin N, ((vecCoeff v a : ℤ) : ℂ) • T a := by
@@ -311,14 +322,7 @@ private lemma intLinComb_eq_sum_vecCoeff {N : ℕ} {ι : Type*} [Fintype ι] [De
   | cons p rest ih =>
     rcases p with ⟨x, nx⟩
     simp only [intLinComb, List.foldr_cons, ih]
-    have hvc : ∀ a : Fin N, vecCoeff ((x, nx) :: rest) a = (if x = a then nx else 0) + vecCoeff rest a := by
-      intro a
-      simp only [vecCoeff, List.foldl_cons]
-      rw [vecCoeff_foldl_add]
-      by_cases hxa : x = a
-      · subst hxa; simp
-      · simp [hxa, beq_iff_eq]
-    simp_rw [hvc, Int.cast_add, add_smul]
+    simp_rw [vecCoeff_cons, Int.cast_add, add_smul]
     rw [Finset.sum_add_distrib]
     congr 1
     rw [Finset.sum_eq_single x]
@@ -339,6 +343,15 @@ private lemma gramEntry_foldl_add {N : ℕ} (terms : List (ℕ × List (Fin N ×
     simp only [gramEntry, List.foldl_cons]
     rw [ih, ih (0 + (w : ℤ) * vecCoeff v a * vecCoeff v b)]
     ring
+
+private lemma gramEntry_cons {N : ℕ} (w : ℕ) (v : List (Fin N × ℤ))
+    (rest : List (ℕ × List (Fin N × ℤ))) (a b : Fin N) :
+    gramEntry ((w, v) :: rest) a b = (w : ℤ) * vecCoeff v a * vecCoeff v b + gramEntry rest a b := by
+  calc gramEntry ((w, v) :: rest) a b
+      = rest.foldl (fun s (w', v') => s + (w' : ℤ) * vecCoeff v' a * vecCoeff v' b)
+          (0 + (w : ℤ) * vecCoeff v a * vecCoeff v b) := rfl
+    _ = (0 + (w : ℤ) * vecCoeff v a * vecCoeff v b) + gramEntry rest a b := gramEntry_foldl_add rest a b _
+    _ = (w : ℤ) * vecCoeff v a * vecCoeff v b + gramEntry rest a b := by ring
 
 private lemma gramEntry_comm {N : ℕ} (terms : List (ℕ × List (Fin N × ℤ))) (a b : Fin N) :
     gramEntry terms a b = gramEntry terms b a := by
@@ -383,13 +396,7 @@ private lemma gramRowTree_spec {N : ℕ} (hN : N ≤ 128)
       obtain ⟨hfull, hget⟩ := ih r' hr'
       refine ⟨hfull, fun b hab => ?_⟩
       rw [hget b hab]
-      have hvc : vecCoeff ((x, nx) :: rest) b = (if x = b then nx else 0) + vecCoeff rest b := by
-        simp only [vecCoeff, List.foldl_cons]
-        rw [vecCoeff_foldl_add]
-        by_cases hxb : x = b
-        · subst hxb; simp
-        · simp [hxb, beq_iff_eq]
-      rw [hvc]
+      rw [vecCoeff_cons]
       have hr'_get : r'.get b.1 = r.get b.1 + c * (if x = b then nx else 0) := by
         dsimp only [r']
         by_cases hax : a.1 ≤ x.1
@@ -425,21 +432,18 @@ private lemma gramRowTree_spec {N : ℕ} (hN : N ≤ 128)
     | nil => simp [gramEntry, hrow]
     | cons t rest ih =>
       rcases t with ⟨w, v⟩
-      have hge : ∀ b : Fin N,
-          gramEntry ((w, v) :: rest) a b = (w : ℤ) * vecCoeff v a * vecCoeff v b + gramEntry rest a b := by
-        intro b; dsimp only [gramEntry]; rw [List.foldl_cons, gramEntry_foldl_add]; ring
       simp only [List.foldl_cons]
       by_cases hva : (vecCoeff v a == 0) = true
       · rw [if_pos hva]
         have hva0 : vecCoeff v a = 0 := beq_iff_eq.mp hva
         obtain ⟨hfull, hget⟩ := ih row hrow
         refine ⟨hfull, fun b hab => ?_⟩
-        rw [hget b hab, hge b, hva0]; ring
+        rw [hget b hab, gramEntry_cons, hva0]; ring
       · rw [if_neg hva]
         obtain ⟨hr', hget'⟩ := hv_step v row ((w : ℤ) * vecCoeff v a) hrow
         obtain ⟨hfull, hget⟩ := ih _ hr'
         refine ⟨hfull, fun b hab => ?_⟩
-        rw [hget b hab, hget' b hab, hge b]; ring
+        rw [hget b hab, hget' b hab, gramEntry_cons]; ring
   obtain ⟨hfull, hget⟩ := hfold scaledTerms (IntTree.zero 7) (IntTree.zero_full 7)
   refine ⟨hfull, fun b hab => ?_⟩
   dsimp only [gramRowTree]
@@ -713,11 +717,8 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
     | nil => simp [gramEntry]
     | cons t rest ih =>
       rcases t with ⟨w, v⟩
-      have hge : ∀ a b : Fin N,
-          gramEntry ((w, v) :: rest) a b = (w : ℤ) * vecCoeff v a * vecCoeff v b + gramEntry rest a b := by
-        intro a b; dsimp only [gramEntry]; rw [List.foldl_cons, gramEntry_foldl_add]; ring
       simp only [List.foldr_cons]
-      simp_rw [hge, Int.cast_add, add_smul, Finset.sum_add_distrib, ih]
+      simp_rw [gramEntry_cons, Int.cast_add, add_smul, Finset.sum_add_distrib, ih]
       congr 1
       rw [intLinComb_eq_sum_vecCoeff T v, Matrix.conjTranspose_sum, Finset.sum_mul, Finset.smul_sum]
       refine Finset.sum_congr rfl fun a _ => ?_
