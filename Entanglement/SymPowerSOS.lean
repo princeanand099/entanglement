@@ -1015,7 +1015,7 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
           (((gramSOSTree adj mulTable scaledTerms).get c.1 : ℤ) : ℂ) := by simp [Complex.star_def]
       rw [hstarZ]
     simp_rw [hterm]
-    let e : Fin N ≃ Fin N := Function.Involutive.toPerm adj hadj_inv
+    let e : Fin N ≃ Fin N := ⟨adj, adj, hadj_inv, hadj_inv⟩
     exact Fintype.sum_equiv e _ _ (fun c => by simp [e, hadj_inv c])
   have hH_add : H + Hᴴ = ((intScale : ℚ) : ℂ) •
       ∑ c : Fin N, (((gramSOSTree adj mulTable scaledTerms).get c.1 +
@@ -1133,7 +1133,7 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
         _ = _ := by simp_rw [Finset.sum_add_distrib]
     change ((∑ a : Fin N, ∑ b : Fin N, if a.1 = b.1 then F a b else 0) +
          ∑ a : Fin N, ∑ b : Fin N, if a.1 < b.1 then F a b else 0) +
-        ∑ a : Fin N, ∑ b : Fin N, if a.1 < b.1 then F b a else 0 = ∑ a : Fin N, ∑ b : Fin N, F a b
+        (∑ a : Fin N, ∑ b : Fin N, if a.1 < b.1 then F b a else 0) = ∑ a : Fin N, ∑ b : Fin N, F a b
     rw [hR]
     congr 1
     rw [Finset.sum_comm]
