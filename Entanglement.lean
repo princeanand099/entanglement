@@ -1,7 +1,5 @@
 import Entanglement.SymPowerNat
 import Entanglement.SymPowerSOS
 import Entanglement.LowDimK2Core
-import Entanglement.LowDimK2Base
-import Entanglement.LowDimK2D6
 import Entanglement.LowDimK3Core
 import Entanglement.LowDimK3Plus
