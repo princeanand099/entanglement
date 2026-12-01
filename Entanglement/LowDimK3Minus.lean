@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
 import Entanglement.LowDimK3Core
+import Entanglement.SymPowerAff
 import Entanglement.SymPowerSOS
 
 open scoped BigOperators
@@ -71,8 +72,10 @@ lemma haff_check_d5 :
     ∀ c : Fin 92,
       ∑ a : Fin 92, coeffMinus_d5 a *
         ((mulTable3 a ⟨24, by omega⟩).foldr
-          (fun (p : Fin 92 × ℤ) (acc : ℚ) => if p.1 = c then (p.2 : ℚ) + acc else acc) 0) = 0 := by
-  decide
+          (fun (p : Fin 92 × ℤ) (acc : ℚ) => if p.1 = c then (p.2 : ℚ) + acc else acc) 0) = 0 :=
+  haff_of_checkAffInt mulTable3 ⟨24, by omega⟩ 46305000000 (by omega)
+    coeffMinus_d5_nd (by decide +kernel) coeffMinus_d5_nd_pos coeffMinus_d5 (fun _ => rfl)
+    (by decide +kernel)
 
 
 end LowDimK3

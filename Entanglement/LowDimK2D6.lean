@@ -4,6 +4,7 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
 import Entanglement.LowDimK2Base
+import Entanglement.SymPowerAff
 
 open scoped Matrix BigOperators ComplexOrder
 
@@ -139,8 +140,10 @@ private lemma haff_check_d6 :
     ∀ c : Fin 58,
       ∑ a : Fin 58, coeffMinus_d6 a *
         ((mulTable2 6 a ⟨24, by omega⟩).foldr
-          (fun (p : Fin 58 × ℤ) (acc : ℚ) => if p.1 = c then (p.2 : ℚ) + acc else acc) 0) = 0 := by
-  decide
+          (fun (p : Fin 58 × ℤ) (acc : ℚ) => if p.1 = c then (p.2 : ℚ) + acc else acc) 0) = 0 :=
+  haff_of_checkAffInt (mulTable2 6) ⟨24, by omega⟩ 176400000 (by omega)
+    coeffMinus_d6_nd (by decide +kernel) coeffMinus_d6_nd_pos coeffMinus_d6 (fun _ => rfl)
+    (by decide +kernel)
 
 theorem proposition_6_1_d6 :
     ∀ (n : ℕ), 1 ≤ n →
