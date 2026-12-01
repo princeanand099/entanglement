@@ -212,7 +212,10 @@ private def IntTree.get : IntTree → ℕ → ℤ
   | .node l r, idx => if idx % 2 == 0 then l.get (idx / 2) else r.get (idx / 2)
 
 private def IntTree.addAt : IntTree → ℕ → ℤ → IntTree
-  | .leaf v, _, x => .leaf (v + x)
+  | .leaf v, _, x =>
+    match v + x with
+    | .ofNat n => .leaf (.ofNat n)
+    | .negSucc n => .leaf (.negSucc n)
   | .node l r, idx, x =>
     if idx % 2 == 0 then .node (l.addAt (idx / 2) x) r
     else .node l (r.addAt (idx / 2) x)
@@ -249,7 +252,10 @@ private lemma IntTree.get_zero (d idx : ℕ) : (IntTree.zero d).get idx = 0 := b
 private lemma IntTree.addAt_full (d : ℕ) (t : IntTree) (idx : ℕ) (x : ℤ) (ht : t.Full d) :
     (t.addAt idx x).Full d := by
   induction d generalizing t idx with
-  | zero => cases t <;> simp_all [IntTree.Full, IntTree.addAt]
+  | zero =>
+    cases t with
+    | leaf v => simp only [IntTree.addAt]; cases v + x <;> trivial
+    | node _ _ => exact absurd ht id
   | succ d ih =>
     cases t with
     | leaf _ => exact absurd ht id
@@ -267,7 +273,8 @@ private lemma IntTree.get_addAt (d : ℕ) (t : IntTree) (idx k : ℕ) (x : ℤ)
     cases t with
     | leaf v =>
       have hki : k = idx := by omega
-      simp [IntTree.addAt, IntTree.get, hki]
+      simp only [IntTree.addAt, IntTree.get, hki, ↓reduceIte]
+      cases hvx : v + x <;> rfl
     | node _ _ => exact absurd ht id
   | succ d ih =>
     cases t with
@@ -332,7 +339,8 @@ private lemma IntTree.allLeaves_eq_true (d : ℕ) (t : IntTree) (ht : t.Full d)
         rw [hidx]
         exact ih l ht.1 base (2 * stride) h.1 (k / 2) hk2
       · rw [if_neg hev]
-        have hk_eq : k = 2 * (k / 2) + 1 := by simp only [beq_eq_false_iff_ne] at hev; omega
+        have hne : k % 2 ≠ 0 := fun h => hev (beq_iff_eq.mpr h)
+        have hk_eq : k = 2 * (k / 2) + 1 := by omega
         have hidx : base + stride * k = base + stride + 2 * stride * (k / 2) := by
           conv_lhs => rw [hk_eq]
           ring
@@ -389,8 +397,8 @@ private lemma IntTree.foldLeaves_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decid
                 show (2 * k.1 + 1) / 2 = k.1 by omega, Fin.eta]
           right_inv := fun m => by
             by_cases hm : m.1 % 2 = 0
-            · simp only [hm, ↓reduceIte, Sum.elim_inl]; apply Fin.ext; omega
-            · simp only [hm, ↓reduceIte, Sum.elim_inr]; apply Fin.ext; omega }
+            · simp only [hm, ↓reduceIte, Sum.elim_inl]; apply Fin.ext; dsimp only; omega
+            · simp only [hm, ↓reduceIte, Sum.elim_inr]; apply Fin.ext; dsimp only; omega }
       symm
       rw [← Fintype.sum_equiv e _ _ (fun _ => rfl), Fintype.sum_sum_type]
       congr 1
@@ -400,7 +408,7 @@ private lemma IntTree.foldLeaves_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decid
         have hidx : base + stride * (2 * k.1) = base + 2 * stride * k.1 := by ring
         simp only [e, Equiv.coe_fn_mk, Sum.elim_inl, IntTree.get, hev, ↓reduceIte, hdiv, hidx]
       · refine Finset.sum_congr rfl fun k _ => ?_
-        have hodd : ((2 * k.1 + 1) % 2 == 0) = false := by simp [beq_eq_false_iff_ne]; omega
+        have hodd : ((2 * k.1 + 1) % 2 == 0) = false := by simp [beq_eq_false_iff_ne]
         have hdiv : (2 * k.1 + 1) / 2 = k.1 := by omega
         have hidx : base + stride * (2 * k.1 + 1) = base + stride + 2 * stride * k.1 := by ring
         simp only [e, Equiv.coe_fn_mk, Sum.elim_inr, IntTree.get, hodd, Bool.false_eq_true,
@@ -754,11 +762,9 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
           simp only [g, dif_pos hb, if_pos hab]
           exact hs
         · rw [if_neg hab]
-          simp only [g, dif_pos hb, if_neg hab, add_zero]
-          exact ⟨ht', rfl⟩
+          exact ⟨ht', by simp only [g, dif_pos hb, if_neg hab, add_zero]⟩
       · rw [dif_neg hb]
-        simp only [g, dif_neg hb, add_zero]
-        exact ⟨ht', rfl⟩
+        exact ⟨ht', by simp only [g, dif_neg hb, add_zero]⟩
     obtain ⟨hfull, hsum⟩ := IntTree.foldLeaves_spec T 7 (gramRowTree scaledTerms a) hrow_spec.1
       _ g hleaf_step 0 1 t ht
     refine ⟨hfull, ?_⟩
@@ -771,7 +777,7 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
       rw [← Finset.sum_filter_of_ne (p := fun k : Fin (2 ^ 7) => k.1 < N)]
       · refine Finset.sum_bij (fun (k : Fin (2 ^ 7)) hk => (⟨k.1, (Finset.mem_filter.mp hk).2⟩ : Fin N))
           (fun _ _ => Finset.mem_univ _)
-          (fun k1 _ k2 _ h => Fin.ext (congr_arg Fin.val h))
+          (fun k1 _ k2 _ h => Fin.ext (congr_arg (Fin.val (n := N)) h))
           (fun b _ => ⟨⟨b.1, by omega⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, b.2⟩, Fin.ext rfl⟩)
           (fun _ _ => rfl)
       · intro k _ hne
