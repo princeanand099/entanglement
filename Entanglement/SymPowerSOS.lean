@@ -223,12 +223,8 @@ private def intTermPoly {N : ℕ} (adj : Fin N → Fin N)
       (mulTable aa b).foldl (fun (p, n, bnd) (c, mc) =>
         let val := prod * mc
         let sh := 2 ^ (256 * c.1)
-        if 0 ≤ val then
-          let u := val.toNat
-          (p + u * sh, n, bnd + u)
-        else
-          let u := (-val).toNat
-          (p, n + u * sh, bnd + u)) acc2) acc1) (0, 0, 0)
+        if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
+        else (p, n + (-val).toNat * sh, bnd + (-val).toNat)) acc2) acc1) (0, 0, 0)
 
 /-- Reference list accumulator for a single integer SOS vector `v`. -/
 private def intTermVecSlow {N : ℕ} (adj : Fin N → Fin N)
@@ -381,13 +377,11 @@ private lemma nat_poly_lt_pow {N : ℕ} (B : ℕ) (hB : 0 < B) (f : Fin N → �
           Fin.ext_iff, jk]; omega
       have hnotmem : jk ∉ Finset.univ.filter (fun j : Fin N => j.1 < k) := by simp [jk]
       rw [hsplit, Finset.sum_insert hnotmem]
-      obtain ⟨B', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hB)
-      have hfk : f jk ≤ B' := by have := hf jk; omega
-      have h1 : f jk * (B' + 1) ^ k ≤ B' * (B' + 1) ^ k := Nat.mul_le_mul_right _ hfk
-      have h2 : B' * (B' + 1) ^ k + (B' + 1) ^ k = (B' + 1) ^ (k + 1) := by ring
-      calc f jk * (B' + 1) ^ k + ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < k), f j * (B' + 1) ^ j.1
-          < B' * (B' + 1) ^ k + (B' + 1) ^ k := by omega
-        _ = (B' + 1) ^ (k + 1) := h2
+      calc f jk * B ^ k + ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < k), f j * B ^ j.1
+          < f jk * B ^ k + B ^ k := Nat.add_lt_add_left ih _
+        _ = (f jk + 1) * B ^ k := by ring
+        _ ≤ B * B ^ k := Nat.mul_le_mul_right _ (hf jk)
+        _ = B ^ (k + 1) := by rw [pow_succ']
     · have hsame : Finset.univ.filter (fun j : Fin N => j.1 < k + 1) =
           Finset.univ.filter (fun j : Fin N => j.1 < k) := by
         ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and]; have := j.2; omega
@@ -456,6 +450,7 @@ private lemma intTermVec_eq_slow {N : ℕ} (adj : Fin N → Fin N)
           refine Finset.sum_congr rfl fun c _ => by split_ifs <;> ring
         rw [hsum, Finset.sum_ite_eq']; simp
       · intro c
+        dsimp only
         have ⟨h1, h2⟩ := hbnd c
         split_ifs <;> omega
       · intro c
@@ -475,6 +470,7 @@ private lemma intTermVec_eq_slow {N : ℕ} (adj : Fin N → Fin N)
           refine Finset.sum_congr rfl fun c _ => by split_ifs <;> ring
         rw [hsum, Finset.sum_ite_eq']; simp
       · intro c
+        dsimp only
         have ⟨h1, h2⟩ := hbnd c
         split_ifs <;> omega
       · intro c
@@ -543,7 +539,9 @@ private lemma intTermVec_eq_slow {N : ℕ} (adj : Fin N → Fin N)
     refine ⟨List.length_replicate, fun _ => 0, fun _ => 0, by simp, by simp, fun _ => ⟨le_rfl, le_rfl⟩, ?_⟩
     intro c
     simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, c.2]
-  have hfinal := hfold_a (0, 0, 0) (List.replicate N 0) v hinit
+  have hfinal : PInv (intTermPoly adj mulTable v).1 (intTermPoly adj mulTable v).2.1
+      (intTermPoly adj mulTable v).2.2 (intTermVecSlow adj mulTable v) :=
+    hfold_a (0, 0, 0) (List.replicate N 0) v hinit
   rcases hfinal with ⟨hlen, pf, nf, hp, hn, hbnd, hdiff⟩
   unfold intTermVec
   dsimp only
