@@ -210,8 +210,28 @@ lemma listAddAt_getD (l : List ℤ) (idx k : ℕ) (val : ℤ) (hk : k < l.length
   · have h' : k ≠ idx := Ne.symm h
     rw [if_neg h, if_neg h', add_zero]
 
-/-- Accumulate a single integer SOS vector `v` into a length-`N` integer list. -/
-def intTermVec {N : ℕ} (adj : Fin N → Fin N)
+/-- Base `2^256` for O(1) GMP polynomial accumulation in `intTermVec`. -/
+private def sosPolyBase : ℕ := 2 ^ 256
+
+private def intTermPoly {N : ℕ} (adj : Fin N → Fin N)
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (v : List (Fin N × ℤ)) : ℕ × ℕ × ℕ :=
+  v.foldl (fun acc1 (a, na) =>
+    let aa := adj a
+    v.foldl (fun acc2 (b, nb) =>
+      let prod := na * nb
+      (mulTable aa b).foldl (fun (p, n, bnd) (c, mc) =>
+        let val := prod * mc
+        let sh := 2 ^ (256 * c.1)
+        if 0 ≤ val then
+          let u := val.toNat
+          (p + u * sh, n, bnd + u)
+        else
+          let u := (-val).toNat
+          (p, n + u * sh, bnd + u)) acc2) acc1) (0, 0, 0)
+
+/-- Reference list accumulator for a single integer SOS vector `v`. -/
+private def intTermVecSlow {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (v : List (Fin N × ℤ)) : List ℤ :=
   v.foldl (fun acc1 (a, na) =>
@@ -219,6 +239,19 @@ def intTermVec {N : ℕ} (adj : Fin N → Fin N)
       let prod := na * nb
       (mulTable (adj a) b).foldl (fun acc3 (c, mc) =>
         listAddAt acc3 c.1 (prod * mc)) acc2) acc1) (List.replicate N 0)
+
+/-- Accumulate a single integer SOS vector `v` into a length-`N` integer list
+using O(1) GMP base-`2^256` polynomial arithmetic (falling back to `intTermVecSlow` if needed). -/
+def intTermVec {N : ℕ} (adj : Fin N → Fin N)
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (v : List (Fin N × ℤ)) : List ℤ :=
+  let res := intTermPoly adj mulTable v
+  if res.2.2 < sosPolyBase then
+    (List.range N).map fun i =>
+      (((res.1 / 2 ^ (256 * i)) % sosPolyBase : ℕ) : ℤ) -
+      (((res.2.1 / 2 ^ (256 * i)) % sosPolyBase : ℕ) : ℤ)
+  else
+    intTermVecSlow adj mulTable v
 
 /-- Rational SOS coefficient at basis index `c` computed via pure-integer inner accumulation. -/
 def intSOSCoeff {N : ℕ} (adj : Fin N → Fin N) (intScale : ℚ)
@@ -234,16 +267,16 @@ def intLinComb {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (T : Fin N → Matrix ι ι ℂ) (v : List (Fin N × ℤ)) : Matrix ι ι ℂ :=
   v.foldr (fun (a, na) acc => ((na : ℤ) : ℂ) • T a + acc) 0
 
-private lemma intTermVec_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
+private lemma intTermVecSlow_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (intScale : ℚ)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (hadj : ∀ a : Fin N, (T a)ᴴ = T (adj a))
     (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
     (v : List (Fin N × ℤ)) :
-    (intTermVec adj mulTable v).length = N ∧
+    (intTermVecSlow adj mulTable v).length = N ∧
     (intLinComb T v)ᴴ * intLinComb T v =
       ((intScale : ℚ) : ℂ) •
-        ∑ c : Fin N, (((intTermVec adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c := by
+        ∑ c : Fin N, (((intTermVecSlow adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c := by
   -- Helper: folding `listAddAt` adds `intLinComb`
   have hfold_add : ∀ (l : List ℤ) (pairs : List (Fin N × ℤ)) (s : ℤ),
       l.length = N →
@@ -330,6 +363,222 @@ private lemma intTermVec_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq �
     simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, c.2]
   rw [hzero, smul_zero, zero_add] at hsum
   exact hsum.symm
+
+private lemma nat_poly_lt_pow {N : ℕ} (B : ℕ) (hB : 0 < B) (f : Fin N → ℕ)
+    (hf : ∀ j : Fin N, f j < B) :
+    ∀ k : ℕ, ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < k), f j * B ^ j.1 < B ^ k := by
+  intro k
+  induction k with
+  | zero =>
+    have h0 : Finset.univ.filter (fun j : Fin N => j.1 < 0) = ∅ := by ext j; simp
+    rw [h0, Finset.sum_empty, pow_zero]; omega
+  | succ k ih =>
+    by_cases hk : k < N
+    · let jk : Fin N := ⟨k, hk⟩
+      have hsplit : Finset.univ.filter (fun j : Fin N => j.1 < k + 1) =
+          insert jk (Finset.univ.filter (fun j : Fin N => j.1 < k)) := by
+        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
+          Fin.ext_iff, jk]; omega
+      have hnotmem : jk ∉ Finset.univ.filter (fun j : Fin N => j.1 < k) := by simp [jk]
+      rw [hsplit, Finset.sum_insert hnotmem]
+      obtain ⟨B', rfl⟩ := Nat.exists_eq_succ_of_ne_zero (Nat.ne_of_gt hB)
+      have hfk : f jk ≤ B' := by have := hf jk; omega
+      have h1 : f jk * (B' + 1) ^ k ≤ B' * (B' + 1) ^ k := Nat.mul_le_mul_right _ hfk
+      have h2 : B' * (B' + 1) ^ k + (B' + 1) ^ k = (B' + 1) ^ (k + 1) := by ring
+      calc f jk * (B' + 1) ^ k + ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < k), f j * (B' + 1) ^ j.1
+          < B' * (B' + 1) ^ k + (B' + 1) ^ k := by omega
+        _ = (B' + 1) ^ (k + 1) := h2
+    · have hsame : Finset.univ.filter (fun j : Fin N => j.1 < k + 1) =
+          Finset.univ.filter (fun j : Fin N => j.1 < k) := by
+        ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and]; have := j.2; omega
+      rw [hsame]
+      calc ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < k), f j * B ^ j.1
+          < B ^ k := ih
+        _ ≤ B ^ (k + 1) := Nat.pow_le_pow_right hB (Nat.le_succ k)
+
+private lemma nat_poly_digit {N : ℕ} (B : ℕ) (f : Fin N → ℕ)
+    (hf : ∀ j : Fin N, f j < B) (i : Fin N) :
+    ((∑ j : Fin N, f j * B ^ j.1) / B ^ i.1) % B = f i := by
+  have hB : 0 < B := lt_of_le_of_lt (Nat.zero_le _) (hf i)
+  have hBi : 0 < B ^ i.1 := pow_pos hB i.1
+  let lo := ∑ j ∈ Finset.univ.filter (fun j : Fin N => j.1 < i.1), f j * B ^ j.1
+  let hi := ∑ j ∈ Finset.univ.filter (fun j : Fin N => i.1 < j.1), f j * B ^ j.1
+  have hsum_eq : ∑ j : Fin N, f j * B ^ j.1 = lo + f i * B ^ i.1 + hi := by
+    rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun j : Fin N => j.1 < i.1)]
+    have hnot : Finset.univ.filter (fun j : Fin N => ¬ j.1 < i.1) =
+        insert i (Finset.univ.filter (fun j : Fin N => i.1 < j.1)) := by
+      ext j; simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
+        Fin.ext_iff]; omega
+    have hni : i ∉ Finset.univ.filter (fun j : Fin N => i.1 < j.1) := by simp
+    rw [hnot, Finset.sum_insert hni]; ring
+  have hlo : lo < B ^ i.1 := nat_poly_lt_pow B hB f hf i.1
+  have hdvd : B ^ (i.1 + 1) ∣ hi := by
+    apply Finset.dvd_sum
+    intro j hj
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hj
+    exact dvd_mul_of_dvd_right (pow_dvd_pow B hj) _
+  rcases hdvd with ⟨q, hq⟩
+  have hdecomp : ∑ j : Fin N, f j * B ^ j.1 = lo + (f i + B * q) * B ^ i.1 := by
+    rw [hsum_eq, hq, pow_succ']; ring
+  rw [hdecomp, Nat.add_mul_div_right _ _ hBi, Nat.div_eq_of_lt hlo, zero_add,
+    Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (hf i)]
+
+private lemma intTermVec_eq_slow {N : ℕ} (adj : Fin N → Fin N)
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (v : List (Fin N × ℤ)) :
+    (intTermVec adj mulTable v).length = N ∧
+    ∀ c : Fin N, (intTermVec adj mulTable v).getD c.1 0 = (intTermVecSlow adj mulTable v).getD c.1 0 := by
+  let PInv (p n bnd : ℕ) (l : List ℤ) : Prop :=
+    l.length = N ∧
+    ∃ (pf nf : Fin N → ℕ),
+      p = ∑ c : Fin N, pf c * sosPolyBase ^ c.1 ∧
+      n = ∑ c : Fin N, nf c * sosPolyBase ^ c.1 ∧
+      (∀ c : Fin N, pf c ≤ bnd ∧ nf c ≤ bnd) ∧
+      (∀ c : Fin N, (pf c : ℤ) - (nf c : ℤ) = l.getD c.1 0)
+  have hstep_pair : ∀ (p n bnd : ℕ) (l : List ℤ) (c0 : Fin N) (val : ℤ),
+      PInv p n bnd l →
+      let sh := 2 ^ (256 * c0.1)
+      let st' := if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
+                 else (p, n + (-val).toNat * sh, bnd + (-val).toNat)
+      PInv st'.1 st'.2.1 st'.2.2 (listAddAt l c0.1 val) := by
+    intro p n bnd l c0 val ⟨hlen, pf, nf, hp, hn, hbnd, hdiff⟩
+    have hsh : 2 ^ (256 * c0.1) = sosPolyBase ^ c0.1 := by
+      simp only [sosPolyBase, ← pow_mul]
+    dsimp only
+    split_ifs with hval
+    · refine ⟨by rw [listAddAt_length, hlen],
+        fun c => pf c + if c = c0 then val.toNat else 0, nf, ?_, hn, ?_, ?_⟩
+      · rw [hp, hsh]
+        have hsum : ∑ c : Fin N, (pf c + if c = c0 then val.toNat else 0) * sosPolyBase ^ c.1 =
+            (∑ c : Fin N, pf c * sosPolyBase ^ c.1) +
+            ∑ c : Fin N, (if c = c0 then val.toNat * sosPolyBase ^ c.1 else 0) := by
+          rw [← Finset.sum_add_distrib]
+          refine Finset.sum_congr rfl fun c _ => by split_ifs <;> ring
+        rw [hsum, Finset.sum_ite_eq']; simp
+      · intro c
+        have ⟨h1, h2⟩ := hbnd c
+        split_ifs <;> omega
+      · intro c
+        rw [listAddAt_getD l c0.1 c.1 val (by rw [hlen]; exact c.2), ← hdiff c]
+        by_cases hc : c = c0
+        · subst hc; simp only [↓reduceIte, Nat.cast_add, Int.toNat_of_nonneg hval]; ring
+        · have hne : c.1 ≠ c0.1 := fun h => hc (Fin.ext h)
+          simp [hc, hne]
+    · have hneg : 0 ≤ -val := by omega
+      refine ⟨by rw [listAddAt_length, hlen],
+        pf, fun c => nf c + if c = c0 then (-val).toNat else 0, hp, ?_, ?_, ?_⟩
+      · rw [hn, hsh]
+        have hsum : ∑ c : Fin N, (nf c + if c = c0 then (-val).toNat else 0) * sosPolyBase ^ c.1 =
+            (∑ c : Fin N, nf c * sosPolyBase ^ c.1) +
+            ∑ c : Fin N, (if c = c0 then (-val).toNat * sosPolyBase ^ c.1 else 0) := by
+          rw [← Finset.sum_add_distrib]
+          refine Finset.sum_congr rfl fun c _ => by split_ifs <;> ring
+        rw [hsum, Finset.sum_ite_eq']; simp
+      · intro c
+        have ⟨h1, h2⟩ := hbnd c
+        split_ifs <;> omega
+      · intro c
+        rw [listAddAt_getD l c0.1 c.1 val (by rw [hlen]; exact c.2), ← hdiff c]
+        by_cases hc : c = c0
+        · subst hc; simp only [↓reduceIte, Nat.cast_add, Int.toNat_of_nonneg hneg]; ring
+        · have hne : c.1 ≠ c0.1 := fun h => hc (Fin.ext h)
+          simp [hc, hne]
+  have hfold_pairs : ∀ (st : ℕ × ℕ × ℕ) (l : List ℤ) (pairs : List (Fin N × ℤ)) (prod : ℤ),
+      PInv st.1 st.2.1 st.2.2 l →
+      let st' := pairs.foldl (fun (p, n, bnd) (c, mc) =>
+        let val := prod * mc
+        let sh := 2 ^ (256 * c.1)
+        if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
+        else (p, n + (-val).toNat * sh, bnd + (-val).toNat)) st
+      let l' := pairs.foldl (fun acc (c, mc) => listAddAt acc c.1 (prod * mc)) l
+      PInv st'.1 st'.2.1 st'.2.2 l' := by
+    intro st l pairs prod hinv
+    induction pairs generalizing st l with
+    | nil => exact hinv
+    | cons x rest ih =>
+      rcases x with ⟨c0, mc⟩
+      exact ih _ _ (hstep_pair st.1 st.2.1 st.2.2 l c0 (prod * mc) hinv)
+  have hfold_b : ∀ (st : ℕ × ℕ × ℕ) (l : List ℤ) (a : Fin N) (na : ℤ) (vs : List (Fin N × ℤ)),
+      PInv st.1 st.2.1 st.2.2 l →
+      let st' := vs.foldl (fun acc2 (b, nb) =>
+        let prod := na * nb
+        (mulTable (adj a) b).foldl (fun (p, n, bnd) (c, mc) =>
+          let val := prod * mc
+          let sh := 2 ^ (256 * c.1)
+          if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
+          else (p, n + (-val).toNat * sh, bnd + (-val).toNat)) acc2) st
+      let l' := vs.foldl (fun acc2 (b, nb) =>
+        let prod := na * nb
+        (mulTable (adj a) b).foldl (fun acc3 (c, mc) => listAddAt acc3 c.1 (prod * mc)) acc2) l
+      PInv st'.1 st'.2.1 st'.2.2 l' := by
+    intro st l a na vs hinv
+    induction vs generalizing st l with
+    | nil => exact hinv
+    | cons x rest ih =>
+      rcases x with ⟨b, nb⟩
+      exact ih _ _ (hfold_pairs st l (mulTable (adj a) b) (na * nb) hinv)
+  have hfold_a : ∀ (st : ℕ × ℕ × ℕ) (l : List ℤ) (us : List (Fin N × ℤ)),
+      PInv st.1 st.2.1 st.2.2 l →
+      let st' := us.foldl (fun acc1 (a, na) =>
+        let aa := adj a
+        v.foldl (fun acc2 (b, nb) =>
+          let prod := na * nb
+          (mulTable aa b).foldl (fun (p, n, bnd) (c, mc) =>
+            let val := prod * mc
+            let sh := 2 ^ (256 * c.1)
+            if 0 ≤ val then (p + val.toNat * sh, n, bnd + val.toNat)
+            else (p, n + (-val).toNat * sh, bnd + (-val).toNat)) acc2) acc1) st
+      let l' := us.foldl (fun acc1 (a, na) =>
+        v.foldl (fun acc2 (b, nb) =>
+          let prod := na * nb
+          (mulTable (adj a) b).foldl (fun acc3 (c, mc) => listAddAt acc3 c.1 (prod * mc)) acc2) acc1) l
+      PInv st'.1 st'.2.1 st'.2.2 l' := by
+    intro st l us hinv
+    induction us generalizing st l with
+    | nil => exact hinv
+    | cons x rest ih =>
+      rcases x with ⟨a, na⟩
+      exact ih _ _ (hfold_b st l a na v hinv)
+  have hinit : PInv 0 0 0 (List.replicate N 0) := by
+    refine ⟨List.length_replicate, fun _ => 0, fun _ => 0, by simp, by simp, fun _ => ⟨le_rfl, le_rfl⟩, ?_⟩
+    intro c
+    simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, c.2]
+  have hfinal := hfold_a (0, 0, 0) (List.replicate N 0) v hinit
+  rcases hfinal with ⟨hlen, pf, nf, hp, hn, hbnd, hdiff⟩
+  unfold intTermVec
+  dsimp only
+  split_ifs with hlt
+  · refine ⟨by simp, ?_⟩
+    intro c
+    have hpf : ∀ j : Fin N, pf j < sosPolyBase := fun j => lt_of_le_of_lt (hbnd j).1 hlt
+    have hnf : ∀ j : Fin N, nf j < sosPolyBase := fun j => lt_of_le_of_lt (hbnd j).2 hlt
+    have hsh : 2 ^ (256 * c.1) = sosPolyBase ^ c.1 := by simp only [sosPolyBase, ← pow_mul]
+    have hget : ((List.range N).map fun i =>
+        ((( (intTermPoly adj mulTable v).1 / 2 ^ (256 * i)) % sosPolyBase : ℕ) : ℤ) -
+        ((( (intTermPoly adj mulTable v).2.1 / 2 ^ (256 * i)) % sosPolyBase : ℕ) : ℤ)).getD c.1 0 =
+        ((((intTermPoly adj mulTable v).1 / 2 ^ (256 * c.1)) % sosPolyBase : ℕ) : ℤ) -
+        ((((intTermPoly adj mulTable v).2.1 / 2 ^ (256 * c.1)) % sosPolyBase : ℕ) : ℤ) := by
+      simp [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_range c.2]
+    rw [hget, hsh, hp, hn, nat_poly_digit sosPolyBase pf hpf c, nat_poly_digit sosPolyBase nf hnf c]
+    exact hdiff c
+  · exact ⟨hlen, fun _ => rfl⟩
+
+private lemma intTermVec_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (intScale : ℚ)
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (hadj : ∀ a : Fin N, (T a)ᴴ = T (adj a))
+    (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
+    (v : List (Fin N × ℤ)) :
+    (intTermVec adj mulTable v).length = N ∧
+    (intLinComb T v)ᴴ * intLinComb T v =
+      ((intScale : ℚ) : ℂ) •
+        ∑ c : Fin N, (((intTermVec adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c := by
+  obtain ⟨hlen, heq⟩ := intTermVec_eq_slow adj mulTable v
+  obtain ⟨_, hspec⟩ := intTermVecSlow_spec T adj intScale mulTable hadj hmul v
+  refine ⟨hlen, ?_⟩
+  rw [hspec]
+  congr 1
+  refine Finset.sum_congr rfl fun c _ => by rw [heq c]
 
 /-- **Fast Integer-Factored Rational SOS Positivity Theorem**:
 If every SOS term has nonnegative weight `w ≥ 0` and `intSOSCoeff` matches `target`,
