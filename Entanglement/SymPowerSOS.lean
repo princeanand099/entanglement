@@ -425,21 +425,24 @@ private lemma gramRowTree_spec {N : ℕ} (hN : N ≤ 128)
     | nil => simp [gramEntry, hrow]
     | cons t rest ih =>
       rcases t with ⟨w, v⟩
-      simp only [List.foldl_cons, gramEntry]
-      rw [gramEntry_foldl_add]
+      have hge : ∀ b : Fin N,
+          gramEntry ((w, v) :: rest) a b = (w : ℤ) * vecCoeff v a * vecCoeff v b + gramEntry rest a b := by
+        intro b; dsimp only [gramEntry]; rw [List.foldl_cons, gramEntry_foldl_add]; ring
+      simp only [List.foldl_cons]
       by_cases hva : (vecCoeff v a == 0) = true
       · rw [if_pos hva]
         have hva0 : vecCoeff v a = 0 := beq_iff_eq.mp hva
         obtain ⟨hfull, hget⟩ := ih row hrow
         refine ⟨hfull, fun b hab => ?_⟩
-        rw [hget b hab, hva0]; ring
+        rw [hget b hab, hge b, hva0]; ring
       · rw [if_neg hva]
         obtain ⟨hr', hget'⟩ := hv_step v row ((w : ℤ) * vecCoeff v a) hrow
         obtain ⟨hfull, hget⟩ := ih _ hr'
         refine ⟨hfull, fun b hab => ?_⟩
-        rw [hget b hab, hget' b hab]; ring
+        rw [hget b hab, hget' b hab, hge b]; ring
   obtain ⟨hfull, hget⟩ := hfold scaledTerms (IntTree.zero 7) (IntTree.zero_full 7)
   refine ⟨hfull, fun b hab => ?_⟩
+  dsimp only [gramRowTree]
   rw [hget b hab, IntTree.get_zero, zero_add]
 
 private def gramSOSTree {N : ℕ} (adj : Fin N → Fin N)
@@ -532,14 +535,15 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
     | nil => simp [intLinComb, ht]
     | cons p rest ih =>
       rcases p with ⟨c0, mc⟩
-      simp only [List.foldl_cons, intLinComb, List.foldr_cons, Matrix.conjTranspose_add,
-        Matrix.conjTranspose_smul, hadj c0]
+      simp only [List.foldl_cons]
       obtain ⟨ht1, h1⟩ := hadd_one t c0 (s * mc) ht
       obtain ⟨ht2, h2⟩ := hadd_one (t.addAt c0.1 (s * mc)) (adj c0) (s * mc) ht1
       obtain ⟨hfull, h3⟩ := ih _ ht2
       refine ⟨hfull, ?_⟩
+      have hlin : intLinComb T ((c0, mc) :: rest) = ((mc : ℤ) : ℂ) • T c0 + intLinComb T rest := rfl
       have hstar : star ((mc : ℤ) : ℂ) = ((mc : ℤ) : ℂ) := by simp [Complex.star_def]
-      rw [h3, h2, h1, hstar, smul_add, smul_add, smul_add, smul_smul, Int.cast_mul]
+      rw [h3, h2, h1, hlin, Matrix.conjTranspose_add, Matrix.conjTranspose_smul, hadj c0, hstar]
+      simp only [smul_add, smul_smul, Int.cast_mul]
       abel
   have hstep_b : ∀ (a : Fin N) (t : IntTree) (b : Fin N),
       t.Full 7 →
@@ -701,18 +705,18 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
     rw [hR]
     congr 1
     rw [Finset.sum_comm]
-  have hgram_eq : ∑ a : Fin N, ∑ b : Fin N, ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b) =
-      scaledTerms.foldr (fun (w, v) acc => ((w : ℕ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + acc) 0 := by
-    induction scaledTerms with
+  have hgram_eq : ∀ terms : List (ℕ × List (Fin N × ℤ)),
+      ∑ a : Fin N, ∑ b : Fin N, ((gramEntry terms a b : ℤ) : ℂ) • (T (adj a) * T b) =
+      terms.foldr (fun (w, v) acc => ((w : ℕ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + acc) 0 := by
+    intro terms
+    induction terms with
     | nil => simp [gramEntry]
     | cons t rest ih =>
       rcases t with ⟨w, v⟩
-      simp only [List.foldr_cons, gramEntry, List.foldl_cons]
       have hge : ∀ a b : Fin N,
-          rest.foldl (fun s (w', v') => s + (w' : ℤ) * vecCoeff v' a * vecCoeff v' b)
-            (0 + (w : ℤ) * vecCoeff v a * vecCoeff v b) =
-          (w : ℤ) * vecCoeff v a * vecCoeff v b + gramEntry rest a b := by
-        intro a b; rw [gramEntry_foldl_add]; ring
+          gramEntry ((w, v) :: rest) a b = (w : ℤ) * vecCoeff v a * vecCoeff v b + gramEntry rest a b := by
+        intro a b; dsimp only [gramEntry]; rw [List.foldl_cons, gramEntry_foldl_add]; ring
+      simp only [List.foldr_cons]
       simp_rw [hge, Int.cast_add, add_smul, Finset.sum_add_distrib, ih]
       congr 1
       rw [intLinComb_eq_sum_vecCoeff T v, Matrix.conjTranspose_sum, Finset.sum_mul, Finset.smul_sum]
@@ -723,15 +727,17 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
       congr 1
       have hstar : star ((vecCoeff v a : ℤ) : ℂ) = ((vecCoeff v a : ℤ) : ℂ) := by simp [Complex.star_def]
       rw [hstar]; push_cast; ring
-  have hpsd : (scaledTerms.foldr (fun (w, v) acc => ((w : ℕ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + acc) 0).PosSemidef := by
-    induction scaledTerms with
+  have hpsd : ∀ terms : List (ℕ × List (Fin N × ℤ)),
+      (terms.foldr (fun (w, v) acc => ((w : ℕ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + acc) 0).PosSemidef := by
+    intro terms
+    induction terms with
     | nil => exact Matrix.PosSemidef.zero
     | cons t rest ih =>
       rcases t with ⟨w, v⟩
       simp only [List.foldr_cons]
       have hwc : (0 : ℂ) ≤ ((w : ℕ) : ℂ) := by rw [Complex.le_def]; exact ⟨by exact_mod_cast Nat.zero_le w, by simp⟩
       exact ((Matrix.posSemidef_conjTranspose_mul_self _).smul hwc).add ih
-  exact ⟨_, hpsd, hscaled.trans hgram_eq⟩
+  exact ⟨_, hpsd scaledTerms, hscaled.trans (hgram_eq scaledTerms)⟩
 
 /-- Single-pass pure-integer SOS certificate checker using Gram-matrix collapse and O(log N)
 balanced-tree accumulation for `N ≤ 128` (zero `Rat.add`, zero `Nat.gcd`, zero big-int `Nat.pow`). -/
