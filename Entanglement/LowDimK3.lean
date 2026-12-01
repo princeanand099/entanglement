@@ -61,8 +61,8 @@ theorem proposition_6_1_d5 :
       simp only [Qmat, ← Finset.sum_add_distrib]
       refine Finset.sum_congr rfl fun c _ => by rw [← add_smul]; congr 1; push_cast; ring
     rw [hsum]
-    exact (linComb_posSemidef_of_intSOS T3 adj3 (1 / 1296) mulTable3
-      T3_adj T3_mul sosPlus_d5 coeffPlus_d5 hwPlus_d5 hmatchPlus_d5).submatrix _
+    exact (linComb_posSemidef_of_scaledIntSOS T3 adj3 (1 / 1296) 1296 (by omega) (by norm_num) mulTable3
+      T3_adj T3_mul commonDenPlus_d5 (by decide) sosPlus_d5 coeffPlus_d5 hmatchPlus_d5).submatrix _
   have hminus : (J - Q).PosSemidef := by
     rw [hJ_sub, ← Matrix.submatrix_sub]
     have hsub : (∑ c : Fin 92, (((coeffPlus_d5 c + coeffMinus_d5 c) / 2 : ℚ) : ℂ) • T3 c) - Qmat =
@@ -70,8 +70,8 @@ theorem proposition_6_1_d5 :
       simp only [Qmat, ← Finset.sum_sub_distrib]
       refine Finset.sum_congr rfl fun c _ => by rw [← sub_smul]; congr 1; push_cast; ring
     rw [hsub]
-    exact (linComb_posSemidef_of_intSOS T3 adj3 (1 / 1296) mulTable3
-      T3_adj T3_mul sosMinus_d5 coeffMinus_d5 hwMinus_d5 hmatchMinus_d5).submatrix _
+    exact (linComb_posSemidef_of_scaledIntSOS T3 adj3 (1 / 1296) 1296 (by omega) (by norm_num) mulTable3
+      T3_adj T3_mul commonDenMinus_d5 (by decide) sosMinus_d5 coeffMinus_d5 hmatchMinus_d5).submatrix _
   have hpt : (partialTransposeIn Q).PosSemidef := by
     apply partialTransposeIn_posSemidef_of_conj
     have hpt_eq : (partialTransposeIn Q).submatrix (swapInEquiv 3 5) (swapInEquiv 3 5) =
@@ -101,8 +101,8 @@ theorem proposition_6_1_d5 :
           simp only [ePT, Equiv.coe_fn_mk, hcm])]
       refine Finset.sum_congr rfl fun c _ => by rw [Matrix.submatrix_smul]
     rw [hpt_eq]
-    exact (linComb_posSemidef_of_intSOS T3 adj3 (1 / 1296) mulTable3
-      T3_adj T3_mul sosPT_d5 coeffPT_d5 hwPT_d5 hmatchPT_d5).submatrix _
+    exact (linComb_posSemidef_of_scaledIntSOS T3 adj3 (1 / 1296) 1296 (by omega) (by norm_num) mulTable3
+      T3_adj T3_mul commonDenPT_d5 (by decide) sosPT_d5 coeffPT_d5 hmatchPT_d5).submatrix _
   have haff : ∀ (a : Fin (5 ^ 3) × Fin (5 ^ 3)) (i j : Fin 5 × Fin 5),
       ∑ b : Fin (5 ^ 3) × Fin (5 ^ 3), (J (a, i) (b, j) - Q (a, i) (b, j)) * maxEntVec (5 ^ 3) b = 0 := by
     let M : Matrix (Fin 8 → Fin 5) (Fin 8 → Fin 5) ℂ :=

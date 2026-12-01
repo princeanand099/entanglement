@@ -12,9 +12,8 @@ Provides:
 1. `haff_of_mul_swap01Perm`: reduces the Section 3 affine annihilation condition
    `∑ b, M (a, i) (b, j) * maxEntVec (d^k) b = 0` directly to the algebraic identity
    `M * symOp k d 1 (swap01Perm k) = 0`.
-2. `linComb_posSemidef_of_intSOS`: fast integer-accumulated SOS positivity theorem
-   that keeps all inner quadratic multiplications in pure GMP `ℤ` and performs only
-   `O(N · #terms)` rational additions at the end.
+2. `linComb_posSemidef_of_intSOS` and `linComb_posSemidef_of_scaledIntSOS`: fast
+   integer-accumulated SOS positivity theorems keeping all arithmetic in pure GMP `ℤ`.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -640,6 +639,114 @@ theorem linComb_posSemidef_of_intSOS {N : ℕ} {ι : Type*} [Fintype ι] [Decida
   have heq : ∑ c : Fin N, ((target c : ℚ) : ℂ) • T c = P := by
     rw [← hsum]
     refine Finset.sum_congr rfl fun c _ => by rw [← hmatch c]; rfl
+  rw [heq]; exact hP
+
+/-- Pure-integer common-denominator SOS coefficient accumulator (zero `ℚ` / zero `Nat.gcd`). -/
+def scaledIntSOSCoeff {N : ℕ} (adj : Fin N → Fin N)
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (scaledTerms : List (ℕ × List (Fin N × ℤ))) : List ℤ :=
+  scaledTerms.foldl (fun acc (w, v) =>
+    let iv := intTermVec adj mulTable v
+    List.zipWith (fun (z0 z : ℤ) => z0 + (w : ℤ) * z) acc iv) (List.replicate N 0)
+
+/-- Single-pass pure-integer SOS certificate checker (zero `Rat.add` / zero `Nat.gcd`). -/
+def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (commonDen scaleDen : ℕ)
+    (scaledTerms : List (ℕ × List (Fin N × ℤ)))
+    (target : Fin N → ℚ) : Bool :=
+  let res := scaledIntSOSCoeff adj mulTable scaledTerms
+  let ds : ℤ := ((commonDen * scaleDen : ℕ) : ℤ)
+  (List.finRange N).all fun c =>
+    let q := target c
+    res.getD c.1 0 * (q.den : ℤ) == q.num * ds
+
+/-- **Pure-Integer Common-Denominator SOS Positivity Theorem**:
+Eliminates all rational arithmetic and `Nat.gcd` reductions from the SOS kernel check. -/
+theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
+    (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (intScale : ℚ)
+    (scaleDen : ℕ) (hS : 0 < scaleDen) (hScale : intScale = 1 / (scaleDen : ℚ))
+    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
+    (hadj : ∀ a : Fin N, (T a)ᴴ = T (adj a))
+    (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
+    (commonDen : ℕ) (hD : 0 < commonDen)
+    (scaledTerms : List (ℕ × List (Fin N × ℤ)))
+    (target : Fin N → ℚ)
+    (hmatch : checkScaledIntSOS adj mulTable commonDen scaleDen scaledTerms target = true) :
+    (∑ c : Fin N, ((target c : ℚ) : ℂ) • T c).PosSemidef := by
+  have hmatch' : ∀ c : Fin N,
+      (scaledIntSOSCoeff adj mulTable scaledTerms).getD c.1 0 * ((target c).den : ℤ) =
+      (target c).num * ((commonDen * scaleDen : ℕ) : ℤ) := by
+    intro c
+    exact beq_iff_eq.mp (List.all_eq_true.mp hmatch c (List.mem_finRange c))
+  let invDS : ℂ := (((1 : ℚ) / ((commonDen * scaleDen : ℕ) : ℚ) : ℚ) : ℂ)
+  have hfold : ∀ (acc : List ℤ) (terms : List (ℕ × List (Fin N × ℤ))),
+      acc.length = N →
+      (terms.foldl (fun a (w, v) =>
+        List.zipWith (fun (z0 z : ℤ) => z0 + (w : ℤ) * z) a (intTermVec adj mulTable v)) acc).length = N ∧
+      ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
+        invDS • ∑ c : Fin N,
+          (((terms.foldl (fun a (w, v) =>
+            List.zipWith (fun (z0 z : ℤ) => z0 + (w : ℤ) * z) a (intTermVec adj mulTable v)) acc).getD c.1 0 : ℤ) : ℂ) • T c =
+          invDS • (∑ c : Fin N, ((acc.getD c.1 0 : ℤ) : ℂ) • T c) + P := by
+    intro acc terms hacc
+    induction terms generalizing acc with
+    | nil => exact ⟨hacc, 0, Matrix.PosSemidef.zero, by simp⟩
+    | cons t rest ih =>
+      rcases t with ⟨w, v⟩
+      obtain ⟨hiv_len, hiv_eq⟩ := intTermVec_spec T adj intScale mulTable hadj hmul v
+      let acc' := List.zipWith (fun (z0 z : ℤ) => z0 + (w : ℤ) * z) acc (intTermVec adj mulTable v)
+      have hacc' : acc'.length = N := by simp [acc', List.length_zipWith, hacc, hiv_len]
+      obtain ⟨hlen, P_rest, hP_rest, hsum_rest⟩ := ih acc' hacc'
+      refine ⟨hlen, (((w : ℚ) / (commonDen : ℚ) : ℚ) : ℂ) • ((intLinComb T v)ᴴ * intLinComb T v) + P_rest, ?_, ?_⟩
+      · have hw0 : (0 : ℚ) ≤ (w : ℚ) / (commonDen : ℚ) := div_nonneg (Nat.cast_nonneg w) (Nat.cast_nonneg commonDen)
+        have hwc : (0 : ℂ) ≤ (((w : ℚ) / (commonDen : ℚ) : ℚ) : ℂ) := by
+          rw [Complex.le_def]; exact ⟨by exact_mod_cast hw0, by simp⟩
+        exact ((Matrix.posSemidef_conjTranspose_mul_self _).smul hwc).add hP_rest
+      · simp only [List.foldl_cons]
+        rw [hsum_rest, hiv_eq]
+        have hstep : invDS • ∑ c : Fin N, ((acc'.getD c.1 0 : ℤ) : ℂ) • T c =
+            invDS • (∑ c : Fin N, ((acc.getD c.1 0 : ℤ) : ℂ) • T c) +
+            (((w : ℚ) / (commonDen : ℚ) : ℚ) : ℂ) • (((intScale : ℚ) : ℂ) •
+              ∑ c : Fin N, (((intTermVec adj mulTable v).getD c.1 0 : ℤ) : ℂ) • T c) := by
+          rw [smul_smul, Finset.smul_sum, Finset.smul_sum, Finset.smul_sum, ← Finset.sum_add_distrib]
+          refine Finset.sum_congr rfl fun c _ => ?_
+          have hc1 : c.1 < acc.length := by rw [hacc]; exact c.2
+          have hc2 : c.1 < (intTermVec adj mulTable v).length := by rw [hiv_len]; exact c.2
+          have hget : acc'.getD c.1 0 = acc.getD c.1 0 + (w : ℤ) * (intTermVec adj mulTable v).getD c.1 0 := by
+            simp only [acc', List.getD_eq_getElem?_getD, List.getElem?_zipWith,
+              List.getElem?_eq_getElem hc1, List.getElem?_eq_getElem hc2, Option.map_some,
+              Option.seq_some, Option.getD_some]
+          rw [hget, smul_smul, smul_smul, smul_smul, ← add_smul]
+          congr 1
+          simp only [invDS, hScale]
+          push_cast; ring
+        rw [hstep, add_assoc]
+  obtain ⟨_, P, hP, hsum⟩ := hfold (List.replicate N 0) scaledTerms List.length_replicate
+  have hzero : ∑ c : Fin N, (((List.replicate N (0 : ℤ)).getD c.1 0 : ℤ) : ℂ) • T c = 0 := by
+    apply Finset.sum_eq_zero; intro c _
+    simp [List.getD_eq_getElem?_getD, List.getElem?_replicate, c.2]
+  rw [hzero, smul_zero, zero_add] at hsum
+  have heq : ∑ c : Fin N, ((target c : ℚ) : ℂ) • T c = P := by
+    rw [← hsum, Finset.smul_sum]
+    refine Finset.sum_congr rfl fun c _ => ?_
+    rw [smul_smul]
+    congr 1
+    have hq : target c = (1 / ((commonDen * scaleDen : ℕ) : ℚ)) *
+        ((scaledIntSOSCoeff adj mulTable scaledTerms).getD c.1 0 : ℚ) := by
+      have hden : ((target c).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (target c).den_nz
+      have hDS : ((commonDen * scaleDen : ℕ) : ℚ) ≠ 0 :=
+        Nat.cast_ne_zero.mpr (Nat.mul_ne_zero hD.ne' hS.ne')
+      have hm : (((scaledIntSOSCoeff adj mulTable scaledTerms).getD c.1 0 : ℤ) : ℚ) * ((target c).den : ℚ) =
+          ((target c).num : ℚ) * ((commonDen * scaleDen : ℕ) : ℚ) := by
+        exact_mod_cast hmatch' c
+      rw [← Rat.num_div_den (target c)]
+      field_simp
+      linarith [hm]
+    have hc : ((target c : ℚ) : ℂ) = invDS * (((scaledIntSOSCoeff adj mulTable scaledTerms).getD c.1 0 : ℤ) : ℂ) := by
+      simp only [invDS]
+      rw [hq, Rat.cast_mul, Rat.cast_intCast]
+    exact hc
   rw [heq]; exact hP
 
 end SymPower
