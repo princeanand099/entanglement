@@ -10,7 +10,7 @@ import Entanglement.SymPowerSOS
 
 Replaces `IntTree` and `Int` arithmetic (neither of which is GMP-accelerated in Lean 4's kernel)
 with pure `Nat` GMP-accelerated packed-row arithmetic (`Nat.add`, `Nat.sub`, `Nat.mul`, `Nat.div`,
-`Nat.mod`, `Nat.shiftLeft`, `Nat.shiftRight`, `Nat.beq`, `Nat.ble`).
+`Nat.mod`, `Nat.shiftLeft`, `Nat.shiftRight`, `Nat.beq`, `Nat.ble`, `Nat.blt`).
 
 All 92 (or 58) basis components are packed into a pair of `Nat`s `(accPos, accNeg)` in base `2^B_S`,
 and each Gram row is computed in base `2^B_G` in `O(#terms)` GMP multiplications.
@@ -272,23 +272,26 @@ private lemma gramNeg_comm (terms : List (ℕ × List (ℕ × ℕ) × List (ℕ 
 private def gramRowPacked (R_G shiftA : ℕ) : List (ℕ × ℕ × ℕ) → ℕ → ℕ → ℕ × ℕ
   | [], rp, rn => (rp, rn)
   | (w, vp, vn) :: rest, rp, rn =>
-    let (rp1, rn1) :=
-      match Nat.mod (Nat.shiftRight vp shiftA) R_G with
-      | 0 => (rp, rn)
-      | k + 1 =>
-        withNat (Nat.mul w (Nat.succ k)) fun c =>
-        withNat (Nat.add rp (Nat.mul c vp)) fun rp' =>
-        withNat (Nat.add rn (Nat.mul c vn)) fun rn' =>
-          (rp', rn')
-    let (rp2, rn2) :=
+    match Nat.mod (Nat.shiftRight vp shiftA) R_G with
+    | 0 =>
       match Nat.mod (Nat.shiftRight vn shiftA) R_G with
-      | 0 => (rp1, rn1)
-      | k + 1 =>
-        withNat (Nat.mul w (Nat.succ k)) fun c =>
-        withNat (Nat.add rp1 (Nat.mul c vn)) fun rp' =>
-        withNat (Nat.add rn1 (Nat.mul c vp)) fun rn' =>
-          (rp', rn')
-    gramRowPacked R_G shiftA rest rp2 rn2
+      | 0 => gramRowPacked R_G shiftA rest rp rn
+      | k2 + 1 =>
+        withNat (Nat.mul w (Nat.succ k2)) fun c2 =>
+        withNat (Nat.add rp (Nat.mul c2 vn)) fun rp2 =>
+        withNat (Nat.add rn (Nat.mul c2 vp)) fun rn2 =>
+          gramRowPacked R_G shiftA rest rp2 rn2
+    | k1 + 1 =>
+      withNat (Nat.mul w (Nat.succ k1)) fun c1 =>
+      withNat (Nat.add rp (Nat.mul c1 vp)) fun rp1 =>
+      withNat (Nat.add rn (Nat.mul c1 vn)) fun rn1 =>
+        match Nat.mod (Nat.shiftRight vn shiftA) R_G with
+        | 0 => gramRowPacked R_G shiftA rest rp1 rn1
+        | k2 + 1 =>
+          withNat (Nat.mul w (Nat.succ k2)) fun c2 =>
+          withNat (Nat.add rp1 (Nat.mul c2 vn)) fun rp2 =>
+          withNat (Nat.add rn1 (Nat.mul c2 vp)) fun rn2 =>
+            gramRowPacked R_G shiftA rest rp2 rn2
 
 private lemma strictPackTerms_spec {N B_G : ℕ}
     (terms : List (ℕ × List (ℕ × ℕ) × List (ℕ × ℕ))) (gBound : ℕ)
@@ -383,25 +386,29 @@ private lemma strictPackTerms_spec {N B_G : ℕ}
         have hvaN : Nat.mod (Nat.shiftRight vn (B_G * a.1)) (2 ^ B_G) = natListCoeff vN a.1 := by
           rw [Nat.shiftRight_eq_div_pow, pow_mul, hvn]
           exact div_pow_mod_sum_fin hR (fun b => natListCoeff vN b.1) hN_lt a
-        have hstep1 : ∀ (x rp rn : ℕ),
+        have hstep : ∀ (x y rp rn : ℕ) (f : ℕ → ℕ → ℕ × ℕ),
             (match x with
-              | 0 => (rp, rn)
-              | k + 1 =>
-                withNat (Nat.mul w (Nat.succ k)) fun c =>
-                withNat (Nat.add rp (Nat.mul c vp)) fun rp' =>
-                withNat (Nat.add rn (Nat.mul c vn)) fun rn' => (rp', rn')) =
-            (rp + w * x * vp, rn + w * x * vn) := by
-          intro x rp rn; cases x <;> simp [withNat_eq]
-        have hstep2 : ∀ (x rp rn : ℕ),
-            (match x with
-              | 0 => (rp, rn)
-              | k + 1 =>
-                withNat (Nat.mul w (Nat.succ k)) fun c =>
-                withNat (Nat.add rp (Nat.mul c vn)) fun rp' =>
-                withNat (Nat.add rn (Nat.mul c vp)) fun rn' => (rp', rn')) =
-            (rp + w * x * vn, rn + w * x * vp) := by
-          intro x rp rn; cases x <;> simp [withNat_eq]
-        simp only [gramRowPacked, hvaP, hvaN, hstep1, hstep2]
+              | 0 =>
+                match y with
+                | 0 => f rp rn
+                | k2 + 1 =>
+                  withNat (Nat.mul w (Nat.succ k2)) fun c2 =>
+                  withNat (Nat.add rp (Nat.mul c2 vn)) fun rp2 =>
+                  withNat (Nat.add rn (Nat.mul c2 vp)) fun rn2 => f rp2 rn2
+              | k1 + 1 =>
+                withNat (Nat.mul w (Nat.succ k1)) fun c1 =>
+                withNat (Nat.add rp (Nat.mul c1 vp)) fun rp1 =>
+                withNat (Nat.add rn (Nat.mul c1 vn)) fun rn1 =>
+                  match y with
+                  | 0 => f rp1 rn1
+                  | k2 + 1 =>
+                    withNat (Nat.mul w (Nat.succ k2)) fun c2 =>
+                    withNat (Nat.add rp1 (Nat.mul c2 vn)) fun rp2 =>
+                    withNat (Nat.add rn1 (Nat.mul c2 vp)) fun rn2 => f rp2 rn2) =
+            f (rp + w * x * vp + w * y * vn) (rn + w * x * vn + w * y * vp) := by
+          intro x y rp rn f; cases x <;> cases y <;> simp [withNat_eq]
+        simp only [gramRowPacked, hvaP, hvaN]
+        rw [hstep (natListCoeff vP a.1) (natListCoeff vN a.1) rp0 rn0 (gramRowPacked (2 ^ B_G) (B_G * a.1) tail)]
         rw [hrow_rest a]
         simp only [Prod.mk.injEq]
         constructor
@@ -551,7 +558,7 @@ private lemma intLinComb_eq_sum_mulListCoeff {N : ℕ} {ι : Type*} [Fintype ι]
     · intro c _ hne; simp [hne.symm]
     · intro hmem; exact absurd (Finset.mem_univ _) hmem
 
-private def contractRow {N : ℕ} (B_S R_G : ℕ) (adj : Fin N → Fin N)
+private def contractRow {N : ℕ} (B_G B_S R_G : ℕ) (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (a : Fin N) : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Bool × ℕ × ℕ × ℕ × ℕ
   | _, 0, _, _, accP, accN, bndP, bndN => (true, accP, accN, bndP, bndN)
@@ -559,10 +566,10 @@ private def contractRow {N : ℕ} (B_S R_G : ℕ) (adj : Fin N → Fin N)
     if hb : bIdx < N then
       withNat (Nat.mod rp R_G) fun gp =>
       withNat (Nat.mod rn R_G) fun gn =>
-      withNat (Nat.div rp R_G) fun rp' =>
-      withNat (Nat.div rn R_G) fun rn' =>
+      withNat (Nat.shiftRight rp B_G) fun rp' =>
+      withNat (Nat.shiftRight rn B_G) fun rn' =>
       if Nat.beq gp gn then
-        contractRow B_S R_G adj mulTable a (Nat.add bIdx 1) fuel rp' rn' accP accN bndP bndN
+        contractRow B_G B_S R_G adj mulTable a (Nat.add bIdx 1) fuel rp' rn' accP accN bndP bndN
       else
         match packMulSymAux B_S adj (mulTable (adj a) ⟨bIdx, hb⟩) 0 0 with
         | (false, _, _) => (false, 0, 0, 0, 0)
@@ -572,13 +579,13 @@ private def contractRow {N : ℕ} (B_S R_G : ℕ) (adj : Fin N → Fin N)
             withNat (if Nat.beq a.1 bIdx then diff else Nat.shiftLeft diff 1) fun fac =>
             withNat (Nat.add accP (Nat.mul fac mPack)) fun accP' =>
             withNat (Nat.add bndP (Nat.mul fac mSum)) fun bndP' =>
-              contractRow B_S R_G adj mulTable a (Nat.add bIdx 1) fuel rp' rn' accP' accN bndP' bndN
+              contractRow B_G B_S R_G adj mulTable a (Nat.add bIdx 1) fuel rp' rn' accP' accN bndP' bndN
           else
             withNat (Nat.sub gn gp) fun diff =>
             withNat (if Nat.beq a.1 bIdx then diff else Nat.shiftLeft diff 1) fun fac =>
             withNat (Nat.add accN (Nat.mul fac mPack)) fun accN' =>
             withNat (Nat.add bndN (Nat.mul fac mSum)) fun bndN' =>
-              contractRow B_S R_G adj mulTable a (Nat.add bIdx 1) fuel rp' rn' accP accN' bndP bndN'
+              contractRow B_G B_S R_G adj mulTable a (Nat.add bIdx 1) fuel rp' rn' accP accN' bndP bndN'
     else (true, accP, accN, bndP, bndN)
 
 private def contractAll {N : ℕ} (B_G B_S R_G : ℕ) (adj : Fin N → Fin N)
@@ -593,7 +600,7 @@ private def contractAll {N : ℕ} (B_G B_S R_G : ℕ) (adj : Fin N → Fin N)
       | (rp0, rn0) =>
         withNat (Nat.shiftRight rp0 shiftA) fun rp =>
         withNat (Nat.shiftRight rn0 shiftA) fun rn =>
-        match contractRow B_S R_G adj mulTable ⟨aIdx, ha⟩ aIdx (Nat.sub N aIdx) rp rn
+        match contractRow B_G B_S R_G adj mulTable ⟨aIdx, ha⟩ aIdx (Nat.sub N aIdx) rp rn
             accP accN bndP bndN with
         | (false, _, _, _, _) => (false, 0, 0, 0, 0)
         | (true, accP', accN', bndP', bndN') =>
@@ -679,7 +686,7 @@ private lemma contractRow_spec {N B_G B_S : ℕ}
     (a : Fin N) (bIdx fuel : ℕ) (hbf : bIdx + fuel ≤ N)
     (accP accN bndP bndN : ℕ)
     (ok : Bool) (outP outN outBP outBN : ℕ)
-    (h : contractRow B_S (2 ^ B_G) adj mulTable a bIdx fuel
+    (h : contractRow B_G B_S (2 ^ B_G) adj mulTable a bIdx fuel
       ((∑ b : Fin N, gramPos terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ bIdx)
       ((∑ b : Fin N, gramNeg terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ bIdx)
       accP accN bndP bndN = (ok, outP, outN, outBP, outBN))
@@ -728,12 +735,12 @@ private lemma contractRow_spec {N B_G B_S : ℕ}
     have hgn : ((∑ b : Fin N, gramNeg terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ bIdx) % (2 ^ B_G) =
         gramNeg terms a.1 b0.1 :=
       div_pow_mod_sum_fin hRG (fun b => gramNeg terms a.1 b.1) (fun b => (hbound a b).2) b0
-    have hdivP : ((∑ b : Fin N, gramPos terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ bIdx) / (2 ^ B_G) =
+    have hdivP : Nat.shiftRight ((∑ b : Fin N, gramPos terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ bIdx) B_G =
         (∑ b : Fin N, gramPos terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ (bIdx + 1) := by
-      rw [Nat.div_div_eq_div_mul, ← pow_succ]
-    have hdivN : ((∑ b : Fin N, gramNeg terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ bIdx) / (2 ^ B_G) =
+      rw [Nat.shiftRight_eq_div_pow, Nat.div_div_eq_div_mul, ← pow_succ]
+    have hdivN : Nat.shiftRight ((∑ b : Fin N, gramNeg terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ bIdx) B_G =
         (∑ b : Fin N, gramNeg terms a.1 b.1 * (2 ^ B_G) ^ b.1) / (2 ^ B_G) ^ (bIdx + 1) := by
-      rw [Nat.div_div_eq_div_mul, ← pow_succ]
+      rw [Nat.shiftRight_eq_div_pow, Nat.div_div_eq_div_mul, ← pow_succ]
     unfold contractRow at h
     simp only [dif_pos hb, withNat_eq, hgp, hgn, hdivP, hdivN] at h
     by_cases hbeq : Nat.beq (gramPos terms a.1 b0.1) (gramNeg terms a.1 b0.1) = true
@@ -1003,7 +1010,7 @@ private lemma contractAll_spec {N B_G B_S : ℕ}
     let a0 : Fin N := ⟨aIdx, ha⟩
     unfold contractAll at h
     simp only [dif_pos ha, withNat_eq, hrow a0 0 0, zero_add, Nat.shiftRight_eq_div_pow, pow_mul] at h
-    generalize hcr : contractRow B_S (2 ^ B_G) adj mulTable a0 aIdx (N - aIdx) _ _ accP accN bndP bndN = crRes at h
+    generalize hcr : contractRow B_G B_S (2 ^ B_G) adj mulTable a0 aIdx (N - aIdx) _ _ accP accN bndP bndN = crRes at h
     rcases crRes with ⟨okCr, accP', accN', bndP', bndN'⟩
     cases okCr with
     | false =>
@@ -1287,6 +1294,7 @@ theorem linComb_posSemidef_of_packedNatSOS {N : ℕ} {ι : Type*} [Fintype ι] [
           have hcoeff_eq : ∀ c : Fin N,
               AP c + targetNegCoeff L targetND c = AN c + targetPosCoeff L targetND c :=
             eq_of_sum_mul_pow_eq hRS_ge _ _ hAP_lt hAN_lt hsumEq
+          -- Now relate `AP c - AN c` to the PSD SOS sum `P`
           let P : Matrix ι ι ℂ :=
             terms.foldr (fun (w, vP, vN) acc =>
               let V : Matrix ι ι ℂ :=
@@ -1339,6 +1347,7 @@ theorem linComb_posSemidef_of_packedNatSOS {N : ℕ} {ι : Type*} [Fintype ι] [
               rw [gramPos_cons, gramNeg_cons]
               dsimp only [f]
               push_cast; ring
+          have hP_herm : Pᴴ = P := hP_psd.isHermitian
           let H : Matrix ι ι ℂ :=
             ∑ a : Fin N, ∑ b : Fin N, if a.1 ≤ b.1 then
               ((if a.1 = b.1 then (1 : ℤ) else 2) *
@@ -1466,6 +1475,7 @@ theorem linComb_posSemidef_of_packedNatSOS {N : ℕ} {ι : Type*} [Fintype ι] [
             rw [← Finset.sum_sub_distrib, ← Finset.sum_add_distrib]
             refine Finset.sum_congr rfl fun b _ => ?_
             split_ifs <;> push_cast <;> ring
+          -- Now connect `((intScale : ℚ) : ℂ) • ∑ c, (AP c - AN c) • T c` to `target`
           have htarget_mat : (2 * (commonDen : ℂ)) • ∑ c : Fin N, ((target c : ℚ) : ℂ) • T c =
               (2 : ℂ) • P := by
             rw [← hH_plus_Hh, hH_expand, Finset.smul_sum, Finset.smul_sum]
