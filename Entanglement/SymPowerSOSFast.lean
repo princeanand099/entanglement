@@ -29,11 +29,12 @@ namespace SymPower
 /-! ### 1. Strict `Nat` Evaluation & Base-`2^B` Uniqueness -/
 
 /-- Forces kernel reduction of `n : ℕ` to a literal before passing it to `f`,
-preventing call-by-name zeta re-evaluation. -/
+preventing call-by-name zeta re-evaluation. Uses `Nat.add k 1` (never `Nat.succ k`)
+so `whnf` reduces it to a pure GMP `Nat` literal for `reduce_nat`. -/
 private def withNat {α : Type*} (n : ℕ) (f : ℕ → α) : α :=
   match n with
   | 0 => f 0
-  | k + 1 => f (Nat.succ k)
+  | k + 1 => f (Nat.add k 1)
 
 private lemma withNat_eq {α : Type*} (n : ℕ) (f : ℕ → α) : withNat n f = f n := by
   cases n <;> rfl
@@ -287,18 +288,18 @@ private def gramRowPacked (R_G shiftA : ℕ) : List (ℕ × ℕ × ℕ) → ℕ 
       match Nat.mod (Nat.shiftRight vn shiftA) R_G with
       | 0 => gramRowPacked R_G shiftA rest rp rn
       | k2 + 1 =>
-        withNat (Nat.mul w (Nat.succ k2)) fun c2 =>
+        withNat (Nat.mul w (Nat.add k2 1)) fun c2 =>
         withNat (Nat.add rp (Nat.mul c2 vn)) fun rp2 =>
         withNat (Nat.add rn (Nat.mul c2 vp)) fun rn2 =>
           gramRowPacked R_G shiftA rest rp2 rn2
     | k1 + 1 =>
-      withNat (Nat.mul w (Nat.succ k1)) fun c1 =>
+      withNat (Nat.mul w (Nat.add k1 1)) fun c1 =>
       withNat (Nat.add rp (Nat.mul c1 vp)) fun rp1 =>
       withNat (Nat.add rn (Nat.mul c1 vn)) fun rn1 =>
         match Nat.mod (Nat.shiftRight vn shiftA) R_G with
         | 0 => gramRowPacked R_G shiftA rest rp1 rn1
         | k2 + 1 =>
-          withNat (Nat.mul w (Nat.succ k2)) fun c2 =>
+          withNat (Nat.mul w (Nat.add k2 1)) fun c2 =>
           withNat (Nat.add rp1 (Nat.mul c2 vn)) fun rp2 =>
           withNat (Nat.add rn1 (Nat.mul c2 vp)) fun rn2 =>
             gramRowPacked R_G shiftA rest rp2 rn2
@@ -402,17 +403,17 @@ private lemma strictPackTerms_spec {N B_G : ℕ}
                 match y with
                 | 0 => f rp rn
                 | k2 + 1 =>
-                  withNat (Nat.mul w (Nat.succ k2)) fun c2 =>
+                  withNat (Nat.mul w (Nat.add k2 1)) fun c2 =>
                   withNat (Nat.add rp (Nat.mul c2 vn)) fun rp2 =>
                   withNat (Nat.add rn (Nat.mul c2 vp)) fun rn2 => f rp2 rn2
               | k1 + 1 =>
-                withNat (Nat.mul w (Nat.succ k1)) fun c1 =>
+                withNat (Nat.mul w (Nat.add k1 1)) fun c1 =>
                 withNat (Nat.add rp (Nat.mul c1 vp)) fun rp1 =>
                 withNat (Nat.add rn (Nat.mul c1 vn)) fun rn1 =>
                   match y with
                   | 0 => f rp1 rn1
                   | k2 + 1 =>
-                    withNat (Nat.mul w (Nat.succ k2)) fun c2 =>
+                    withNat (Nat.mul w (Nat.add k2 1)) fun c2 =>
                     withNat (Nat.add rp1 (Nat.mul c2 vn)) fun rp2 =>
                     withNat (Nat.add rn1 (Nat.mul c2 vp)) fun rn2 => f rp2 rn2) =
             f (rp + w * x * vp + w * y * vn) (rn + w * x * vn + w * y * vp) := by
@@ -634,7 +635,7 @@ private def packTargetAux {N : ℕ} (B_S L : ℕ) (targetND : Fin N → ℤ × �
         withNat (if Nat.ble mP v then v else mP) fun mP' =>
           packTargetAux B_S L targetND rest tP' tN mP' mN
       | Int.negSucc m =>
-        withNat (Nat.mul (Nat.succ m) mult) fun v =>
+        withNat (Nat.mul (Nat.add m 1) mult) fun v =>
         withNat (Nat.add tN (Nat.shiftLeft v (Nat.mul B_S c.1))) fun tN' =>
         withNat (if Nat.ble mN v then v else mN) fun mN' =>
           packTargetAux B_S L targetND rest tP tN' mP mN'
