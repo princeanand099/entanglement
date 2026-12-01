@@ -1115,18 +1115,19 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
   exact ⟨hmain_full, _, hpsd scaledTerms, hscaled.trans (hgram_eq scaledTerms)⟩
 
 /-- Single-pass pure-integer SOS certificate checker using Gram-matrix collapse and divide-and-conquer
-`IntTree` reduction (`sumRangeTree`/`foldLeavesSplit`/`allLeaves`) for O(log N) kernel stack depth. -/
+`IntTree` reduction (`sumRangeTree`/`foldLeavesSplit`/`allLeaves`) for O(log N) kernel stack depth.
+Takes raw `(num, den) : ℤ × ℕ` pairs so zero `ℚ`/`Rat.div`/`Nat.gcd` ever enters kernel reduction. -/
 def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (commonDen scaleDen : ℕ)
     (scaledTerms : List (ℕ × List (Fin N × ℤ)))
-    (target : Fin N → ℚ) : Bool :=
+    (targetND : Fin N → ℤ × ℕ) : Bool :=
   if N ≤ 128 then
     let ds : ℤ := ((commonDen * scaleDen : ℕ) : ℤ)
     (gramSOSTree adj mulTable scaledTerms).allLeaves (fun c val =>
       if hc : c < N then
-        let q := target ⟨c, hc⟩
-        val * (q.den : ℤ) == q.num * ds
+        let q := targetND ⟨c, hc⟩
+        val * (q.2 : ℤ) == q.1 * ds
       else true) 0 1
   else false
 
@@ -1141,14 +1142,17 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
     (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
     (commonDen : ℕ) (hD : 0 < commonDen)
     (scaledTerms : List (ℕ × List (Fin N × ℤ)))
+    (targetND : Fin N → ℤ × ℕ)
+    (hden_pos : ∀ c : Fin N, 0 < (targetND c).2)
     (target : Fin N → ℚ)
-    (hmatch : checkScaledIntSOS adj mulTable commonDen scaleDen scaledTerms target = true) :
+    (htarget : ∀ c : Fin N, target c = ((targetND c).1 : ℚ) / ((targetND c).2 : ℚ))
+    (hmatch : checkScaledIntSOS adj mulTable commonDen scaleDen scaledTerms targetND = true) :
     (∑ c : Fin N, ((target c : ℚ) : ℂ) • T c).PosSemidef := by
   by_cases hN : N ≤ 128
   · obtain ⟨hfull, P, hP, hsum⟩ := gramSOSTree_spec hN T adj intScale mulTable hadj hmul scaledTerms
     have hmatch' : ∀ c : Fin N,
-        (gramSOSTree adj mulTable scaledTerms).get c.1 * ((target c).den : ℤ) =
-        (target c).num * ((commonDen * scaleDen : ℕ) : ℤ) := by
+        (gramSOSTree adj mulTable scaledTerms).get c.1 * ((targetND c).2 : ℤ) =
+        (targetND c).1 * ((commonDen * scaleDen : ℕ) : ℤ) := by
       intro c
       unfold checkScaledIntSOS at hmatch
       rw [if_pos hN] at hmatch
@@ -1168,13 +1172,13 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
       congr 1
       have hq : target c = (1 / ((commonDen * scaleDen : ℕ) : ℚ)) *
           ((gramSOSTree adj mulTable scaledTerms).get c.1 : ℚ) := by
-        have hden : ((target c).den : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (target c).den_nz
+        have hden : ((targetND c).2 : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (hden_pos c).ne'
         have hDS : ((commonDen * scaleDen : ℕ) : ℚ) ≠ 0 :=
           Nat.cast_ne_zero.mpr (Nat.mul_ne_zero hD.ne' hS.ne')
-        have hm : (((gramSOSTree adj mulTable scaledTerms).get c.1 : ℤ) : ℚ) * ((target c).den : ℚ) =
-            ((target c).num : ℚ) * ((commonDen * scaleDen : ℕ) : ℚ) := by
+        have hm : (((gramSOSTree adj mulTable scaledTerms).get c.1 : ℤ) : ℚ) * ((targetND c).2 : ℚ) =
+            ((targetND c).1 : ℚ) * ((commonDen * scaleDen : ℕ) : ℚ) := by
           exact_mod_cast hmatch' c
-        rw [← Rat.num_div_den (target c)]
+        rw [htarget c]
         field_simp
         linarith [hm]
       have hc : ((target c : ℚ) : ℂ) =
