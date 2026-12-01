@@ -548,8 +548,7 @@ lemma scale3_ne_zero (a : Fin 92) : scale3 a ≠ 0 := by
 def adj3Big : Nat := 52301879600965792459911896275442464077016181451167402009525527426471950733462185201659349861065250194739926371575027307116677874609140581587663170252268526662843125912943278814392552092034318848
 
 def adj3 (a : Fin 92) : Fin 92 :=
-  let v := (adj3Big / 128 ^ a.1) % 128
-  if h : v < 92 then ⟨v, h⟩ else 0
+  (if a.1 < 46 then (if a.1 < 23 then (if a.1 < 11 then (if a.1 < 5 then (if a.1 < 2 then (if a.1 < 1 then ⟨0, by omega⟩ else ⟨4, by omega⟩) else (if a.1 < 3 then ⟨11, by omega⟩ else (if a.1 < 4 then ⟨18, by omega⟩ else ⟨1, by omega⟩))) else (if a.1 < 8 then (if a.1 < 6 then ⟨5, by omega⟩ else (if a.1 < 7 then ⟨12, by omega⟩ else ⟨7, by omega⟩)) else (if a.1 < 9 then ⟨14, by omega⟩ else (if a.1 < 10 then ⟨19, by omega⟩ else ⟨21, by omega⟩)))) else (if a.1 < 17 then (if a.1 < 14 then (if a.1 < 12 then ⟨2, by omega⟩ else (if a.1 < 13 then ⟨6, by omega⟩ else ⟨13, by omega⟩)) else (if a.1 < 15 then ⟨8, by omega⟩ else (if a.1 < 16 then ⟨15, by omega⟩ else ⟨20, by omega⟩))) else (if a.1 < 20 then (if a.1 < 18 then ⟨22, by omega⟩ else (if a.1 < 19 then ⟨3, by omega⟩ else ⟨9, by omega⟩)) else (if a.1 < 21 then ⟨16, by omega⟩ else (if a.1 < 22 then ⟨10, by omega⟩ else ⟨17, by omega⟩))))) else (if a.1 < 34 then (if a.1 < 28 then (if a.1 < 25 then (if a.1 < 24 then ⟨23, by omega⟩ else ⟨24, by omega⟩) else (if a.1 < 26 then ⟨25, by omega⟩ else (if a.1 < 27 then ⟨29, by omega⟩ else ⟨37, by omega⟩))) else (if a.1 < 31 then (if a.1 < 29 then ⟨45, by omega⟩ else (if a.1 < 30 then ⟨26, by omega⟩ else ⟨30, by omega⟩)) else (if a.1 < 32 then ⟨38, by omega⟩ else (if a.1 < 33 then ⟨32, by omega⟩ else ⟨40, by omega⟩)))) else (if a.1 < 40 then (if a.1 < 37 then (if a.1 < 35 then ⟨46, by omega⟩ else (if a.1 < 36 then ⟨48, by omega⟩ else ⟨50, by omega⟩)) else (if a.1 < 38 then ⟨27, by omega⟩ else (if a.1 < 39 then ⟨31, by omega⟩ else ⟨39, by omega⟩))) else (if a.1 < 43 then (if a.1 < 41 then ⟨33, by omega⟩ else (if a.1 < 42 then ⟨41, by omega⟩ else ⟨47, by omega⟩)) else (if a.1 < 44 then ⟨49, by omega⟩ else (if a.1 < 45 then ⟨51, by omega⟩ else ⟨28, by omega⟩)))))) else (if a.1 < 69 then (if a.1 < 57 then (if a.1 < 51 then (if a.1 < 48 then (if a.1 < 47 then ⟨34, by omega⟩ else ⟨42, by omega⟩) else (if a.1 < 49 then ⟨35, by omega⟩ else (if a.1 < 50 then ⟨43, by omega⟩ else ⟨36, by omega⟩))) else (if a.1 < 54 then (if a.1 < 52 then ⟨44, by omega⟩ else (if a.1 < 53 then ⟨52, by omega⟩ else ⟨54, by omega⟩)) else (if a.1 < 55 then ⟨53, by omega⟩ else (if a.1 < 56 then ⟨55, by omega⟩ else ⟨56, by omega⟩)))) else (if a.1 < 63 then (if a.1 < 60 then (if a.1 < 58 then ⟨57, by omega⟩ else (if a.1 < 59 then ⟨58, by omega⟩ else ⟨65, by omega⟩)) else (if a.1 < 61 then ⟨60, by omega⟩ else (if a.1 < 62 then ⟨67, by omega⟩ else ⟨72, by omega⟩))) else (if a.1 < 66 then (if a.1 < 64 then ⟨74, by omega⟩ else (if a.1 < 65 then ⟨76, by omega⟩ else ⟨59, by omega⟩)) else (if a.1 < 67 then ⟨66, by omega⟩ else (if a.1 < 68 then ⟨61, by omega⟩ else ⟨68, by omega⟩))))) else (if a.1 < 80 then (if a.1 < 74 then (if a.1 < 71 then (if a.1 < 70 then ⟨73, by omega⟩ else ⟨75, by omega⟩) else (if a.1 < 72 then ⟨77, by omega⟩ else (if a.1 < 73 then ⟨62, by omega⟩ else ⟨69, by omega⟩))) else (if a.1 < 77 then (if a.1 < 75 then ⟨63, by omega⟩ else (if a.1 < 76 then ⟨70, by omega⟩ else ⟨64, by omega⟩)) else (if a.1 < 78 then ⟨71, by omega⟩ else (if a.1 < 79 then ⟨78, by omega⟩ else ⟨79, by omega⟩)))) else (if a.1 < 86 then (if a.1 < 83 then (if a.1 < 81 then ⟨81, by omega⟩ else (if a.1 < 82 then ⟨80, by omega⟩ else ⟨82, by omega⟩)) else (if a.1 < 84 then ⟨83, by omega⟩ else (if a.1 < 85 then ⟨84, by omega⟩ else ⟨85, by omega⟩))) else (if a.1 < 89 then (if a.1 < 87 then ⟨86, by omega⟩ else (if a.1 < 88 then ⟨88, by omega⟩ else ⟨87, by omega⟩)) else (if a.1 < 90 then ⟨89, by omega⟩ else (if a.1 < 91 then ⟨90, by omega⟩ else ⟨91, by omega⟩)))))))
 
 def ptSwap3 (a : Fin 92) : Fin 92 :=
   let v := ptSwap3Arr.getD a.1 0
@@ -709,10 +708,17 @@ def unpackMul3 (code : Nat) : Fin 92 × ℤ :=
 def mkIntVec3 (l : List (Nat × ℤ)) : List (Fin 92 × ℤ) :=
   l.map fun p => (if h : p.1 < 92 then ⟨p.1, h⟩ else 0, p.2)
 
+def listGetD {α : Type*} (d : α) : List α → ℕ → α
+  | [], _ => d
+  | x :: _, 0 => x
+  | _ :: xs, n + 1 => listGetD d xs n
+
 def mulRawCanon3 (a b : Fin 92) : Array Nat :=
-  if a.1 < 31 then (mulRows3Part0.getD a.1 #[]).getD b.1 #[]
-  else if a.1 < 62 then (mulRows3Part1.getD (a.1 - 31) #[]).getD b.1 #[]
-  else (mulRows3Part2.getD (a.1 - 62) #[]).getD b.1 #[]
+  let row :=
+    if a.1 < 31 then listGetD #[] mulRows3Part0.toList a.1
+    else if a.1 < 62 then listGetD #[] mulRows3Part1.toList (a.1 - 31)
+    else listGetD #[] mulRows3Part2.toList (a.1 - 62)
+  listGetD #[] row.toList b.1
 
 def mulTable3 (a b : Fin 92) : List (Fin 92 × ℤ) :=
   if isCanonPair3 a b then
