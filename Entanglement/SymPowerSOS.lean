@@ -688,7 +688,17 @@ private lemma gramSOSTree_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq 
           if a.1 = b.1 then F a b else ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b + T (adj b) * T a)
         else 0) = ∑ a : Fin N, ∑ b : Fin N, F a b
     simp_rw [hsplitL, Finset.sum_add_distrib]
-    conv_rhs => simp_rw [hsplitR, Finset.sum_add_distrib]
+    have hR : ∑ a : Fin N, ∑ b : Fin N, F a b =
+        ((∑ a : Fin N, ∑ b : Fin N, if a.1 = b.1 then F a b else 0) +
+         ∑ a : Fin N, ∑ b : Fin N, if a.1 < b.1 then F a b else 0) +
+        ∑ a : Fin N, ∑ b : Fin N, if b.1 < a.1 then F a b else 0 := by
+      calc ∑ a : Fin N, ∑ b : Fin N, F a b
+          = ∑ a : Fin N, ∑ b : Fin N,
+              ((if a.1 = b.1 then F a b else 0) + (if a.1 < b.1 then F a b else 0) +
+               (if b.1 < a.1 then F a b else 0)) := by
+            refine Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun b _ => hsplitR a b
+        _ = _ := by simp_rw [Finset.sum_add_distrib]
+    rw [hR]
     congr 1
     rw [Finset.sum_comm]
   have hgram_eq : ∑ a : Fin N, ∑ b : Fin N, ((gramEntry scaledTerms a b : ℤ) : ℂ) • (T (adj a) * T b) =
@@ -764,7 +774,9 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
     let invD : ℂ := (((1 : ℚ) / (commonDen : ℚ) : ℚ) : ℂ)
     have hinvD_nn : (0 : ℂ) ≤ invD := by
       rw [Complex.le_def]
-      exact ⟨by exact_mod_cast div_nonneg (by norm_num : (0 : ℚ) ≤ 1) (Nat.cast_nonneg commonDen), by simp [invD]⟩
+      refine ⟨?_, by simp [invD]⟩
+      simp only [invD, Complex.ratCast_re]
+      exact_mod_cast div_nonneg (by norm_num : (0 : ℚ) ≤ 1) (Nat.cast_nonneg commonDen)
     have heq : ∑ c : Fin N, ((target c : ℚ) : ℂ) • T c = invD • P := by
       rw [← hsum, smul_smul, Finset.smul_sum]
       refine Finset.sum_congr rfl fun c _ => ?_
