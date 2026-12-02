@@ -1,1 +1,2 @@
 import Entanglement.SymPowerSOSFast
+import Entanglement.LowDimK2D6

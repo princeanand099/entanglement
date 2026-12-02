@@ -1396,16 +1396,13 @@ theorem linComb_posSemidef_of_packedNatSOS {N : ℕ} {ι : Type*} [Fintype ι] [
               simp_rw [Matrix.conjTranspose_sum]
               rw [Finset.sum_comm]
               refine Finset.sum_congr rfl fun a _ => Finset.sum_congr rfl fun b _ => ?_
-              split_ifs with hba
-              · rw [Matrix.conjTranspose_smul, Matrix.conjTranspose_mul, hadj, hadj, hadj_inv,
-                  gramPos_comm terms b.1 a.1, gramNeg_comm terms b.1 a.1]
+              by_cases hba : b.1 ≤ a.1
+              · rw [if_pos hba, if_pos hba, Matrix.conjTranspose_smul, Matrix.conjTranspose_mul,
+                  hadj, hadj, hadj_inv, gramPos_comm terms b.1 a.1, gramNeg_comm terms b.1 a.1]
                 congr 1
-                rw [Complex.star_def, map_mul]
-                have h1 : (starRingEnd ℂ) (if b.1 = a.1 then (1 : ℂ) else 2) =
-                    if b.1 = a.1 then 1 else 2 := by split_ifs <;> simp
-                rw [h1]
-                simp [Complex.conj_intCast]
-              · simp
+                rw [Complex.star_def, map_mul, map_sub]
+                by_cases hba_eq : b.1 = a.1 <;> simp [hba_eq, Complex.conj_intCast, Complex.conj_natCast]
+              · rw [if_neg hba, if_neg hba, Matrix.conjTranspose_zero]
             rw [hHh]
             dsimp only [H]
             rw [← Finset.sum_add_distrib, hP_expand, Finset.smul_sum]
@@ -1487,7 +1484,7 @@ theorem linComb_posSemidef_of_packedNatSOS {N : ℕ} {ι : Type*} [Fintype ι] [
                     ((pairFacPos terms a.1 b.1 : ℤ) - (pairFacNeg terms a.1 b.1 : ℤ)) *
                       (mulListCoeff (mulTable (adj a) b) (adj c) : ℤ)
                   else 0 : ℤ) : ℂ) • T c := by
-              rw [hH_mul, Matrix.conjTranspose_smul, Complex.star_def, Complex.conj_ratCast,
+              rw [hH_mul, Matrix.conjTranspose_smul, Complex.star_def, map_ratCast,
                 Matrix.conjTranspose_sum]
               congr 1
               let eAdj : Fin N ≃ Fin N := ⟨adj, adj, hadj_inv, hadj_inv⟩
@@ -1552,7 +1549,8 @@ theorem linComb_posSemidef_of_packedNatSOS {N : ℕ} {ι : Type*} [Fintype ι] [
             field_simp [hcd_ne]
           have hinvD_nn : (0 : ℂ) ≤ (((1 / (commonDen : ℝ)) : ℝ) : ℂ) := by
             rw [Complex.le_def]
-            exact ⟨by positivity, by simp⟩
+            simp only [Complex.zero_re, Complex.ofReal_re, Complex.zero_im, Complex.ofReal_im]
+            exact ⟨by positivity, le_rfl⟩
           rw [hfinal]
           exact hP_psd.smul hinvD_nn
     · rw [if_neg hgb] at hmatch; exact absurd hmatch (by decide)
