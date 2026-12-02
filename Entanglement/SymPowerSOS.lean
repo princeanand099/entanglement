@@ -197,6 +197,16 @@ def intLinComb {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (T : Fin N → Matrix ι ι ℂ) (v : List (Fin N × ℤ)) : Matrix ι ι ℂ :=
   v.foldr (fun (a, na) acc => ((na : ℤ) : ℂ) • T a + acc) 0
 
+/-- Forces WHNF evaluation of a `Nat` to a canonical GMP literal before passing it to `f`,
+preventing call-by-name re-evaluation inside Lean 4's kernel. -/
+private def forceNat {α : Type*} (n : ℕ) (f : ℕ → α) : α :=
+  match n with
+  | 0 => f 0
+  | k + 1 => f (Nat.add k 1)
+
+private lemma forceNat_eq {α : Type*} (n : ℕ) (f : ℕ → α) : forceNat n f = f n := by
+  cases n <;> rfl
+
 /-- Balanced binary tree of `(pos, neg) : ℕ × ℕ` pairs for O(log N) kernel updates
 using 100% GMP-accelerated `Nat` arithmetic (depth 7 covers `N ≤ 128`). -/
 private inductive NatPairTree
@@ -930,24 +940,29 @@ private lemma gramEntryNat_comm {N : ℕ}
     rw [gramEntryNat_foldl_add, gramEntryNat_foldl_add, ih]
     ring
 
-private def gramRowNat {N : ℕ}
-    (gTerms : List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) (a : Fin N) : NatPairTree :=
-  gTerms.foldl (fun row (w, vP, vN) =>
-    let vaP := natVecCoeff vP a
-    let vaN := natVecCoeff vN a
+private def gramRowStep {N : ℕ} (a : Fin N) (row : NatPairTree)
+    (t : ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)) : NatPairTree :=
+  match t with
+  | (w, vP, vN) =>
+    forceNat (natVecCoeff vP a) fun vaP =>
+    forceNat (natVecCoeff vN a) fun vaN =>
     if Nat.beq vaP vaN then row
     else if Nat.ble vaN vaP then
-      let wva := Nat.mul w (Nat.sub vaP vaN)
-      let r1 := vP.foldl (fun r (b, nb) =>
-        if Nat.ble a.1 b.1 then r.addPos b.1 (Nat.mul wva nb) else r) row
-      vN.foldl (fun r (b, nb) =>
-        if Nat.ble a.1 b.1 then r.addNeg b.1 (Nat.mul wva nb) else r) r1
+      forceNat (Nat.mul w (Nat.sub vaP vaN)) fun wva =>
+        let r1 := vP.foldl (fun r (b, nb) =>
+          if Nat.ble a.1 b.1 then r.addPos b.1 (Nat.mul wva nb) else r) row
+        vN.foldl (fun r (b, nb) =>
+          if Nat.ble a.1 b.1 then r.addNeg b.1 (Nat.mul wva nb) else r) r1
     else
-      let wva := Nat.mul w (Nat.sub vaN vaP)
-      let r1 := vP.foldl (fun r (b, nb) =>
-        if Nat.ble a.1 b.1 then r.addNeg b.1 (Nat.mul wva nb) else r) row
-      vN.foldl (fun r (b, nb) =>
-        if Nat.ble a.1 b.1 then r.addPos b.1 (Nat.mul wva nb) else r) r1) (NatPairTree.zero 7)
+      forceNat (Nat.mul w (Nat.sub vaN vaP)) fun wva =>
+        let r1 := vP.foldl (fun r (b, nb) =>
+          if Nat.ble a.1 b.1 then r.addNeg b.1 (Nat.mul wva nb) else r) row
+        vN.foldl (fun r (b, nb) =>
+          if Nat.ble a.1 b.1 then r.addPos b.1 (Nat.mul wva nb) else r) r1
+
+private def gramRowNat {N : ℕ}
+    (gTerms : List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) (a : Fin N) : NatPairTree :=
+  gTerms.foldl (gramRowStep a) (NatPairTree.zero 7)
 
 private lemma gramRowNat_spec {N : ℕ} (hN : N ≤ 128)
     (gTerms : List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) (a : Fin N) :
@@ -1025,46 +1040,16 @@ private lemma gramRowNat_spec {N : ℕ} (hN : N ≤ 128)
       rw [hr'_get]; push_cast; ring
   have hfold : ∀ (terms : List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) (row : NatPairTree),
       row.Full 7 →
-      (terms.foldl (fun row (w, vP, vN) =>
-        let vaP := natVecCoeff vP a
-        let vaN := natVecCoeff vN a
-        if Nat.beq vaP vaN then row
-        else if Nat.ble vaN vaP then
-          let wva := Nat.mul w (Nat.sub vaP vaN)
-          let r1 := vP.foldl (fun r (b, nb) =>
-            if Nat.ble a.1 b.1 then r.addPos b.1 (Nat.mul wva nb) else r) row
-          vN.foldl (fun r (b, nb) =>
-            if Nat.ble a.1 b.1 then r.addNeg b.1 (Nat.mul wva nb) else r) r1
-        else
-          let wva := Nat.mul w (Nat.sub vaN vaP)
-          let r1 := vP.foldl (fun r (b, nb) =>
-            if Nat.ble a.1 b.1 then r.addNeg b.1 (Nat.mul wva nb) else r) row
-          vN.foldl (fun r (b, nb) =>
-            if Nat.ble a.1 b.1 then r.addPos b.1 (Nat.mul wva nb) else r) r1) row).Full 7 ∧
+      (terms.foldl (gramRowStep a) row).Full 7 ∧
       ∀ b : Fin N, a.1 ≤ b.1 →
-        (terms.foldl (fun row (w, vP, vN) =>
-          let vaP := natVecCoeff vP a
-          let vaN := natVecCoeff vN a
-          if Nat.beq vaP vaN then row
-          else if Nat.ble vaN vaP then
-            let wva := Nat.mul w (Nat.sub vaP vaN)
-            let r1 := vP.foldl (fun r (b, nb) =>
-              if Nat.ble a.1 b.1 then r.addPos b.1 (Nat.mul wva nb) else r) row
-            vN.foldl (fun r (b, nb) =>
-              if Nat.ble a.1 b.1 then r.addNeg b.1 (Nat.mul wva nb) else r) r1
-          else
-            let wva := Nat.mul w (Nat.sub vaN vaP)
-            let r1 := vP.foldl (fun r (b, nb) =>
-              if Nat.ble a.1 b.1 then r.addNeg b.1 (Nat.mul wva nb) else r) row
-            vN.foldl (fun r (b, nb) =>
-              if Nat.ble a.1 b.1 then r.addPos b.1 (Nat.mul wva nb) else r) r1) row).getZ b.1 =
+        (terms.foldl (gramRowStep a) row).getZ b.1 =
         row.getZ b.1 + gramEntryNat terms a b := by
     intro terms row hrow
     induction terms generalizing row with
     | nil => simp [gramEntryNat, hrow]
     | cons t rest ih =>
       rcases t with ⟨w, vP, vN⟩
-      simp only [List.foldl_cons]
+      simp only [List.foldl_cons, gramRowStep, forceNat_eq]
       simp_rw [gramEntryNat_cons]
       by_cases heq : Nat.beq (natVecCoeff vP a) (natVecCoeff vN a) = true
       · rw [if_pos heq]
@@ -1115,20 +1100,20 @@ private def addMulRowNat {N : ℕ} (adj : Fin N → Fin N)
   if Nat.beq gp gn then acc2
   else if Nat.ble gn gp then
     let d := Nat.sub gp gn
-    let s := if Nat.beq a.1 b.1 then d else Nat.mul 2 d
-    (mulTable (adj a) b).foldl (fun t (c, mc) =>
-      match mc with
-      | .ofNat 0 => t
-      | .ofNat (m + 1) => t.addPos c.1 (Nat.mul s (Nat.add m 1))
-      | .negSucc m => t.addNeg c.1 (Nat.mul s (Nat.add m 1))) acc2
+    forceNat (if Nat.beq a.1 b.1 then d else Nat.mul 2 d) fun s =>
+      (mulTable (adj a) b).foldl (fun t (c, mc) =>
+        match mc with
+        | .ofNat 0 => t
+        | .ofNat (m + 1) => t.addPos c.1 (Nat.mul s (Nat.add m 1))
+        | .negSucc m => t.addNeg c.1 (Nat.mul s (Nat.add m 1))) acc2
   else
     let d := Nat.sub gn gp
-    let s := if Nat.beq a.1 b.1 then d else Nat.mul 2 d
-    (mulTable (adj a) b).foldl (fun t (c, mc) =>
-      match mc with
-      | .ofNat 0 => t
-      | .ofNat (m + 1) => t.addNeg c.1 (Nat.mul s (Nat.add m 1))
-      | .negSucc m => t.addPos c.1 (Nat.mul s (Nat.add m 1))) acc2
+    forceNat (if Nat.beq a.1 b.1 then d else Nat.mul 2 d) fun s =>
+      (mulTable (adj a) b).foldl (fun t (c, mc) =>
+        match mc with
+        | .ofNat 0 => t
+        | .ofNat (m + 1) => t.addNeg c.1 (Nat.mul s (Nat.add m 1))
+        | .negSucc m => t.addPos c.1 (Nat.mul s (Nat.add m 1))) acc2
 
 private def groupHasRow {N : ℕ}
     (gTerms : List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) (a : Fin N) : Bool :=
@@ -1301,7 +1286,7 @@ private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidable
           (if a.1 = b.1 then ((((gp : ℤ) - (gn : ℤ)) : ℤ) : ℂ) • intLinComb T (mulTable (adj a) b)
            else ((2 * ((gp : ℤ) - (gn : ℤ)) : ℤ) : ℂ) • intLinComb T (mulTable (adj a) b)) := by
     intro a b t gp gn ht
-    simp only [addMulRowNat]
+    simp only [addMulRowNat, forceNat_eq]
     by_cases h0 : Nat.beq gp gn = true
     · rw [if_pos h0]
       have h0' : gp = gn := Nat.beq_eq.mp h0
@@ -1698,30 +1683,36 @@ private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidable
 
 /-! ### 4. Automatic GCD-Reduction & Support-Grouped Multi-Tree Accumulation -/
 
-private def splitIntVec {N : ℕ} : List (Fin N × ℤ) → List (Fin N × ℕ) × List (Fin N × ℕ)
-  | [] => ([], [])
-  | (a, .ofNat 0) :: rest => splitIntVec rest
-  | (a, .ofNat (k + 1)) :: rest =>
-    let r := splitIntVec rest
-    ((a, Nat.add k 1) :: r.1, r.2)
-  | (a, .negSucc k) :: rest =>
-    let r := splitIntVec rest
-    (r.1, (a, Nat.add k 1) :: r.2)
+/-- Tail-recursive O(len) splitter (avoids call-by-name 2^len blowup in the kernel). -/
+private def splitIntVecAux {N : ℕ} :
+    List (Fin N × ℤ) → List (Fin N × ℕ) → List (Fin N × ℕ) → List (Fin N × ℕ) × List (Fin N × ℕ)
+  | [], accP, accN => (accP, accN)
+  | (a, .ofNat 0) :: rest, accP, accN => splitIntVecAux rest accP accN
+  | (a, .ofNat (k + 1)) :: rest, accP, accN => splitIntVecAux rest ((a, Nat.add k 1) :: accP) accN
+  | (a, .negSucc k) :: rest, accP, accN => splitIntVecAux rest accP ((a, Nat.add k 1) :: accN)
 
 private def natLcm (a b : ℕ) : ℕ :=
   if Nat.beq a 0 then 0
   else if Nat.beq b 0 then 0
   else Nat.mul (Nat.div a (Nat.gcd a b)) b
 
+private def forceTerms {N : ℕ} :
+    List (ℕ × ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)) → ℕ →
+    List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)) →
+    List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))
+  | [], _, acc => acc
+  | (p, q, vP, vN) :: rest, Dg, acc =>
+    forceNat (Nat.mul p (Nat.div Dg q)) fun wg =>
+      forceTerms rest Dg ((wg, vP, vN) :: acc)
+
 private def buildReducedGroup {N : ℕ} (commonDen : ℕ)
     (bucket : List (ℕ × ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) :
     List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) :=
   if bucket.isEmpty then []
   else
-    let Dg := bucket.foldl (fun acc (_, q, _, _) => natLcm acc q) 1
-    let Mg := Nat.div commonDen Dg
-    let gTerms := bucket.map fun (p, q, vP, vN) => (Nat.mul p (Nat.div Dg q), vP, vN)
-    [(Mg, gTerms)]
+    forceNat (bucket.foldl (fun acc (_, q, _, _) => natLcm acc q) 1) fun Dg =>
+    forceNat (Nat.div commonDen Dg) fun Mg =>
+      [(Mg, forceTerms bucket Dg [])]
 
 /-- Automatically reduces each term's weight `w / commonDen` via GMP `Nat.gcd` and partitions
 terms into 4 support-size buckets (`> 35`, `19..35`, `9..18`, `≤ 8`) so the dominant dense
@@ -1742,24 +1733,25 @@ private def groupReduceTerms {N : ℕ} (commonDen : ℕ)
     | (w, v) :: rest =>
       if Nat.beq w 0 then go b0 b1 b2 b3 rest
       else
-        let (vP, vN) := splitIntVec v
-        let len := Nat.add vP.length vN.length
-        if Nat.beq len 0 then go b0 b1 b2 b3 rest
-        else
-          let g := Nat.gcd w commonDen
-          let p := Nat.div w g
-          let q := Nat.div commonDen g
-          if Nat.ble 36 len then go ((p, q, vP, vN) :: b0) b1 b2 b3 rest
-          else if Nat.ble 19 len then go b0 ((p, q, vP, vN) :: b1) b2 b3 rest
-          else if Nat.ble 9 len then go b0 b1 ((p, q, vP, vN) :: b2) b3 rest
-          else go b0 b1 b2 ((p, q, vP, vN) :: b3) rest
+        match splitIntVecAux v [] [] with
+        | (vP, vN) =>
+          forceNat (Nat.add vP.length vN.length) fun len =>
+          if Nat.beq len 0 then go b0 b1 b2 b3 rest
+          else
+            forceNat (Nat.gcd w commonDen) fun g =>
+            forceNat (Nat.div w g) fun p =>
+            forceNat (Nat.div commonDen g) fun q =>
+            if Nat.ble 36 len then go ((p, q, vP, vN) :: b0) b1 b2 b3 rest
+            else if Nat.ble 19 len then go b0 ((p, q, vP, vN) :: b1) b2 b3 rest
+            else if Nat.ble 9 len then go b0 b1 ((p, q, vP, vN) :: b2) b3 rest
+            else go b0 b1 b2 ((p, q, vP, vN) :: b3) rest
   go [] [] [] [] scaledTerms
 
 private def groupsSOSTreeNat {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (groups : List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)))) : NatPairTree :=
   groups.foldl (fun acc (M, gTerms) =>
-    acc.addScaledTree M (gramSOSTreeNat adj mulTable gTerms)) (NatPairTree.zero 7)
+    forceNat M fun M' => acc.addScaledTree M' (gramSOSTreeNat adj mulTable gTerms)) (NatPairTree.zero 7)
 
 private lemma groupsSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
     (hN : N ≤ 128)
@@ -1777,13 +1769,13 @@ private lemma groupsSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidab
   have hfold : ∀ (gs : List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))))
       (acc : NatPairTree), acc.Full 7 →
       (gs.foldl (fun acc (M, gTerms) =>
-        acc.addScaledTree M (gramSOSTreeNat adj mulTable gTerms)) acc).Full 7 ∧
+        forceNat M fun M' => acc.addScaledTree M' (gramSOSTreeNat adj mulTable gTerms)) acc).Full 7 ∧
       ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
         ((intScale : ℚ) : ℂ) •
           ∑ c : Fin N, (((gs.foldl (fun acc (M, gTerms) =>
-            acc.addScaledTree M (gramSOSTreeNat adj mulTable gTerms)) acc).getZ c.1 +
+            forceNat M fun M' => acc.addScaledTree M' (gramSOSTreeNat adj mulTable gTerms)) acc).getZ c.1 +
             (gs.foldl (fun acc (M, gTerms) =>
-              acc.addScaledTree M (gramSOSTreeNat adj mulTable gTerms)) acc).getZ (adj c).1 : ℤ) : ℂ) • T c =
+              forceNat M fun M' => acc.addScaledTree M' (gramSOSTreeNat adj mulTable gTerms)) acc).getZ (adj c).1 : ℤ) : ℂ) • T c =
           ((intScale : ℚ) : ℂ) •
             ∑ c : Fin N, ((acc.getZ c.1 + acc.getZ (adj c).1 : ℤ) : ℂ) • T c + (2 : ℂ) • P := by
     intro gs acc hacc
@@ -1791,7 +1783,7 @@ private lemma groupsSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidab
     | nil => exact ⟨hacc, 0, Matrix.PosSemidef.zero, by simp⟩
     | cons g rest ih =>
       rcases g with ⟨M, gTerms⟩
-      simp only [List.foldl_cons]
+      simp only [List.foldl_cons, forceNat_eq]
       obtain ⟨hg_full, Pg, hPg_psd, hPg_eq⟩ :=
         gramSOSTreeNat_spec hN T adj hadj_inv intScale mulTable hadj hmul gTerms
       let acc' := acc.addScaledTree M (gramSOSTreeNat adj mulTable gTerms)
@@ -1873,8 +1865,8 @@ private def checkSymTreeNat {N : ℕ} (adj : Fin N → Fin N) (ds2 : ℕ)
     let tree := NatPairTree.node l r
     tree.allLeaves (fun c p1 n1 =>
       if hc : c < N then
-        let pn2 := tree.getPN (adj ⟨c, hc⟩).1
-        checkLeafNat (Nat.add p1 pn2.1) (Nat.add n1 pn2.2) ds2 (targetND ⟨c, hc⟩)
+        match tree.getPN (adj ⟨c, hc⟩).1 with
+        | (p2, n2) => checkLeafNat (Nat.add p1 p2) (Nat.add n1 n2) ds2 (targetND ⟨c, hc⟩)
       else true) 0 1
 
 /-- Single-pass pure-`Nat` GMP SOS certificate checker using automatic GCD-reduction,
@@ -1888,9 +1880,9 @@ def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
   if Nat.ble N 128 then
     if Nat.beq commonDen 0 then false
     else
-      let ds2 : ℕ := Nat.mul 2 (Nat.mul commonDen scaleDen)
-      let groups := groupReduceTerms commonDen scaledTerms
-      checkSymTreeNat adj ds2 targetND (groupsSOSTreeNat adj mulTable groups)
+      forceNat (Nat.mul 2 (Nat.mul commonDen scaleDen)) fun ds2 =>
+        let groups := groupReduceTerms commonDen scaledTerms
+        checkSymTreeNat adj ds2 targetND (groupsSOSTreeNat adj mulTable groups)
   else false
 
 /-- **Pure-Nat GMP Gram-Collapsed SOS Positivity Theorem**:
@@ -1927,7 +1919,7 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
       intro c
       unfold checkScaledIntSOS at hmatch
       rw [if_pos hN, hD0] at hmatch
-      simp only [Bool.false_eq_true, ↓reduceIte] at hmatch
+      simp only [Bool.false_eq_true, ↓reduceIte, forceNat_eq] at hmatch
       cases ht : groupsSOSTreeNat adj mulTable groups with
       | leaf p n =>
         rw [ht] at hfull
