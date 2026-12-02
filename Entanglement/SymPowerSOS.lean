@@ -1688,9 +1688,11 @@ private def splitIntVecAux {N : ℕ} :
   | (a, .negSucc k) :: rest, accP, accN => splitIntVecAux rest accP ((a, Nat.add k 1) :: accN)
 
 private def natLcm (a b : ℕ) : ℕ :=
-  if Nat.beq a 0 then 0
-  else if Nat.beq b 0 then 0
-  else Nat.mul (Nat.div a (Nat.gcd a b)) b
+  forceNat a fun a' =>
+  forceNat b fun b' =>
+  if Nat.beq a' 0 then 0
+  else if Nat.beq b' 0 then 0
+  else Nat.mul (Nat.div a' (Nat.gcd a' b')) b'
 
 private def forceTerms {N : ℕ} :
     List (ℕ × ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)) → ℕ →
