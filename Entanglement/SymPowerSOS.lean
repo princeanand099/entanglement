@@ -297,20 +297,22 @@ private def NatPairQTree.getZ (t : NatPairQTree) (idx : ℕ) : ℤ :=
 private def NatPairQTree.addPos : NatPairQTree → ℕ → ℕ → NatPairQTree
   | .leaf p n, _, x => NatPairQTree.mkLeafP n (Nat.add p x)
   | .node4 c0 c1 c2 c3, idx, x =>
+    forceNat (Nat.div idx 4) fun q =>
     match Nat.mod idx 4 with
-    | 0 => forceTree (c0.addPos (Nat.div idx 4) x) fun c0' => .node4 c0' c1 c2 c3
-    | 1 => forceTree (c1.addPos (Nat.div idx 4) x) fun c1' => .node4 c0 c1' c2 c3
-    | 2 => forceTree (c2.addPos (Nat.div idx 4) x) fun c2' => .node4 c0 c1 c2' c3
-    | _ => forceTree (c3.addPos (Nat.div idx 4) x) fun c3' => .node4 c0 c1 c2 c3'
+    | 0 => forceTree (c0.addPos q x) fun c0' => .node4 c0' c1 c2 c3
+    | 1 => forceTree (c1.addPos q x) fun c1' => .node4 c0 c1' c2 c3
+    | 2 => forceTree (c2.addPos q x) fun c2' => .node4 c0 c1 c2' c3
+    | _ => forceTree (c3.addPos q x) fun c3' => .node4 c0 c1 c2 c3'
 
 private def NatPairQTree.addNeg : NatPairQTree → ℕ → ℕ → NatPairQTree
   | .leaf p n, _, x => NatPairQTree.mkLeafN p (Nat.add n x)
   | .node4 c0 c1 c2 c3, idx, x =>
+    forceNat (Nat.div idx 4) fun q =>
     match Nat.mod idx 4 with
-    | 0 => forceTree (c0.addNeg (Nat.div idx 4) x) fun c0' => .node4 c0' c1 c2 c3
-    | 1 => forceTree (c1.addNeg (Nat.div idx 4) x) fun c1' => .node4 c0 c1' c2 c3
-    | 2 => forceTree (c2.addNeg (Nat.div idx 4) x) fun c2' => .node4 c0 c1 c2' c3
-    | _ => forceTree (c3.addNeg (Nat.div idx 4) x) fun c3' => .node4 c0 c1 c2 c3'
+    | 0 => forceTree (c0.addNeg q x) fun c0' => .node4 c0' c1 c2 c3
+    | 1 => forceTree (c1.addNeg q x) fun c1' => .node4 c0 c1' c2 c3
+    | 2 => forceTree (c2.addNeg q x) fun c2' => .node4 c0 c1 c2' c3
+    | _ => forceTree (c3.addNeg q x) fun c3' => .node4 c0 c1 c2 c3'
 
 private def NatPairQTree.addTree : NatPairQTree → NatPairQTree → NatPairQTree
   | .leaf p1 n1, .leaf p2 n2 => NatPairQTree.mkLeafPN (Nat.add p1 p2) (Nat.add n1 n2)
@@ -406,7 +408,7 @@ private lemma NatPairQTree.addPos_full (d : ℕ) (t : NatPairQTree) (idx x : ℕ
     cases t with
     | leaf _ _ => exact absurd ht id
     | node4 c0 c1 c2 c3 =>
-      simp only [NatPairQTree.addPos, forceTree_eq]
+      simp only [NatPairQTree.addPos, forceNat_eq, forceTree_eq]
       match Nat.mod idx 4 with
       | 0 => exact ⟨ih c0 _ ht.1, ht.2.1, ht.2.2.1, ht.2.2.2⟩
       | 1 => exact ⟨ht.1, ih c1 _ ht.2.1, ht.2.2.1, ht.2.2.2⟩
@@ -424,7 +426,7 @@ private lemma NatPairQTree.addNeg_full (d : ℕ) (t : NatPairQTree) (idx x : ℕ
     cases t with
     | leaf _ _ => exact absurd ht id
     | node4 c0 c1 c2 c3 =>
-      simp only [NatPairQTree.addNeg, forceTree_eq]
+      simp only [NatPairQTree.addNeg, forceNat_eq, forceTree_eq]
       match Nat.mod idx 4 with
       | 0 => exact ⟨ih c0 _ ht.1, ht.2.1, ht.2.2.1, ht.2.2.2⟩
       | 1 => exact ⟨ht.1, ih c1 _ ht.2.1, ht.2.2.1, ht.2.2.2⟩
@@ -449,14 +451,13 @@ private lemma NatPairQTree.getP_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
       have hk' : k / 4 < 4 ^ d := by rw [pow_succ] at hk; omega
       have hmi : idx % 4 < 4 := Nat.mod_lt idx (by omega)
       have hmk : k % 4 < 4 := Nat.mod_lt k (by omega)
-      simp only [NatPairQTree.addPos, forceTree_eq]
+      simp only [NatPairQTree.addPos, forceNat_eq, forceTree_eq]
       cases h1 : Nat.mod idx 4 with
       | zero =>
         simp only [NatPairQTree.getP]
         have h1' : idx % 4 = 0 := h1
         cases h2 : Nat.mod k 4 with
         | zero =>
-          dsimp only
           have h2' : k % 4 = 0 := h2
           rw [ih c0 (Nat.div idx 4) (Nat.div k 4) ht.1 hi' hk']
           have hiff : (Nat.div k 4 = Nat.div idx 4) ↔ (k = idx) := by change (k / 4 = idx / 4) ↔ (k = idx); omega
@@ -467,11 +468,11 @@ private lemma NatPairQTree.getP_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
           have h2' : k % 4 = m + 1 := h2
           have hne : k ≠ idx := by omega
           cases m with
-          | zero => dsimp only; simp [hne]
+          | zero => simp [hne]
           | succ m =>
             cases m with
-            | zero => dsimp only; simp [hne]
-            | succ m => dsimp only; simp [hne]
+            | zero => simp [hne]
+            | succ m => simp [hne]
       | succ n =>
         cases n with
         | zero =>
@@ -479,13 +480,11 @@ private lemma NatPairQTree.getP_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
           have h1' : idx % 4 = 1 := h1
           cases h2 : Nat.mod k 4 with
           | zero =>
-            dsimp only
             have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
           | succ m =>
             have h2' : k % 4 = m + 1 := h2
             cases m with
             | zero =>
-              dsimp only
               rw [ih c1 (Nat.div idx 4) (Nat.div k 4) ht.2.1 hi' hk']
               have hiff : (Nat.div k 4 = Nat.div idx 4) ↔ (k = idx) := by change (k / 4 = idx / 4) ↔ (k = idx); omega
               by_cases hki : k = idx
@@ -494,8 +493,8 @@ private lemma NatPairQTree.getP_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
             | succ m =>
               have hne : k ≠ idx := by omega
               cases m with
-              | zero => dsimp only; simp [hne]
-              | succ m => dsimp only; simp [hne]
+              | zero => simp [hne]
+              | succ m => simp [hne]
         | succ n =>
           cases n with
           | zero =>
@@ -503,39 +502,35 @@ private lemma NatPairQTree.getP_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
             have h1' : idx % 4 = 2 := h1
             cases h2 : Nat.mod k 4 with
             | zero =>
-              dsimp only
               have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
             | succ m =>
               have h2' : k % 4 = m + 1 := h2
               cases m with
-              | zero => dsimp only; have hne : k ≠ idx := by omega; simp [hne]
+              | zero => have hne : k ≠ idx := by omega; simp [hne]
               | succ m =>
                 cases m with
                 | zero =>
-                  dsimp only
                   rw [ih c2 (Nat.div idx 4) (Nat.div k 4) ht.2.2.1 hi' hk']
                   have hiff : (Nat.div k 4 = Nat.div idx 4) ↔ (k = idx) := by change (k / 4 = idx / 4) ↔ (k = idx); omega
                   by_cases hki : k = idx
                   · simp [hki, hiff.mpr hki]
                   · simp [hki, mt hiff.mp hki]
-                | succ m => dsimp only; have hne : k ≠ idx := by omega; simp [hne]
+                | succ m => have hne : k ≠ idx := by omega; simp [hne]
           | succ n =>
             simp only [NatPairQTree.getP]
             have h1' : idx % 4 = n + 3 := h1
             have hn0 : n = 0 := by omega
             cases h2 : Nat.mod k 4 with
             | zero =>
-              dsimp only
               have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
             | succ m =>
               have h2' : k % 4 = m + 1 := h2
               cases m with
-              | zero => dsimp only; have hne : k ≠ idx := by omega; simp [hne]
+              | zero => have hne : k ≠ idx := by omega; simp [hne]
               | succ m =>
                 cases m with
-                | zero => dsimp only; have hne : k ≠ idx := by omega; simp [hne]
+                | zero => have hne : k ≠ idx := by omega; simp [hne]
                 | succ m =>
-                  dsimp only
                   have hm0 : m = 0 := by omega
                   rw [ih c3 (Nat.div idx 4) (Nat.div k 4) ht.2.2.2 hi' hk']
                   have hiff : (Nat.div k 4 = Nat.div idx 4) ↔ (k = idx) := by change (k / 4 = idx / 4) ↔ (k = idx); omega
@@ -554,12 +549,12 @@ private lemma NatPairQTree.getN_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
     cases t with
     | leaf _ _ => exact absurd ht id
     | node4 c0 c1 c2 c3 =>
-      simp only [NatPairQTree.addPos, forceTree_eq]
+      simp only [NatPairQTree.addPos, forceNat_eq, forceTree_eq]
       cases Nat.mod idx 4 with
       | zero =>
         simp only [NatPairQTree.getN]
         cases Nat.mod k 4 with
-        | zero => dsimp only; exact ih c0 _ _ ht.1
+        | zero => exact ih c0 _ _ ht.1
         | succ m => cases m with | zero => rfl | succ m => cases m <;> rfl
       | succ n =>
         cases n with
@@ -567,19 +562,19 @@ private lemma NatPairQTree.getN_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
           simp only [NatPairQTree.getN]
           cases Nat.mod k 4 with
           | zero => rfl
-          | succ m => cases m with | zero => dsimp only; exact ih c1 _ _ ht.2.1 | succ m => cases m <;> rfl
+          | succ m => cases m with | zero => exact ih c1 _ _ ht.2.1 | succ m => cases m <;> rfl
         | succ n =>
           cases n with
           | zero =>
             simp only [NatPairQTree.getN]
             cases Nat.mod k 4 with
             | zero => rfl
-            | succ m => cases m with | zero => rfl | succ m => cases m with | zero => dsimp only; exact ih c2 _ _ ht.2.2.1 | succ _ => rfl
+            | succ m => cases m with | zero => rfl | succ m => cases m with | zero => exact ih c2 _ _ ht.2.2.1 | succ _ => rfl
           | succ n =>
             simp only [NatPairQTree.getN]
             cases Nat.mod k 4 with
             | zero => rfl
-            | succ m => cases m with | zero => rfl | succ m => cases m with | zero => rfl | succ _ => dsimp only; exact ih c3 _ _ ht.2.2.2
+            | succ m => cases m with | zero => rfl | succ m => cases m with | zero => rfl | succ _ => exact ih c3 _ _ ht.2.2.2
 
 private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : ℕ)
     (ht : t.Full d) (hi : idx < 4 ^ d) (hk : k < 4 ^ d) :
@@ -599,14 +594,13 @@ private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
       have hk' : k / 4 < 4 ^ d := by rw [pow_succ] at hk; omega
       have hmi : idx % 4 < 4 := Nat.mod_lt idx (by omega)
       have hmk : k % 4 < 4 := Nat.mod_lt k (by omega)
-      simp only [NatPairQTree.addNeg, forceTree_eq]
+      simp only [NatPairQTree.addNeg, forceNat_eq, forceTree_eq]
       cases h1 : Nat.mod idx 4 with
       | zero =>
         simp only [NatPairQTree.getN]
         have h1' : idx % 4 = 0 := h1
         cases h2 : Nat.mod k 4 with
         | zero =>
-          dsimp only
           have h2' : k % 4 = 0 := h2
           rw [ih c0 (Nat.div idx 4) (Nat.div k 4) ht.1 hi' hk']
           have hiff : (Nat.div k 4 = Nat.div idx 4) ↔ (k = idx) := by change (k / 4 = idx / 4) ↔ (k = idx); omega
@@ -617,11 +611,11 @@ private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
           have h2' : k % 4 = m + 1 := h2
           have hne : k ≠ idx := by omega
           cases m with
-          | zero => dsimp only; simp [hne]
+          | zero => simp [hne]
           | succ m =>
             cases m with
-            | zero => dsimp only; simp [hne]
-            | succ m => dsimp only; simp [hne]
+            | zero => simp [hne]
+            | succ m => simp [hne]
       | succ n =>
         cases n with
         | zero =>
@@ -629,13 +623,11 @@ private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
           have h1' : idx % 4 = 1 := h1
           cases h2 : Nat.mod k 4 with
           | zero =>
-            dsimp only
             have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
           | succ m =>
             have h2' : k % 4 = m + 1 := h2
             cases m with
             | zero =>
-              dsimp only
               rw [ih c1 (Nat.div idx 4) (Nat.div k 4) ht.2.1 hi' hk']
               have hiff : (Nat.div k 4 = Nat.div idx 4) ↔ (k = idx) := by change (k / 4 = idx / 4) ↔ (k = idx); omega
               by_cases hki : k = idx
@@ -644,8 +636,8 @@ private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
             | succ m =>
               have hne : k ≠ idx := by omega
               cases m with
-              | zero => dsimp only; simp [hne]
-              | succ m => dsimp only; simp [hne]
+              | zero => simp [hne]
+              | succ m => simp [hne]
         | succ n =>
           cases n with
           | zero =>
@@ -653,39 +645,35 @@ private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
             have h1' : idx % 4 = 2 := h1
             cases h2 : Nat.mod k 4 with
             | zero =>
-              dsimp only
               have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
             | succ m =>
               have h2' : k % 4 = m + 1 := h2
               cases m with
-              | zero => dsimp only; have hne : k ≠ idx := by omega; simp [hne]
+              | zero => have hne : k ≠ idx := by omega; simp [hne]
               | succ m =>
                 cases m with
                 | zero =>
-                  dsimp only
                   rw [ih c2 (Nat.div idx 4) (Nat.div k 4) ht.2.2.1 hi' hk']
                   have hiff : (Nat.div k 4 = Nat.div idx 4) ↔ (k = idx) := by change (k / 4 = idx / 4) ↔ (k = idx); omega
                   by_cases hki : k = idx
                   · simp [hki, hiff.mpr hki]
                   · simp [hki, mt hiff.mp hki]
-                | succ m => dsimp only; have hne : k ≠ idx := by omega; simp [hne]
+                | succ m => have hne : k ≠ idx := by omega; simp [hne]
           | succ n =>
             simp only [NatPairQTree.getN]
             have h1' : idx % 4 = n + 3 := h1
             have hn0 : n = 0 := by omega
             cases h2 : Nat.mod k 4 with
             | zero =>
-              dsimp only
               have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
             | succ m =>
               have h2' : k % 4 = m + 1 := h2
               cases m with
-              | zero => dsimp only; have hne : k ≠ idx := by omega; simp [hne]
+              | zero => have hne : k ≠ idx := by omega; simp [hne]
               | succ m =>
                 cases m with
-                | zero => dsimp only; have hne : k ≠ idx := by omega; simp [hne]
+                | zero => have hne : k ≠ idx := by omega; simp [hne]
                 | succ m =>
-                  dsimp only
                   have hm0 : m = 0 := by omega
                   rw [ih c3 (Nat.div idx 4) (Nat.div k 4) ht.2.2.2 hi' hk']
                   have hiff : (Nat.div k 4 = Nat.div idx 4) ↔ (k = idx) := by change (k / 4 = idx / 4) ↔ (k = idx); omega
@@ -704,12 +692,12 @@ private lemma NatPairQTree.getP_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
     cases t with
     | leaf _ _ => exact absurd ht id
     | node4 c0 c1 c2 c3 =>
-      simp only [NatPairQTree.addNeg, forceTree_eq]
+      simp only [NatPairQTree.addNeg, forceNat_eq, forceTree_eq]
       cases Nat.mod idx 4 with
       | zero =>
         simp only [NatPairQTree.getP]
         cases Nat.mod k 4 with
-        | zero => dsimp only; exact ih c0 _ _ ht.1
+        | zero => exact ih c0 _ _ ht.1
         | succ m => cases m with | zero => rfl | succ m => cases m <;> rfl
       | succ n =>
         cases n with
@@ -717,19 +705,19 @@ private lemma NatPairQTree.getP_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
           simp only [NatPairQTree.getP]
           cases Nat.mod k 4 with
           | zero => rfl
-          | succ m => cases m with | zero => dsimp only; exact ih c1 _ _ ht.2.1 | succ m => cases m <;> rfl
+          | succ m => cases m with | zero => exact ih c1 _ _ ht.2.1 | succ m => cases m <;> rfl
         | succ n =>
           cases n with
           | zero =>
             simp only [NatPairQTree.getP]
             cases Nat.mod k 4 with
             | zero => rfl
-            | succ m => cases m with | zero => rfl | succ m => cases m with | zero => dsimp only; exact ih c2 _ _ ht.2.2.1 | succ _ => rfl
+            | succ m => cases m with | zero => rfl | succ m => cases m with | zero => exact ih c2 _ _ ht.2.2.1 | succ _ => rfl
           | succ n =>
             simp only [NatPairQTree.getP]
             cases Nat.mod k 4 with
             | zero => rfl
-            | succ m => cases m with | zero => rfl | succ m => cases m with | zero => rfl | succ _ => dsimp only; exact ih c3 _ _ ht.2.2.2
+            | succ m => cases m with | zero => rfl | succ m => cases m with | zero => rfl | succ _ => exact ih c3 _ _ ht.2.2.2
 
 private lemma NatPairQTree.getZ_addPos (d : ℕ) (t : NatPairQTree) (idx k x : ℕ)
     (ht : t.Full d) (hi : idx < 4 ^ d) (hk : k < 4 ^ d) :
@@ -1425,16 +1413,16 @@ private def addMulRowNat {N : ℕ} (adj : Fin N → Fin N)
         (mulTable (adj a) b).foldl (fun t (c, mc) =>
           match mc with
           | .ofNat 0 => t
-          | .ofNat (m + 1) => t.addPos c.1 (Nat.mul s (Nat.add m 1))
-          | .negSucc m => t.addNeg c.1 (Nat.mul s (Nat.add m 1))) acc2
+          | .ofNat (m + 1) => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))
+          | .negSucc m => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))) acc2
     | false =>
       let d := Nat.sub gn gp
       forceNat (match Nat.beq a.1 b.1 with | true => d | false => Nat.mul 2 d) fun s =>
         (mulTable (adj a) b).foldl (fun t (c, mc) =>
           match mc with
           | .ofNat 0 => t
-          | .ofNat (m + 1) => t.addNeg c.1 (Nat.mul s (Nat.add m 1))
-          | .negSucc m => t.addPos c.1 (Nat.mul s (Nat.add m 1))) acc2
+          | .ofNat (m + 1) => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))
+          | .negSucc m => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))) acc2
 
 private def gramSOSTreeNat {N : ℕ} (depth rDepth : ℕ) (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
@@ -1507,20 +1495,20 @@ private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidable
       (pairs.foldl (fun t (c, mc) =>
         match mc with
         | .ofNat 0 => t
-        | .ofNat (m + 1) => t.addPos c.1 (Nat.mul s (Nat.add m 1))
-        | .negSucc m => t.addNeg c.1 (Nat.mul s (Nat.add m 1))) t).Full depth ∧
+        | .ofNat (m + 1) => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))
+        | .negSucc m => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))) t).Full depth ∧
       ∑ c : Fin N, (((pairs.foldl (fun t (c, mc) =>
         match mc with
         | .ofNat 0 => t
-        | .ofNat (m + 1) => t.addPos c.1 (Nat.mul s (Nat.add m 1))
-        | .negSucc m => t.addNeg c.1 (Nat.mul s (Nat.add m 1))) t).getZ c.1 : ℤ) : ℂ) • T c =
+        | .ofNat (m + 1) => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))
+        | .negSucc m => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))) t).getZ c.1 : ℤ) : ℂ) • T c =
         (∑ c : Fin N, ((t.getZ c.1 : ℤ) : ℂ) • T c) + ((s : ℕ) : ℂ) • intLinComb T pairs := by
     intro t pairs s ht
     induction pairs generalizing t with
     | nil => simp [intLinComb, ht]
     | cons p rest ih =>
       rcases p with ⟨c0, mc⟩
-      simp only [List.foldl_cons, intLinComb, List.foldr_cons]
+      simp only [List.foldl_cons, intLinComb, List.foldr_cons, forceNat_eq]
       cases mc with
       | ofNat m =>
         cases m with
@@ -1553,20 +1541,20 @@ private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidable
       (pairs.foldl (fun t (c, mc) =>
         match mc with
         | .ofNat 0 => t
-        | .ofNat (m + 1) => t.addNeg c.1 (Nat.mul s (Nat.add m 1))
-        | .negSucc m => t.addPos c.1 (Nat.mul s (Nat.add m 1))) t).Full depth ∧
+        | .ofNat (m + 1) => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))
+        | .negSucc m => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))) t).Full depth ∧
       ∑ c : Fin N, (((pairs.foldl (fun t (c, mc) =>
         match mc with
         | .ofNat 0 => t
-        | .ofNat (m + 1) => t.addNeg c.1 (Nat.mul s (Nat.add m 1))
-        | .negSucc m => t.addPos c.1 (Nat.mul s (Nat.add m 1))) t).getZ c.1 : ℤ) : ℂ) • T c =
+        | .ofNat (m + 1) => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))
+        | .negSucc m => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))) t).getZ c.1 : ℤ) : ℂ) • T c =
         (∑ c : Fin N, ((t.getZ c.1 : ℤ) : ℂ) • T c) + (-((s : ℕ) : ℂ)) • intLinComb T pairs := by
     intro t pairs s ht
     induction pairs generalizing t with
     | nil => simp [intLinComb, ht]
     | cons p rest ih =>
       rcases p with ⟨c0, mc⟩
-      simp only [List.foldl_cons, intLinComb, List.foldr_cons]
+      simp only [List.foldl_cons, intLinComb, List.foldr_cons, forceNat_eq]
       cases mc with
       | ofNat m =>
         cases m with
