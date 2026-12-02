@@ -523,7 +523,6 @@ lemma Pack4.addScaledPos_represents (B : ℕ) (acc row : Pack4)
       (fun i => fP i + s * gP i) (fun i => fN i + s * gN i) := by
   rcases acc with ⟨ap0', ap1', ap2', ap3', an0', an1', an2', an3', atp', atn'⟩
   rcases row with ⟨rp0', rp1', rp2', rp3', rn0', rn1', rn2', rn3', rtp', rtn'⟩
-  dsimp only at *
   rcases hacc with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hrow with ⟨rp0, rp1, rp2, rp3, rn0, rn1, rn2, rn3, rtp, rtn⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -547,7 +546,6 @@ lemma Pack4.addScaledNeg_represents (B : ℕ) (acc row : Pack4)
       (fun i => fP i + s * gN i) (fun i => fN i + s * gP i) := by
   rcases acc with ⟨ap0', ap1', ap2', ap3', an0', an1', an2', an3', atp', atn'⟩
   rcases row with ⟨rp0', rp1', rp2', rp3', rn0', rn1', rn2', rn3', rtp', rtn'⟩
-  dsimp only at *
   rcases hacc with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hrow with ⟨rp0, rp1, rp2, rp3, rn0, rn1, rn2, rn3, rtp, rtn⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -570,7 +568,6 @@ lemma Pack4.add_represents (B : ℕ) (a b : Pack4)
     (a.add b).Represents B (fun i => fP i + gP i) (fun i => fN i + gN i) := by
   rcases a with ⟨ap0', ap1', ap2', ap3', an0', an1', an2', an3', atp', atn'⟩
   rcases b with ⟨bp0', bp1', bp2', bp3', bn0', bn1', bn2', bn3', btp', btn'⟩
-  dsimp only at *
   rcases ha with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hb with ⟨bp0, bp1, bp2, bp3, bn0, bn1, bn2, bn3, btp, btn⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
