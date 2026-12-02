@@ -415,8 +415,7 @@ private lemma NatPairTree.getP_addPos (d : ℕ) (t : NatPairTree) (idx k x : ℕ
         by_cases h2 : Nat.beq (Nat.mod k 2) 0 = true
         · have h2' : k % 2 = 0 := Nat.beq_eq.mp h2
           rw [if_pos h2, if_pos h2, ih l (Nat.div idx 2) (Nat.div k 2) ht.1 hi' hk']
-          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by
-            change (k / 2 = idx / 2) ↔ (k = idx); omega
+          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by change (k / 2 = idx / 2) ↔ (k = idx); omega
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
@@ -434,8 +433,7 @@ private lemma NatPairTree.getP_addPos (d : ℕ) (t : NatPairTree) (idx k x : ℕ
           simp [hne]
         · have h2' : k % 2 ≠ 0 := fun h => h2 (Nat.beq_eq.mpr h)
           rw [if_neg h2, if_neg h2, ih r (Nat.div idx 2) (Nat.div k 2) ht.2 hi' hk']
-          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by
-            change (k / 2 = idx / 2) ↔ (k = idx); omega
+          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by change (k / 2 = idx / 2) ↔ (k = idx); omega
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
@@ -486,8 +484,7 @@ private lemma NatPairTree.getN_addNeg (d : ℕ) (t : NatPairTree) (idx k x : ℕ
         by_cases h2 : Nat.beq (Nat.mod k 2) 0 = true
         · have h2' : k % 2 = 0 := Nat.beq_eq.mp h2
           rw [if_pos h2, if_pos h2, ih l (Nat.div idx 2) (Nat.div k 2) ht.1 hi' hk']
-          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by
-            change (k / 2 = idx / 2) ↔ (k = idx); omega
+          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by change (k / 2 = idx / 2) ↔ (k = idx); omega
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
@@ -505,8 +502,7 @@ private lemma NatPairTree.getN_addNeg (d : ℕ) (t : NatPairTree) (idx k x : ℕ
           simp [hne]
         · have h2' : k % 2 ≠ 0 := fun h => h2 (Nat.beq_eq.mpr h)
           rw [if_neg h2, if_neg h2, ih r (Nat.div idx 2) (Nat.div k 2) ht.2 hi' hk']
-          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by
-            change (k / 2 = idx / 2) ↔ (k = idx); omega
+          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by change (k / 2 = idx / 2) ↔ (k = idx); omega
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
@@ -1783,7 +1779,8 @@ private lemma groupsSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidab
     | nil => exact ⟨hacc, 0, Matrix.PosSemidef.zero, by simp⟩
     | cons g rest ih =>
       rcases g with ⟨M, gTerms⟩
-      simp only [List.foldl_cons, forceNat_eq]
+      simp only [List.foldl_cons]
+      rw [forceNat_eq M]
       obtain ⟨hg_full, Pg, hPg_psd, hPg_eq⟩ :=
         gramSOSTreeNat_spec hN T adj hadj_inv intScale mulTable hadj hmul gTerms
       let acc' := acc.addScaledTree M (gramSOSTreeNat adj mulTable gTerms)
