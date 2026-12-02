@@ -44,10 +44,30 @@ lemma packBase_pos : 0 < packBase := by
 
 /-- Precomputed powers `B^0, B^1, ..., B^23` computed once per SOS check. -/
 structure Pow24 where
-  b0 : ℕ; b1 : ℕ; b2 : ℕ; b3 : ℕ; b4 : ℕ; b5 : ℕ
-  b6 : ℕ; b7 : ℕ; b8 : ℕ; b9 : ℕ; b10 : ℕ; b11 : ℕ
-  b12 : ℕ; b13 : ℕ; b14 : ℕ; b15 : ℕ; b16 : ℕ; b17 : ℕ
-  b18 : ℕ; b19 : ℕ; b20 : ℕ; b21 : ℕ; b22 : ℕ; b23 : ℕ
+  b0 : ℕ
+  b1 : ℕ
+  b2 : ℕ
+  b3 : ℕ
+  b4 : ℕ
+  b5 : ℕ
+  b6 : ℕ
+  b7 : ℕ
+  b8 : ℕ
+  b9 : ℕ
+  b10 : ℕ
+  b11 : ℕ
+  b12 : ℕ
+  b13 : ℕ
+  b14 : ℕ
+  b15 : ℕ
+  b16 : ℕ
+  b17 : ℕ
+  b18 : ℕ
+  b19 : ℕ
+  b20 : ℕ
+  b21 : ℕ
+  b22 : ℕ
+  b23 : ℕ
 
 def mkPow24 (B : ℕ) : Pow24 :=
   forceNat 1 fun p0 =>
@@ -137,7 +157,7 @@ lemma forcePow24_eq {α : Type*} (p : Pow24) (f : Pow24 → α) : forcePow24 p f
 
 lemma Pow24.get_mkPow24 (B r : ℕ) (hr : r < 24) :
     (mkPow24 B).get r = B ^ r := by
-  interval_cases r <;> (dsimp [mkPow24, Pow24.get, forceNat]; simp only [nat_mul_eq]; ring)
+  interval_cases r <;> (simp only [mkPow24, Pow24.get, forceNat_eq, nat_mul_eq]; dsimp only [Nat.ble]; ring)
 
 /-- Exact base-`B` digit extraction lemma. -/
 lemma poly_extract {B : ℕ} (hB : 0 < B) :
@@ -169,9 +189,16 @@ lemma poly_extract {B : ℕ} (hB : 0 < B) :
 /-- 4-bucket base-`B` packed GMP `Nat` accumulator covering up to `96` coordinates (`4 × 24`),
 with separate positive/negative lanes and scalar overflow-bound trackers `totP`, `totN`. -/
 structure Pack4 where
-  p0 : ℕ; p1 : ℕ; p2 : ℕ; p3 : ℕ
-  n0 : ℕ; n1 : ℕ; n2 : ℕ; n3 : ℕ
-  totP : ℕ; totN : ℕ
+  p0 : ℕ
+  p1 : ℕ
+  p2 : ℕ
+  p3 : ℕ
+  n0 : ℕ
+  n1 : ℕ
+  n2 : ℕ
+  n3 : ℕ
+  totP : ℕ
+  totN : ℕ
 
 def forcePack4 {α : Type*} (pk : Pack4) (f : Pack4 → α) : α :=
   match pk with
@@ -249,24 +276,26 @@ lemma sum_add_ite_pow (B offset ci x : ℕ) (hoff : offset + 24 ≤ 96)
   have h1 : ∀ i : Fin 24,
       (f ⟨i.1 + offset, by omega⟩ + if i.1 + offset = ci then x else 0) * B ^ i.1 =
       f ⟨i.1 + offset, by omega⟩ * B ^ i.1 + (if i.1 + offset = ci then x * B ^ i.1 else 0) := by
-    intro i; split_ifs <;> ring
+    intro i
+    by_cases h : i.1 + offset = ci
+    · rw [if_pos h, if_pos h, add_mul]
+    · rw [if_neg h, if_neg h, add_zero, add_zero]
   simp_rw [h1, Finset.sum_add_distrib]
   congr 1
   by_cases hr : offset ≤ ci ∧ ci < offset + 24
   · rw [if_pos hr]
     rw [Finset.sum_eq_single ⟨ci - offset, by omega⟩]
     · have heq : (ci - offset) + offset = ci := by omega
-      simp [heq]
+      rw [if_pos heq]
     · intro j _ hj
-      have hne : j.1 + offset ≠ ci := by
-        intro h; apply hj; ext; omega
-      simp [hne]
+      have hne : j.1 + offset ≠ ci := fun h => hj (Fin.ext (by omega))
+      rw [if_neg hne]
     · intro hm; exact absurd (Finset.mem_univ _) hm
   · rw [if_neg hr]
     apply Finset.sum_eq_zero
     intro j _
     have hne : j.1 + offset ≠ ci := by omega
-    simp [hne]
+    rw [if_neg hne]
 
 lemma Pack4.addPos_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
     (hrep : pk.Represents B fP fN) (ci x : ℕ) (hci : ci < 96) :
@@ -304,18 +333,18 @@ lemma Pack4.addPos_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
         have : ¬ 24 ≤ ci := fun h => by rw [Nat.ble_eq.mpr h] at h24; exact Bool.noConfusion h24
         omega
       refine ⟨?_, ?_, ?_, ?_, hn0, hn1, hn2, hn3, htot, htn⟩
-      · simp only [nat_add_eq, nat_mul_eq, Pow24.get_mkPow24 B ci hlt24, hs0, hlt24, ↓reduceIte]
-      · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
-      · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
-      · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
+      · rw [hs0, if_pos hlt24, nat_add_eq, nat_mul_eq, Pow24.get_mkPow24 B ci hlt24]
+      · rw [hs1, if_neg (by omega), add_zero]
+      · rw [hs2, if_neg (by omega), add_zero]
+      · rw [hs3, if_neg (by omega), add_zero]
     | true =>
       have hge24 : 24 ≤ ci := Nat.ble_eq.mp h24
       refine ⟨?_, ?_, ?_, ?_, hn0, hn1, hn2, hn3, htot, htn⟩
-      · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
-      · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 24) (by omega), hs1, show 24 ≤ ci ∧ ci < 48 by omega, ↓reduceIte]
-      · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
-      · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
+      · rw [hs0, if_neg (by omega), add_zero]
+      · rw [hs1, if_pos ⟨hge24, hlt48⟩, nat_add_eq, nat_mul_eq, nat_sub_eq,
+          Pow24.get_mkPow24 B (ci - 24) (by omega)]
+      · rw [hs2, if_neg (by omega), add_zero]
+      · rw [hs3, if_neg (by omega), add_zero]
   | true =>
     have hge48 : 48 ≤ ci := Nat.ble_eq.mp h48
     cases h72 : Nat.ble 72 ci with
@@ -324,19 +353,19 @@ lemma Pack4.addPos_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
         have : ¬ 72 ≤ ci := fun h => by rw [Nat.ble_eq.mpr h] at h72; exact Bool.noConfusion h72
         omega
       refine ⟨?_, ?_, ?_, ?_, hn0, hn1, hn2, hn3, htot, htn⟩
-      · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
-      · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
-      · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 48) (by omega), hs2, show 48 ≤ ci ∧ ci < 72 by omega, ↓reduceIte]
-      · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
+      · rw [hs0, if_neg (by omega), add_zero]
+      · rw [hs1, if_neg (by omega), add_zero]
+      · rw [hs2, if_pos ⟨hge48, hlt72⟩, nat_add_eq, nat_mul_eq, nat_sub_eq,
+          Pow24.get_mkPow24 B (ci - 48) (by omega)]
+      · rw [hs3, if_neg (by omega), add_zero]
     | true =>
       have hge72 : 72 ≤ ci := Nat.ble_eq.mp h72
       refine ⟨?_, ?_, ?_, ?_, hn0, hn1, hn2, hn3, htot, htn⟩
-      · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
-      · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
-      · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
-      · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 72) (by omega), hs3, show 72 ≤ ci ∧ ci < 96 by omega, ↓reduceIte]
+      · rw [hs0, if_neg (by omega), add_zero]
+      · rw [hs1, if_neg (by omega), add_zero]
+      · rw [hs2, if_neg (by omega), add_zero]
+      · rw [hs3, if_pos ⟨hge72, hci⟩, nat_add_eq, nat_mul_eq, nat_sub_eq,
+          Pow24.get_mkPow24 B (ci - 72) (by omega)]
 
 lemma Pack4.addNeg_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
     (hrep : pk.Represents B fP fN) (ci x : ℕ) (hci : ci < 96) :
@@ -374,18 +403,18 @@ lemma Pack4.addNeg_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
         have : ¬ 24 ≤ ci := fun h => by rw [Nat.ble_eq.mpr h] at h24; exact Bool.noConfusion h24
         omega
       refine ⟨hp0, hp1, hp2, hp3, ?_, ?_, ?_, ?_, htp, htot⟩
-      · simp only [nat_add_eq, nat_mul_eq, Pow24.get_mkPow24 B ci hlt24, hs0, hlt24, ↓reduceIte]
-      · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
-      · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
-      · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
+      · rw [hs0, if_pos hlt24, nat_add_eq, nat_mul_eq, Pow24.get_mkPow24 B ci hlt24]
+      · rw [hs1, if_neg (by omega), add_zero]
+      · rw [hs2, if_neg (by omega), add_zero]
+      · rw [hs3, if_neg (by omega), add_zero]
     | true =>
       have hge24 : 24 ≤ ci := Nat.ble_eq.mp h24
       refine ⟨hp0, hp1, hp2, hp3, ?_, ?_, ?_, ?_, htp, htot⟩
-      · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
-      · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 24) (by omega), hs1, show 24 ≤ ci ∧ ci < 48 by omega, ↓reduceIte]
-      · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
-      · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
+      · rw [hs0, if_neg (by omega), add_zero]
+      · rw [hs1, if_pos ⟨hge24, hlt48⟩, nat_add_eq, nat_mul_eq, nat_sub_eq,
+          Pow24.get_mkPow24 B (ci - 24) (by omega)]
+      · rw [hs2, if_neg (by omega), add_zero]
+      · rw [hs3, if_neg (by omega), add_zero]
   | true =>
     have hge48 : 48 ≤ ci := Nat.ble_eq.mp h48
     cases h72 : Nat.ble 72 ci with
@@ -394,19 +423,19 @@ lemma Pack4.addNeg_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
         have : ¬ 72 ≤ ci := fun h => by rw [Nat.ble_eq.mpr h] at h72; exact Bool.noConfusion h72
         omega
       refine ⟨hp0, hp1, hp2, hp3, ?_, ?_, ?_, ?_, htp, htot⟩
-      · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
-      · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
-      · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 48) (by omega), hs2, show 48 ≤ ci ∧ ci < 72 by omega, ↓reduceIte]
-      · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
+      · rw [hs0, if_neg (by omega), add_zero]
+      · rw [hs1, if_neg (by omega), add_zero]
+      · rw [hs2, if_pos ⟨hge48, hlt72⟩, nat_add_eq, nat_mul_eq, nat_sub_eq,
+          Pow24.get_mkPow24 B (ci - 48) (by omega)]
+      · rw [hs3, if_neg (by omega), add_zero]
     | true =>
       have hge72 : 72 ≤ ci := Nat.ble_eq.mp h72
       refine ⟨hp0, hp1, hp2, hp3, ?_, ?_, ?_, ?_, htp, htot⟩
-      · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
-      · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
-      · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
-      · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 72) (by omega), hs3, show 72 ≤ ci ∧ ci < 96 by omega, ↓reduceIte]
+      · rw [hs0, if_neg (by omega), add_zero]
+      · rw [hs1, if_neg (by omega), add_zero]
+      · rw [hs2, if_neg (by omega), add_zero]
+      · rw [hs3, if_pos ⟨hge72, hci⟩, nat_add_eq, nat_mul_eq, nat_sub_eq,
+          Pow24.get_mkPow24 B (ci - 72) (by omega)]
 
 /-- Adds `s * row` into `acc`, skipping zero buckets so nonnegative `mulTable` rows
 touch only the active positive buckets. -/
