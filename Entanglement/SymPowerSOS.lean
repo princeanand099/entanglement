@@ -337,7 +337,7 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
         rw [← rp3, ← rn3] at h3rep
         refine ⟨p3P, p3N, h3rep, ?_⟩
         rw [h3sum, h2sum, h1sum, h0sum]
-        have hz0 : ∑ c : Fin N, (((0 : ℤ) - (0 : ℤ) : ℤ) : ℂ) • T c = 0 := by simp
+        have hz0 : ∑ c : Fin N, ((((0 : ℕ) : ℤ) : ℂ) - (((0 : ℕ) : ℤ) : ℂ)) • T c = 0 := by simp
         rw [hz0, zero_add]
         -- Combine the 4 buckets of 24 into ∑ k : Fin 96
         let F96 : Fin 96 → Matrix ι ι ℂ := fun k =>
@@ -456,7 +456,7 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
     exact Fintype.sum_equiv e
       (fun c => (((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) : ℂ) • T (adj c))
       (fun c => (((fP ⟨(adj c).1, by omega⟩ : ℤ) - (fN ⟨(adj c).1, by omega⟩ : ℤ)) : ℂ) • T c)
-      (fun c => by simp [e, hadj_inv c])
+      (fun c => by dsimp only [e]; rw [Function.Involutive.coe_toPerm, hadj_inv c])
   have hH_add : H + Hᴴ = ((intScale : ℚ) : ℂ) •
       ∑ c : Fin N, ((((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) +
         ((fP ⟨(adj c).1, by omega⟩ : ℤ) - (fN ⟨(adj c).1, by omega⟩ : ℤ))) : ℂ) • T c := by
