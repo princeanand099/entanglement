@@ -227,46 +227,48 @@ lemma Pack4.zero_represents (B : ℕ) :
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> simp [Pack4.zero]
 
 def Pack4.addPos (pk : Pack4) (pow : Pow24) (ci x : ℕ) : Pack4 :=
-  forcePack4 pk fun pk =>
-  forceNat (Nat.add pk.totP x) fun tp' =>
-  match Nat.ble 48 ci with
-  | false =>
-    match Nat.ble 24 ci with
+  match pk with
+  | ⟨p0, p1, p2, p3, n0, n1, n2, n3, tp, tn⟩ =>
+    forceNat (Nat.add tp x) fun tp' =>
+    match Nat.ble 48 ci with
     | false =>
-      forceNat (Nat.add pk.p0 (Nat.mul x (pow.get ci))) fun p0' =>
-        { pk with p0 := p0', totP := tp' }
+      match Nat.ble 24 ci with
+      | false =>
+        forceNat (Nat.add p0 (Nat.mul x (pow.get ci))) fun p0' =>
+          ⟨p0', p1, p2, p3, n0, n1, n2, n3, tp', tn⟩
+      | true =>
+        forceNat (Nat.add p1 (Nat.mul x (pow.get (Nat.sub ci 24)))) fun p1' =>
+          ⟨p0, p1', p2, p3, n0, n1, n2, n3, tp', tn⟩
     | true =>
-      forceNat (Nat.add pk.p1 (Nat.mul x (pow.get (Nat.sub ci 24)))) fun p1' =>
-        { pk with p1 := p1', totP := tp' }
-  | true =>
-    match Nat.ble 72 ci with
-    | false =>
-      forceNat (Nat.add pk.p2 (Nat.mul x (pow.get (Nat.sub ci 48)))) fun p2' =>
-        { pk with p2 := p2', totP := tp' }
-    | true =>
-      forceNat (Nat.add pk.p3 (Nat.mul x (pow.get (Nat.sub ci 72)))) fun p3' =>
-        { pk with p3 := p3', totP := tp' }
+      match Nat.ble 72 ci with
+      | false =>
+        forceNat (Nat.add p2 (Nat.mul x (pow.get (Nat.sub ci 48)))) fun p2' =>
+          ⟨p0, p1, p2', p3, n0, n1, n2, n3, tp', tn⟩
+      | true =>
+        forceNat (Nat.add p3 (Nat.mul x (pow.get (Nat.sub ci 72)))) fun p3' =>
+          ⟨p0, p1, p2, p3', n0, n1, n2, n3, tp', tn⟩
 
 def Pack4.addNeg (pk : Pack4) (pow : Pow24) (ci x : ℕ) : Pack4 :=
-  forcePack4 pk fun pk =>
-  forceNat (Nat.add pk.totN x) fun tn' =>
-  match Nat.ble 48 ci with
-  | false =>
-    match Nat.ble 24 ci with
+  match pk with
+  | ⟨p0, p1, p2, p3, n0, n1, n2, n3, tp, tn⟩ =>
+    forceNat (Nat.add tn x) fun tn' =>
+    match Nat.ble 48 ci with
     | false =>
-      forceNat (Nat.add pk.n0 (Nat.mul x (pow.get ci))) fun n0' =>
-        { pk with n0 := n0', totN := tn' }
+      match Nat.ble 24 ci with
+      | false =>
+        forceNat (Nat.add n0 (Nat.mul x (pow.get ci))) fun n0' =>
+          ⟨p0, p1, p2, p3, n0', n1, n2, n3, tp, tn'⟩
+      | true =>
+        forceNat (Nat.add n1 (Nat.mul x (pow.get (Nat.sub ci 24)))) fun n1' =>
+          ⟨p0, p1, p2, p3, n0, n1', n2, n3, tp, tn'⟩
     | true =>
-      forceNat (Nat.add pk.n1 (Nat.mul x (pow.get (Nat.sub ci 24)))) fun n1' =>
-        { pk with n1 := n1', totN := tn' }
-  | true =>
-    match Nat.ble 72 ci with
-    | false =>
-      forceNat (Nat.add pk.n2 (Nat.mul x (pow.get (Nat.sub ci 48)))) fun n2' =>
-        { pk with n2 := n2', totN := tn' }
-    | true =>
-      forceNat (Nat.add pk.n3 (Nat.mul x (pow.get (Nat.sub ci 72)))) fun n3' =>
-        { pk with n3 := n3', totN := tn' }
+      match Nat.ble 72 ci with
+      | false =>
+        forceNat (Nat.add n2 (Nat.mul x (pow.get (Nat.sub ci 48)))) fun n2' =>
+          ⟨p0, p1, p2, p3, n0, n1, n2', n3, tp, tn'⟩
+      | true =>
+        forceNat (Nat.add n3 (Nat.mul x (pow.get (Nat.sub ci 72)))) fun n3' =>
+          ⟨p0, p1, p2, p3, n0, n1, n2, n3', tp, tn'⟩
 
 lemma sum_add_ite_pow (B m offset ci x : ℕ) (hoff : offset + m ≤ 96)
     (f : Fin 96 → ℕ) :
@@ -318,8 +320,10 @@ lemma Pack4.addPos_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
       pk.p3 + if 72 ≤ ci ∧ ci < 96 then x * B ^ (ci - 72) else 0 := by
     have h := sum_add_ite_pow B 24 72 ci x (by omega) fP
     simpa [hp3] using h
+  rcases pk with ⟨p0, p1, p2, p3, n0, n1, n2, n3, tp, tn⟩
+  dsimp only at *
   unfold Pack4.addPos
-  simp only [forcePack4_eq, forceNat_eq]
+  simp only [forceNat_eq]
   cases h48 : Nat.ble 48 ci with
   | false =>
     have hlt48 : ci < 48 := by
@@ -392,8 +396,10 @@ lemma Pack4.addNeg_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
       pk.n3 + if 72 ≤ ci ∧ ci < 96 then x * B ^ (ci - 72) else 0 := by
     have h := sum_add_ite_pow B 24 72 ci x (by omega) fN
     simpa [hn3] using h
+  rcases pk with ⟨p0, p1, p2, p3, n0, n1, n2, n3, tp, tn⟩
+  dsimp only at *
   unfold Pack4.addNeg
-  simp only [forcePack4_eq, forceNat_eq]
+  simp only [forceNat_eq]
   cases h48 : Nat.ble 48 ci with
   | false =>
     have hlt48 : ci < 48 := by
@@ -457,49 +463,52 @@ lemma addMulNat_eq (a b s : ℕ) : addMulNat a b s = a + s * b := by
   | false => rfl
 
 def Pack4.addScaledPos (acc row : Pack4) (s : ℕ) : Pack4 :=
-  forcePack4 acc fun acc =>
-  forcePack4 row fun row =>
-  forceNat (addMulNat acc.p0 row.p0 s) fun p0' =>
-  forceNat (addMulNat acc.p1 row.p1 s) fun p1' =>
-  forceNat (addMulNat acc.p2 row.p2 s) fun p2' =>
-  forceNat (addMulNat acc.p3 row.p3 s) fun p3' =>
-  forceNat (addMulNat acc.n0 row.n0 s) fun n0' =>
-  forceNat (addMulNat acc.n1 row.n1 s) fun n1' =>
-  forceNat (addMulNat acc.n2 row.n2 s) fun n2' =>
-  forceNat (addMulNat acc.n3 row.n3 s) fun n3' =>
-  forceNat (addMulNat acc.totP row.totP s) fun tp' =>
-  forceNat (addMulNat acc.totN row.totN s) fun tn' =>
-    ⟨p0', p1', p2', p3', n0', n1', n2', n3', tp', tn'⟩
+  match acc, row with
+  | ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩,
+    ⟨rp0, rp1, rp2, rp3, rn0, rn1, rn2, rn3, rtp, rtn⟩ =>
+    forceNat (addMulNat ap0 rp0 s) fun p0' =>
+    forceNat (addMulNat ap1 rp1 s) fun p1' =>
+    forceNat (addMulNat ap2 rp2 s) fun p2' =>
+    forceNat (addMulNat ap3 rp3 s) fun p3' =>
+    forceNat (addMulNat an0 rn0 s) fun n0' =>
+    forceNat (addMulNat an1 rn1 s) fun n1' =>
+    forceNat (addMulNat an2 rn2 s) fun n2' =>
+    forceNat (addMulNat an3 rn3 s) fun n3' =>
+    forceNat (addMulNat atp rtp s) fun tp' =>
+    forceNat (addMulNat atn rtn s) fun tn' =>
+      ⟨p0', p1', p2', p3', n0', n1', n2', n3', tp', tn'⟩
 
 def Pack4.addScaledNeg (acc row : Pack4) (s : ℕ) : Pack4 :=
-  forcePack4 acc fun acc =>
-  forcePack4 row fun row =>
-  forceNat (addMulNat acc.p0 row.n0 s) fun p0' =>
-  forceNat (addMulNat acc.p1 row.n1 s) fun p1' =>
-  forceNat (addMulNat acc.p2 row.n2 s) fun p2' =>
-  forceNat (addMulNat acc.p3 row.n3 s) fun p3' =>
-  forceNat (addMulNat acc.n0 row.p0 s) fun n0' =>
-  forceNat (addMulNat acc.n1 row.p1 s) fun n1' =>
-  forceNat (addMulNat acc.n2 row.p2 s) fun n2' =>
-  forceNat (addMulNat acc.n3 row.p3 s) fun n3' =>
-  forceNat (addMulNat acc.totP row.totN s) fun tp' =>
-  forceNat (addMulNat acc.totN row.totP s) fun tn' =>
-    ⟨p0', p1', p2', p3', n0', n1', n2', n3', tp', tn'⟩
+  match acc, row with
+  | ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩,
+    ⟨rp0, rp1, rp2, rp3, rn0, rn1, rn2, rn3, rtp, rtn⟩ =>
+    forceNat (addMulNat ap0 rn0 s) fun p0' =>
+    forceNat (addMulNat ap1 rn1 s) fun p1' =>
+    forceNat (addMulNat ap2 rn2 s) fun p2' =>
+    forceNat (addMulNat ap3 rn3 s) fun p3' =>
+    forceNat (addMulNat an0 rp0 s) fun n0' =>
+    forceNat (addMulNat an1 rp1 s) fun n1' =>
+    forceNat (addMulNat an2 rp2 s) fun n2' =>
+    forceNat (addMulNat an3 rp3 s) fun n3' =>
+    forceNat (addMulNat atp rtn s) fun tp' =>
+    forceNat (addMulNat atn rtp s) fun tn' =>
+      ⟨p0', p1', p2', p3', n0', n1', n2', n3', tp', tn'⟩
 
 def Pack4.add (a b : Pack4) : Pack4 :=
-  forcePack4 a fun a =>
-  forcePack4 b fun b =>
-  forceNat (Nat.add a.p0 b.p0) fun p0' =>
-  forceNat (Nat.add a.p1 b.p1) fun p1' =>
-  forceNat (Nat.add a.p2 b.p2) fun p2' =>
-  forceNat (Nat.add a.p3 b.p3) fun p3' =>
-  forceNat (Nat.add a.n0 b.n0) fun n0' =>
-  forceNat (Nat.add a.n1 b.n1) fun n1' =>
-  forceNat (Nat.add a.n2 b.n2) fun n2' =>
-  forceNat (Nat.add a.n3 b.n3) fun n3' =>
-  forceNat (Nat.add a.totP b.totP) fun tp' =>
-  forceNat (Nat.add a.totN b.totN) fun tn' =>
-    ⟨p0', p1', p2', p3', n0', n1', n2', n3', tp', tn'⟩
+  match a, b with
+  | ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩,
+    ⟨bp0, bp1, bp2, bp3, bn0, bn1, bn2, bn3, btp, btn⟩ =>
+    forceNat (Nat.add ap0 bp0) fun p0' =>
+    forceNat (Nat.add ap1 bp1) fun p1' =>
+    forceNat (Nat.add ap2 bp2) fun p2' =>
+    forceNat (Nat.add ap3 bp3) fun p3' =>
+    forceNat (Nat.add an0 bn0) fun n0' =>
+    forceNat (Nat.add an1 bn1) fun n1' =>
+    forceNat (Nat.add an2 bn2) fun n2' =>
+    forceNat (Nat.add an3 bn3) fun n3' =>
+    forceNat (Nat.add atp btp) fun tp' =>
+    forceNat (Nat.add atn btn) fun tn' =>
+      ⟨p0', p1', p2', p3', n0', n1', n2', n3', tp', tn'⟩
 
 lemma sum_add_scaled_pow (B s : ℕ) (f g : Fin 24 → ℕ) :
     (∑ i : Fin 24, f i * B ^ i.1) + s * (∑ i : Fin 24, g i * B ^ i.1) =
@@ -512,20 +521,23 @@ lemma Pack4.addScaledPos_represents (B : ℕ) (acc row : Pack4)
     (hacc : acc.Represents B fP fN) (hrow : row.Represents B gP gN) :
     (acc.addScaledPos row s).Represents B
       (fun i => fP i + s * gP i) (fun i => fN i + s * gN i) := by
+  rcases acc with ⟨ap0', ap1', ap2', ap3', an0', an1', an2', an3', atp', atn'⟩
+  rcases row with ⟨rp0', rp1', rp2', rp3', rn0', rn1', rn2', rn3', rtp', rtn'⟩
+  dsimp only at *
   rcases hacc with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hrow with ⟨rp0, rp1, rp2, rp3, rn0, rn1, rn2, rn3, rtp, rtn⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq, ap0, rp0]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq, ap1, rp1]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq, ap2, rp2]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq, ap3, rp3]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq, an0, rn0]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq, an1, rn1]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq, an2, rn2]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq, an3, rn3]; exact sum_add_scaled_pow B s _ _
-  · intro i; simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq]
+  · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, ap0, rp0]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, ap1, rp1]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, ap2, rp2]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, ap3, rp3]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, an0, rn0]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, an1, rn1]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, an2, rn2]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, an3, rn3]; exact sum_add_scaled_pow B s _ _
+  · intro i; simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq]
     exact Nat.add_le_add (atp i) (Nat.mul_le_mul_left s (rtp i))
-  · intro i; simp only [Pack4.addScaledPos, forcePack4_eq, forceNat_eq, addMulNat_eq]
+  · intro i; simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq]
     exact Nat.add_le_add (atn i) (Nat.mul_le_mul_left s (rtn i))
 
 lemma Pack4.addScaledNeg_represents (B : ℕ) (acc row : Pack4)
@@ -533,47 +545,53 @@ lemma Pack4.addScaledNeg_represents (B : ℕ) (acc row : Pack4)
     (hacc : acc.Represents B fP fN) (hrow : row.Represents B gP gN) :
     (acc.addScaledNeg row s).Represents B
       (fun i => fP i + s * gN i) (fun i => fN i + s * gP i) := by
+  rcases acc with ⟨ap0', ap1', ap2', ap3', an0', an1', an2', an3', atp', atn'⟩
+  rcases row with ⟨rp0', rp1', rp2', rp3', rn0', rn1', rn2', rn3', rtp', rtn'⟩
+  dsimp only at *
   rcases hacc with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hrow with ⟨rp0, rp1, rp2, rp3, rn0, rn1, rn2, rn3, rtp, rtn⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq, ap0, rn0]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq, ap1, rn1]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq, ap2, rn2]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq, ap3, rn3]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq, an0, rp0]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq, an1, rp1]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq, an2, rp2]; exact sum_add_scaled_pow B s _ _
-  · simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq, an3, rp3]; exact sum_add_scaled_pow B s _ _
-  · intro i; simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq]
+  · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, ap0, rn0]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, ap1, rn1]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, ap2, rn2]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, ap3, rn3]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, an0, rp0]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, an1, rp1]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, an2, rp2]; exact sum_add_scaled_pow B s _ _
+  · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, an3, rp3]; exact sum_add_scaled_pow B s _ _
+  · intro i; simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq]
     exact Nat.add_le_add (atp i) (Nat.mul_le_mul_left s (rtn i))
-  · intro i; simp only [Pack4.addScaledNeg, forcePack4_eq, forceNat_eq, addMulNat_eq]
+  · intro i; simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq]
     exact Nat.add_le_add (atn i) (Nat.mul_le_mul_left s (rtp i))
 
 lemma Pack4.add_represents (B : ℕ) (a b : Pack4)
     (fP fN gP gN : Fin 96 → ℕ)
     (ha : a.Represents B fP fN) (hb : b.Represents B gP gN) :
     (a.add b).Represents B (fun i => fP i + gP i) (fun i => fN i + gN i) := by
+  rcases a with ⟨ap0', ap1', ap2', ap3', an0', an1', an2', an3', atp', atn'⟩
+  rcases b with ⟨bp0', bp1', bp2', bp3', bn0', bn1', bn2', bn3', btp', btn'⟩
+  dsimp only at *
   rcases ha with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hb with ⟨bp0, bp1, bp2, bp3, bn0, bn1, bn2, bn3, btp, btn⟩
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq, ap0, bp0, ← Finset.sum_add_distrib]
+  · simp only [Pack4.add, forceNat_eq, nat_add_eq, ap0, bp0, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
-  · simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq, ap1, bp1, ← Finset.sum_add_distrib]
+  · simp only [Pack4.add, forceNat_eq, nat_add_eq, ap1, bp1, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
-  · simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq, ap2, bp2, ← Finset.sum_add_distrib]
+  · simp only [Pack4.add, forceNat_eq, nat_add_eq, ap2, bp2, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
-  · simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq, ap3, bp3, ← Finset.sum_add_distrib]
+  · simp only [Pack4.add, forceNat_eq, nat_add_eq, ap3, bp3, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
-  · simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq, an0, bn0, ← Finset.sum_add_distrib]
+  · simp only [Pack4.add, forceNat_eq, nat_add_eq, an0, bn0, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
-  · simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq, an1, bn1, ← Finset.sum_add_distrib]
+  · simp only [Pack4.add, forceNat_eq, nat_add_eq, an1, bn1, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
-  · simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq, an2, bn2, ← Finset.sum_add_distrib]
+  · simp only [Pack4.add, forceNat_eq, nat_add_eq, an2, bn2, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
-  · simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq, an3, bn3, ← Finset.sum_add_distrib]
+  · simp only [Pack4.add, forceNat_eq, nat_add_eq, an3, bn3, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
-  · intro i; simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq]; exact Nat.add_le_add (atp i) (btp i)
-  · intro i; simp only [Pack4.add, forcePack4_eq, forceNat_eq, nat_add_eq]; exact Nat.add_le_add (atn i) (btn i)
+  · intro i; simp only [Pack4.add, forceNat_eq, nat_add_eq]; exact Nat.add_le_add (atp i) (btp i)
+  · intro i; simp only [Pack4.add, forceNat_eq, nat_add_eq]; exact Nat.add_le_add (atn i) (btn i)
 
 def Pack4.getPN (pk : Pack4) (pow : Pow24) (B : ℕ) (ci : ℕ) : ℕ × ℕ :=
   forcePack4 pk fun pk =>
