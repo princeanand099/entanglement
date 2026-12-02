@@ -6,15 +6,16 @@ Authors: Prince Anand
 import Entanglement.SymPowerPack4
 
 /-!
-# Fast Pure-Nat Base-`2^1152` 4-Bucket Packed GMP Gram-Collapsed SOS Engine
+# Fast Pure-Nat GMP Gram-Collapsed SOS Positivity & Affine Annihilation Engine
 
 Provides:
 1. `haff_of_mul_swap01Perm`: reduces the Section 3 affine annihilation condition
    `∑ b, M (a, i) (b, j) * maxEntVec (d^k) b = 0` directly to the algebraic identity
    `M * symOp k d 1 (swap01Perm k) = 0`.
-2. `linComb_posSemidef_of_scaledIntSOS`: pure-`Nat` base-`2^1152` 4-bucket GMP-packed
-   Gram-collapsed SOS positivity theorem with factored-scalar `mulTable` row packing
-   (zero `Int` arithmetic in kernel reduction, zero tree-node allocation, zero `Rat.add`).
+2. `linComb_posSemidef_of_scaledIntSOS`: pure-`Nat` GMP-accelerated Gram-collapsed SOS
+   positivity theorem using base-`2^1152` 4-bucket packed GMP `Nat` (`Pack4`) accumulation
+   with factored-scalar `mulTable` row packing (zero `Int` arithmetic in kernel reduction,
+   zero `Rat.add`, zero tree-node allocations).
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -110,6 +111,7 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
   rw [hstep1] at h0
   rw [← h0]
   simp only [Matrix.mul_apply, Matrix.submatrix_apply]
+  -- Reindex `∑ y` via `eKFin k d`
   symm
   rw [Fintype.sum_equiv (eKFin k d).symm _
     (fun p : (Fin (d ^ k) × Fin (d ^ k)) × (Fin d × Fin d) =>
@@ -188,7 +190,7 @@ lemma haff_of_mul_swap01Perm {k d : ℕ} (hd : 0 < d)
       rw [hsw, hd1] at hm; simpa [eKFin, eK, z0, hlt1, hlt2, hne] using hm
   · intro h; exact absurd (Finset.mem_univ _) h
 
-/-! ### 2. Gram-Collapsed Base-`2^1152` Packed SOS Positivity Theorem -/
+/-! ### 2. Pure-Nat GMP-Accelerated 4-Bucket (`Pack4`) SOS Positivity Engine -/
 
 private def gramSOSPack4 {N : ℕ} (rDepth : ℕ) (pow : Pow24) (B Bsub1 : ℕ)
     (adj : Fin N → Fin N)
@@ -337,6 +339,7 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
         rw [h3sum, h2sum, h1sum, h0sum]
         have hz0 : ∑ c : Fin N, (((0 : ℤ) - (0 : ℤ) : ℤ) : ℂ) • T c = 0 := by simp
         rw [hz0, zero_add]
+        -- Combine the 4 buckets of 24 into ∑ k : Fin 96
         let F96 : Fin 96 → Matrix ι ι ℂ := fun k =>
           if k.1 < N ∧ aIdx ≤ k.1 then G k.1 (rP k) (rN k) else 0
         have hcomb :
@@ -459,7 +462,7 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
     rw [← smul_add, ← Finset.sum_add_distrib]
     congr 1
     refine Finset.sum_congr rfl fun c _ => ?_
-    rw [Int.cast_add, add_smul]
+    rw [← add_smul]
   have hH_add_eq : H + Hᴴ = (2 : ℂ) •
       ∑ a : Fin N, ∑ b : Fin N, ((gramEntryNat gTerms a.1 b.1 : ℤ) : ℂ) • (T (adj a) * T b) := by
     let F : Fin N → Fin N → Matrix ι ι ℂ := fun a b => ((gramEntryNat gTerms a.1 b.1 : ℤ) : ℂ) • (T (adj a) * T b)
@@ -491,7 +494,7 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
           have hstar2 : star (2 : ℂ) = (2 : ℂ) := by simp [Complex.star_def]
           rw [hstar2]
       · rw [if_neg hab, if_neg hab, Matrix.conjTranspose_zero]
-    rw [hH_eq, hH_conj2, ← Finset.sum_add_distrib]
+    rw [hH_conj2, hH_eq, ← Finset.sum_add_distrib]
     have hsplitL : ∀ a b : Fin N,
         (if a.1 ≤ b.1 then
           if a.1 = b.1 then ((gramEntryNat gTerms a.1 b.1 : ℤ) : ℂ) • (T (adj a) * T b)
@@ -621,7 +624,7 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
   refine ⟨fP, fN, _, hrep, hpsd gTerms, ?_⟩
   rw [← hH_add, hH_add_eq, hgram_eq gTerms]
 
-/-! ### 3. Pre-Splitting `Fin N × ℤ` Terms & Final Certificate Verification -/
+/-! ### 4. Pre-Splitting `Fin N × ℤ` Terms & Final Certificate Verification -/
 
 private def splitIntVecAux {N : ℕ} :
     List (Fin N × ℤ) → List (ℕ × ℕ) → List (ℕ × ℕ) → List (ℕ × ℕ) × List (ℕ × ℕ)
@@ -880,14 +883,17 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
         cases ok with
         | false => exact absurd hbody Bool.false_ne_true
         | true =>
+          dsimp only at hbody
           cases htp : Nat.ble pk.totP (packBase - 1) with
           | false => rw [htp] at hbody; exact absurd hbody Bool.false_ne_true
           | true =>
             rw [htp] at hbody
+            dsimp only at hbody
             cases htn : Nat.ble pk.totN (packBase - 1) with
             | false => rw [htn] at hbody; exact absurd hbody Bool.false_ne_true
             | true =>
               rw [htn] at hbody
+              dsimp only at hbody
               exact ⟨rfl, by have := Nat.ble_eq.mp htp; omega, by have := Nat.ble_eq.mp htn; omega, hbody⟩
     rcases hres with ⟨hok, htp_lt, htn_lt, hsym⟩
     obtain ⟨fP, fN, P, hrep, hP, hsum⟩ :=
@@ -932,14 +938,9 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
         rw [htarget c]
         field_simp
         linarith [hm]
-      have hc : ((target c : ℚ) : ℂ) =
-          (inv2D * ((intScale : ℚ) : ℂ)) *
-          ((((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) +
-            ((fP ⟨(adj c).1, by omega⟩ : ℤ) - (fN ⟨(adj c).1, by omega⟩ : ℤ)) : ℤ) : ℂ) := by
-        simp only [inv2D, hScale]
-        rw [hq]
-        push_cast; ring
-      exact hc
+      simp only [inv2D, hScale]
+      rw [hq]
+      push_cast; ring
     rw [heq]
     exact hP.smul hinvD_nn
 
