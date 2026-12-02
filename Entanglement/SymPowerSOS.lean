@@ -12,10 +12,10 @@ Provides:
 1. `haff_of_mul_swap01Perm`: reduces the Section 3 affine annihilation condition
    `∑ b, M (a, i) (b, j) * maxEntVec (d^k) b = 0` directly to the algebraic identity
    `M * symOp k d 1 (swap01Perm k) = 0`.
-2. `linComb_posSemidef_of_scaledIntSOS`: pure-`Nat` GMP-accelerated, automatically
-   GCD-reduced & support-grouped Gram-collapsed SOS positivity theorem using O(log N)
-   strict balanced `NatPairTree` accumulation (zero `Int` arithmetic in kernel reduction,
-   zero `Rat.add`, zero big-integer `Nat.pow`).
+2. `linComb_posSemidef_of_scaledIntSOS`: pure-`Nat` GMP-accelerated, single-pass
+   Gram-collapsed SOS positivity theorem using O(log N) strict balanced `NatPairTree`
+   accumulation (zero `Int` arithmetic in kernel reduction, zero `Rat.add`,
+   zero `Nat.gcd`/`natLcm` overhead, single `mulTable` sweep).
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -1111,24 +1111,18 @@ private def addMulRowNat {N : ℕ} (adj : Fin N → Fin N)
         | .ofNat (m + 1) => t.addNeg c.1 (Nat.mul s (Nat.add m 1))
         | .negSucc m => t.addPos c.1 (Nat.mul s (Nat.add m 1))) acc2
 
-private def groupHasRow {N : ℕ}
-    (gTerms : List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) (a : Fin N) : Bool :=
-  gTerms.any fun (_, vP, vN) => !Nat.beq (natVecCoeff vP a) (natVecCoeff vN a)
-
 private def gramSOSTreeNat {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (gTerms : List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) : NatPairTree :=
   sumRangeTreeNat (fun aIdx =>
     if ha : aIdx < N then
       let a : Fin N := ⟨aIdx, ha⟩
-      if groupHasRow gTerms a then
-        (gramRowNat gTerms a).foldLeaves (fun acc2 bIdx gp gn =>
-          if hb : bIdx < N then
-            if Nat.ble a.1 bIdx then
-              addMulRowNat adj mulTable a ⟨bIdx, hb⟩ acc2 gp gn
-            else acc2
-          else acc2) 0 1 (NatPairTree.zero 7)
-      else NatPairTree.zero 7
+      (gramRowNat gTerms a).foldLeaves (fun acc2 bIdx gp gn =>
+        if hb : bIdx < N then
+          if Nat.ble a.1 bIdx then
+            addMulRowNat adj mulTable a ⟨bIdx, hb⟩ acc2 gp gn
+          else acc2
+        else acc2) 0 1 (NatPairTree.zero 7)
     else NatPairTree.zero 7) 7 0
 
 private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
@@ -1344,115 +1338,78 @@ private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidable
   have hrow_a : ∀ aIdx : ℕ,
       (if ha : aIdx < N then
         let a : Fin N := ⟨aIdx, ha⟩
-        if groupHasRow gTerms a then
-          (gramRowNat gTerms a).foldLeaves (fun acc2 bIdx gp gn =>
-            if hb : bIdx < N then
-              if Nat.ble a.1 bIdx then
-                addMulRowNat adj mulTable a ⟨bIdx, hb⟩ acc2 gp gn
-              else acc2
-            else acc2) 0 1 (NatPairTree.zero 7)
-        else NatPairTree.zero 7
+        (gramRowNat gTerms a).foldLeaves (fun acc2 bIdx gp gn =>
+          if hb : bIdx < N then
+            if Nat.ble a.1 bIdx then
+              addMulRowNat adj mulTable a ⟨bIdx, hb⟩ acc2 gp gn
+            else acc2
+          else acc2) 0 1 (NatPairTree.zero 7)
        else NatPairTree.zero 7).Full 7 ∧
       ∑ c : Fin N, (((if ha : aIdx < N then
         let a : Fin N := ⟨aIdx, ha⟩
-        if groupHasRow gTerms a then
-          (gramRowNat gTerms a).foldLeaves (fun acc2 bIdx gp gn =>
-            if hb : bIdx < N then
-              if Nat.ble a.1 bIdx then
-                addMulRowNat adj mulTable a ⟨bIdx, hb⟩ acc2 gp gn
-              else acc2
-            else acc2) 0 1 (NatPairTree.zero 7)
-        else NatPairTree.zero 7
+        (gramRowNat gTerms a).foldLeaves (fun acc2 bIdx gp gn =>
+          if hb : bIdx < N then
+            if Nat.ble a.1 bIdx then
+              addMulRowNat adj mulTable a ⟨bIdx, hb⟩ acc2 gp gn
+            else acc2
+          else acc2) 0 1 (NatPairTree.zero 7)
        else NatPairTree.zero 7).getZ c.1 : ℤ) : ℂ) • T c = rowMat aIdx := by
     intro aIdx
     by_cases ha : aIdx < N
     · simp only [dif_pos ha, rowMat]
       let a : Fin N := ⟨aIdx, ha⟩
-      by_cases hhas : groupHasRow gTerms a = true
-      · rw [if_pos hhas]
-        have hrow_spec := gramRowNat_spec hN gTerms a
-        let g : ℕ → ℕ → ℕ → Matrix ι ι ℂ := fun bIdx gp gn =>
-          if hb : bIdx < N then
-            if a.1 ≤ bIdx then
-              if a.1 = bIdx then ((((gp : ℤ) - (gn : ℤ)) : ℤ) : ℂ) • intLinComb T (mulTable (adj a) ⟨bIdx, hb⟩)
-              else ((2 * ((gp : ℤ) - (gn : ℤ)) : ℤ) : ℂ) • intLinComb T (mulTable (adj a) ⟨bIdx, hb⟩)
-            else 0
+      have hrow_spec := gramRowNat_spec hN gTerms a
+      let g : ℕ → ℕ → ℕ → Matrix ι ι ℂ := fun bIdx gp gn =>
+        if hb : bIdx < N then
+          if a.1 ≤ bIdx then
+            if a.1 = bIdx then ((((gp : ℤ) - (gn : ℤ)) : ℤ) : ℂ) • intLinComb T (mulTable (adj a) ⟨bIdx, hb⟩)
+            else ((2 * ((gp : ℤ) - (gn : ℤ)) : ℤ) : ℂ) • intLinComb T (mulTable (adj a) ⟨bIdx, hb⟩)
           else 0
-        have hleaf_step : ∀ (t' : NatPairTree) (bIdx gp gn : ℕ), t'.Full 7 →
-            (if hb : bIdx < N then
-              if Nat.ble a.1 bIdx then addMulRowNat adj mulTable a ⟨bIdx, hb⟩ t' gp gn else t'
-             else t').Full 7 ∧
-            ∑ c : Fin N, (((if hb : bIdx < N then
-              if Nat.ble a.1 bIdx then addMulRowNat adj mulTable a ⟨bIdx, hb⟩ t' gp gn else t'
-             else t').getZ c.1 : ℤ) : ℂ) • T c =
-              (∑ c : Fin N, ((t'.getZ c.1 : ℤ) : ℂ) • T c) + g bIdx gp gn := by
-          intro t' bIdx gp gn ht'
-          by_cases hb : bIdx < N
-          · rw [dif_pos hb]
-            by_cases hab : Nat.ble a.1 bIdx = true
-            · rw [if_pos hab]
-              have hab' : a.1 ≤ bIdx := Nat.ble_eq.mp hab
-              obtain ⟨h1, h2⟩ := haddMulRow a ⟨bIdx, hb⟩ t' gp gn ht'
-              refine ⟨h1, ?_⟩
-              rw [h2]
-              simp only [g, dif_pos hb, if_pos hab']
-            · rw [if_neg hab]
-              have hnot : ¬ a.1 ≤ bIdx := fun h => hab (Nat.ble_eq.mpr h)
-              exact ⟨ht', by simp only [g, dif_pos hb, if_neg hnot, add_zero]⟩
-          · rw [dif_neg hb]
-            exact ⟨ht', by simp only [g, dif_neg hb, add_zero]⟩
-        obtain ⟨hfull, hsum⟩ := NatPairTree.foldLeaves_spec T 7 (gramRowNat gTerms a) hrow_spec.1
-          _ g hleaf_step 0 1 (NatPairTree.zero 7) (NatPairTree.zero_full 7)
-        refine ⟨hfull, ?_⟩
-        rw [hsum, hzero, zero_add]
-        rw [← Finset.sum_filter_of_ne (p := fun k : Fin (2 ^ 7) => k.1 < N)]
-        · refine Finset.sum_bij (fun (k : Fin (2 ^ 7)) hk => (⟨k.1, (Finset.mem_filter.mp hk).2⟩ : Fin N))
-            (fun _ _ => Finset.mem_univ _)
-            (fun k1 _ k2 _ h => Fin.ext (congr_arg (Fin.val (n := N)) h))
-            (fun b _ => ⟨⟨b.1, by omega⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, b.2⟩, Fin.ext rfl⟩)
-            (fun k hk => ?_)
-          have hkN : k.1 < N := (Finset.mem_filter.mp hk).2
-          simp only [zero_add, mul_one, g, dif_pos hkN]
-          by_cases hab : a.1 ≤ k.1
-          · rw [if_pos hab, if_pos hab]
-            have hge := hrow_spec.2 ⟨k.1, hkN⟩ hab
-            simp only [NatPairTree.getZ] at hge
-            rw [hge]
-          · rw [if_neg hab, if_neg hab]
-        · intro k _ hne
-          by_contra hnot
-          exact hne (by simp only [zero_add, mul_one, g, dif_neg hnot])
-      · rw [if_neg hhas]
-        refine ⟨NatPairTree.zero_full 7, ?_⟩
-        rw [hzero]
-        symm
-        apply Finset.sum_eq_zero
-        intro b _
-        have hzero_ge : gramEntryNat gTerms a b = 0 := by
-          have hall : ∀ t ∈ gTerms, natVecCoeff t.2.1 a = natVecCoeff t.2.2 a := by
-            intro t ht
-            by_contra hne
-            have htrue : groupHasRow gTerms a = true := by
-              simp only [groupHasRow, List.any_eq_true]
-              refine ⟨t, ht, ?_⟩
-              rcases t with ⟨w, vP, vN⟩
-              have hbeq : Nat.beq (natVecCoeff vP a) (natVecCoeff vN a) = false := by
-                cases h : Nat.beq (natVecCoeff vP a) (natVecCoeff vN a) with
-                | false => rfl
-                | true => exact absurd (Nat.beq_eq.mp h) hne
-              simp [hbeq]
-            exact hhas htrue
-          clear hhas
-          induction gTerms with
-          | nil => rfl
-          | cons t rest ih =>
-            rcases t with ⟨w, vP, vN⟩
-            simp only [gramEntryNat, List.foldl_cons]
-            rw [gramEntryNat_foldl_add]
-            have h1 : natVecCoeff vP a = natVecCoeff vN a := hall (w, vP, vN) (List.mem_cons_self ..)
-            have h2 := ih (fun t' ht' => hall t' (List.mem_cons_of_mem _ ht'))
-            simp only [natPairCoeff, h1, h2]; ring
-        rw [hzero_ge]; split_ifs <;> simp
+        else 0
+      have hleaf_step : ∀ (t' : NatPairTree) (bIdx gp gn : ℕ), t'.Full 7 →
+          (if hb : bIdx < N then
+            if Nat.ble a.1 bIdx then addMulRowNat adj mulTable a ⟨bIdx, hb⟩ t' gp gn else t'
+           else t').Full 7 ∧
+          ∑ c : Fin N, (((if hb : bIdx < N then
+            if Nat.ble a.1 bIdx then addMulRowNat adj mulTable a ⟨bIdx, hb⟩ t' gp gn else t'
+           else t').getZ c.1 : ℤ) : ℂ) • T c =
+            (∑ c : Fin N, ((t'.getZ c.1 : ℤ) : ℂ) • T c) + g bIdx gp gn := by
+        intro t' bIdx gp gn ht'
+        by_cases hb : bIdx < N
+        · rw [dif_pos hb]
+          by_cases hab : Nat.ble a.1 bIdx = true
+          · rw [if_pos hab]
+            have hab' : a.1 ≤ bIdx := Nat.ble_eq.mp hab
+            obtain ⟨h1, h2⟩ := haddMulRow a ⟨bIdx, hb⟩ t' gp gn ht'
+            refine ⟨h1, ?_⟩
+            rw [h2]
+            simp only [g, dif_pos hb, if_pos hab']
+          · rw [if_neg hab]
+            have hnot : ¬ a.1 ≤ bIdx := fun h => hab (Nat.ble_eq.mpr h)
+            exact ⟨ht', by simp only [g, dif_pos hb, if_neg hnot, add_zero]⟩
+        · rw [dif_neg hb]
+          exact ⟨ht', by simp only [g, dif_neg hb, add_zero]⟩
+      obtain ⟨hfull, hsum⟩ := NatPairTree.foldLeaves_spec T 7 (gramRowNat gTerms a) hrow_spec.1
+        _ g hleaf_step 0 1 (NatPairTree.zero 7) (NatPairTree.zero_full 7)
+      refine ⟨hfull, ?_⟩
+      rw [hsum, hzero, zero_add]
+      rw [← Finset.sum_filter_of_ne (p := fun k : Fin (2 ^ 7) => k.1 < N)]
+      · refine Finset.sum_bij (fun (k : Fin (2 ^ 7)) hk => (⟨k.1, (Finset.mem_filter.mp hk).2⟩ : Fin N))
+          (fun _ _ => Finset.mem_univ _)
+          (fun k1 _ k2 _ h => Fin.ext (congr_arg (Fin.val (n := N)) h))
+          (fun b _ => ⟨⟨b.1, by omega⟩, Finset.mem_filter.mpr ⟨Finset.mem_univ _, b.2⟩, Fin.ext rfl⟩)
+          (fun k hk => ?_)
+        have hkN : k.1 < N := (Finset.mem_filter.mp hk).2
+        simp only [zero_add, mul_one, g, dif_pos hkN]
+        by_cases hab : a.1 ≤ k.1
+        · rw [if_pos hab, if_pos hab]
+          have hge := hrow_spec.2 ⟨k.1, hkN⟩ hab
+          simp only [NatPairTree.getZ] at hge
+          rw [hge]
+        · rw [if_neg hab, if_neg hab]
+      · intro k _ hne
+        by_contra hnot
+        exact hne (by simp only [zero_add, mul_one, g, dif_neg hnot])
     · simp only [dif_neg ha, rowMat]
       exact ⟨NatPairTree.zero_full 7, hzero⟩
   obtain ⟨hmain_full, hmain0⟩ := sumRangeTreeNat_spec T _ rowMat hrow_a 7 0
@@ -1677,7 +1634,8 @@ private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidable
   refine ⟨hmain_full, _, hpsd gTerms, ?_⟩
   rw [← hH_add, hH_add_eq, hgram_eq gTerms]
 
-/-! ### 4. Automatic GCD-Reduction & Support-Grouped Multi-Tree Accumulation -/
+
+/-! ### 4. Single-Pass Pure-Nat GMP SOS Checker & Main Theorem -/
 
 /-- Tail-recursive O(len) splitter (avoids call-by-name 2^len blowup in the kernel). -/
 private def splitIntVecAux {N : ℕ} :
@@ -1687,135 +1645,18 @@ private def splitIntVecAux {N : ℕ} :
   | (a, .ofNat (k + 1)) :: rest, accP, accN => splitIntVecAux rest ((a, Nat.add k 1) :: accP) accN
   | (a, .negSucc k) :: rest, accP, accN => splitIntVecAux rest accP ((a, Nat.add k 1) :: accN)
 
-private def natLcm (a b : ℕ) : ℕ :=
-  forceNat a fun a' =>
-  forceNat b fun b' =>
-  if Nat.beq a' 0 then 0
-  else if Nat.beq b' 0 then 0
-  else Nat.mul (Nat.div a' (Nat.gcd a' b')) b'
-
-private def forceTerms {N : ℕ} :
-    List (ℕ × ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)) → ℕ →
+/-- Tail-recursive O(total nnz) term splitter; pattern-matching its output once materializes the
+entire list before `gramSOSTreeNat` runs. -/
+private def splitAllTermsAux {N : ℕ} :
+    List (ℕ × List (Fin N × ℤ)) →
     List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)) →
     List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))
-  | [], _, acc => acc
-  | (p, q, vP, vN) :: rest, Dg, acc =>
-    forceNat (Nat.mul p (Nat.div Dg q)) fun wg =>
-      forceTerms rest Dg ((wg, vP, vN) :: acc)
-
-private def buildReducedGroup {N : ℕ} (commonDen : ℕ)
-    (bucket : List (ℕ × ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) :
-    List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) :=
-  if bucket.isEmpty then []
-  else
-    forceNat (bucket.foldl (fun acc (_, q, _, _) => natLcm acc q) 1) fun Dg =>
-    forceNat (Nat.div commonDen Dg) fun Mg =>
-      [(Mg, forceTerms bucket Dg [])]
-
-/-- Automatically reduces each term's weight `w / commonDen` via GMP `Nat.gcd` and partitions
-terms into 4 support-size buckets (`> 35`, `19..35`, `9..18`, `≤ 8`) so the dominant dense
-bucket runs with a tiny local denominator (e.g., 24 digits instead of 264 digits).
-Treated as an untrusted witness by `groupsSOSTreeNat_spec` — zero `Nat.gcd`/`Nat.lcm` proofs needed. -/
-private def groupReduceTerms {N : ℕ} (commonDen : ℕ)
-    (scaledTerms : List (ℕ × List (Fin N × ℤ))) :
-    List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) :=
-  let rec go
-      (b0 b1 b2 b3 : List (ℕ × ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) :
-      List (ℕ × List (Fin N × ℤ)) →
-      List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)))
-    | [] =>
-      buildReducedGroup commonDen b0 ++
-      buildReducedGroup commonDen b1 ++
-      buildReducedGroup commonDen b2 ++
-      buildReducedGroup commonDen b3
-    | (w, v) :: rest =>
-      if Nat.beq w 0 then go b0 b1 b2 b3 rest
-      else
-        match splitIntVecAux v [] [] with
-        | (vP, vN) =>
-          forceNat (Nat.add vP.length vN.length) fun len =>
-          if Nat.beq len 0 then go b0 b1 b2 b3 rest
-          else
-            forceNat (Nat.gcd w commonDen) fun g =>
-            forceNat (Nat.div w g) fun p =>
-            forceNat (Nat.div commonDen g) fun q =>
-            if Nat.ble 36 len then go ((p, q, vP, vN) :: b0) b1 b2 b3 rest
-            else if Nat.ble 19 len then go b0 ((p, q, vP, vN) :: b1) b2 b3 rest
-            else if Nat.ble 9 len then go b0 b1 ((p, q, vP, vN) :: b2) b3 rest
-            else go b0 b1 b2 ((p, q, vP, vN) :: b3) rest
-  go [] [] [] [] scaledTerms
-
-private def groupsSOSTreeNat {N : ℕ} (adj : Fin N → Fin N)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (groups : List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)))) : NatPairTree :=
-  groups.foldl (fun acc (M, gTerms) =>
-    forceNat M fun M' => acc.addScaledTree M' (gramSOSTreeNat adj mulTable gTerms)) (NatPairTree.zero 7)
-
-private lemma groupsSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
-    (hN : N ≤ 128)
-    (T : Fin N → Matrix ι ι ℂ) (adj : Fin N → Fin N) (hadj_inv : ∀ c : Fin N, adj (adj c) = c)
-    (intScale : ℚ)
-    (mulTable : Fin N → Fin N → List (Fin N × ℤ))
-    (hadj : ∀ a : Fin N, (T a)ᴴ = T (adj a))
-    (hmul : ∀ a b : Fin N, T a * T b = ((intScale : ℚ) : ℂ) • intLinComb T (mulTable a b))
-    (groups : List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ)))) :
-    (groupsSOSTreeNat adj mulTable groups).Full 7 ∧
-    ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
-      ((intScale : ℚ) : ℂ) •
-        ∑ c : Fin N, (((groupsSOSTreeNat adj mulTable groups).getZ c.1 +
-          (groupsSOSTreeNat adj mulTable groups).getZ (adj c).1 : ℤ) : ℂ) • T c = (2 : ℂ) • P := by
-  have hfold : ∀ (gs : List (ℕ × List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))))
-      (acc : NatPairTree), acc.Full 7 →
-      (gs.foldl (fun acc (M, gTerms) =>
-        forceNat M fun M' => acc.addScaledTree M' (gramSOSTreeNat adj mulTable gTerms)) acc).Full 7 ∧
-      ∃ P : Matrix ι ι ℂ, P.PosSemidef ∧
-        ((intScale : ℚ) : ℂ) •
-          ∑ c : Fin N, (((gs.foldl (fun acc (M, gTerms) =>
-            forceNat M fun M' => acc.addScaledTree M' (gramSOSTreeNat adj mulTable gTerms)) acc).getZ c.1 +
-            (gs.foldl (fun acc (M, gTerms) =>
-              forceNat M fun M' => acc.addScaledTree M' (gramSOSTreeNat adj mulTable gTerms)) acc).getZ (adj c).1 : ℤ) : ℂ) • T c =
-          ((intScale : ℚ) : ℂ) •
-            ∑ c : Fin N, ((acc.getZ c.1 + acc.getZ (adj c).1 : ℤ) : ℂ) • T c + (2 : ℂ) • P := by
-    intro gs acc hacc
-    induction gs generalizing acc with
-    | nil => exact ⟨hacc, 0, Matrix.PosSemidef.zero, by simp⟩
-    | cons g rest ih =>
-      rcases g with ⟨M, gTerms⟩
-      simp only [List.foldl_cons]
-      rw [forceNat_eq M]
-      obtain ⟨hg_full, Pg, hPg_psd, hPg_eq⟩ :=
-        gramSOSTreeNat_spec hN T adj hadj_inv intScale mulTable hadj hmul gTerms
-      let acc' := acc.addScaledTree M (gramSOSTreeNat adj mulTable gTerms)
-      have hacc' : acc'.Full 7 := NatPairTree.addScaledTree_full 7 M acc _ hacc hg_full
-      obtain ⟨hfull, Prest, hPrest_psd, hPrest_eq⟩ := ih acc' hacc'
-      have hMc : (0 : ℂ) ≤ ((M : ℕ) : ℂ) := by
-        rw [Complex.le_def]; exact ⟨by exact_mod_cast Nat.zero_le M, by simp⟩
-      refine ⟨hfull, ((M : ℕ) : ℂ) • Pg + Prest, (hPg_psd.smul hMc).add hPrest_psd, ?_⟩
-      rw [hPrest_eq]
-      have hstep : ((intScale : ℚ) : ℂ) •
-          ∑ c : Fin N, ((acc'.getZ c.1 + acc'.getZ (adj c).1 : ℤ) : ℂ) • T c =
-          ((intScale : ℚ) : ℂ) •
-            ∑ c : Fin N, ((acc.getZ c.1 + acc.getZ (adj c).1 : ℤ) : ℂ) • T c +
-          (2 : ℂ) • (((M : ℕ) : ℂ) • Pg) := by
-        have hM_eq : (2 : ℂ) • (((M : ℕ) : ℂ) • Pg) = ((M : ℕ) : ℂ) • ((2 : ℂ) • Pg) := by
-          rw [smul_smul, smul_smul, mul_comm]
-        rw [hM_eq, ← hPg_eq, smul_smul, mul_comm ((M : ℕ) : ℂ), ← smul_smul, ← smul_add]
-        congr 1
-        rw [Finset.smul_sum, ← Finset.sum_add_distrib]
-        refine Finset.sum_congr rfl fun c _ => ?_
-        simp only [acc']
-        rw [NatPairTree.getZ_addScaledTree 7 M acc _ hacc hg_full c.1,
-            NatPairTree.getZ_addScaledTree 7 M acc _ hacc hg_full (adj c).1,
-            smul_smul, ← add_smul]
-        congr 1; push_cast; ring
-      rw [hstep, smul_add, add_assoc]
-  obtain ⟨hfull, P, hP_psd, hP_eq⟩ := hfold groups (NatPairTree.zero 7) (NatPairTree.zero_full 7)
-  refine ⟨hfull, P, hP_psd, ?_⟩
-  have hzero : ∑ c : Fin N, (((NatPairTree.zero 7).getZ c.1 +
-      (NatPairTree.zero 7).getZ (adj c).1 : ℤ) : ℂ) • T c = 0 := by
-    apply Finset.sum_eq_zero; intro c _; simp [NatPairTree.getZ_zero]
-  dsimp only [groupsSOSTreeNat]
-  rw [hP_eq, hzero, smul_zero, zero_add]
+  | [], acc => acc
+  | (w, v) :: rest, acc =>
+    if Nat.beq w 0 then splitAllTermsAux rest acc
+    else
+      match splitIntVecAux v [] [] with
+      | (vP, vN) => splitAllTermsAux rest ((w, vP, vN) :: acc)
 
 /-- Pure-`Nat` leaf equality check for `((p1 - n1) + (p2 - n2)) * q.2 = q.1 * ds2`. -/
 private def checkLeafNat (sp sn ds2 : ℕ) (q : ℤ × ℕ) : Bool :=
@@ -1852,7 +1693,7 @@ private lemma checkLeafNat_eq (p1 n1 p2 n2 ds2 : ℕ) (q : ℤ × ℕ)
     push_cast
     linarith
 
-/-- Evaluates `groupsSOSTreeNat` ONCE (by pattern-matching on `NatPairTree`) and checks the
+/-- Evaluates `gramSOSTreeNat` ONCE (by pattern-matching on `NatPairTree`) and checks the
 symmetrized leaves in pure GMP `Nat`. -/
 private def checkSymTreeNat {N : ℕ} (adj : Fin N → Fin N) (ds2 : ℕ)
     (targetND : Fin N → ℤ × ℕ) : NatPairTree → Bool
@@ -1868,9 +1709,9 @@ private def checkSymTreeNat {N : ℕ} (adj : Fin N → Fin N) (ds2 : ℕ)
         | (p2, n2) => checkLeafNat (Nat.add p1 p2) (Nat.add n1 n2) ds2 (targetND ⟨c, hc⟩)
       else true) 0 1
 
-/-- Single-pass pure-`Nat` GMP SOS certificate checker using automatic GCD-reduction,
-support-size grouping, Gram-matrix collapse, Hermitian half-sum, and strict `NatPairTree`
-accumulation for `N ≤ 128`. -/
+/-- Single-pass pure-`Nat` GMP SOS certificate checker using Gram-matrix collapse, Hermitian
+half-sum, and strict `NatPairTree` accumulation for `N ≤ 128` (zero `Int` arithmetic, zero
+`Nat.gcd`/`natLcm` overhead, single `mulTable` sweep). -/
 def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (commonDen scaleDen : ℕ)
@@ -1880,8 +1721,9 @@ def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
     if Nat.beq commonDen 0 then false
     else
       forceNat (Nat.mul 2 (Nat.mul commonDen scaleDen)) fun ds2 =>
-        let groups := groupReduceTerms commonDen scaledTerms
-        checkSymTreeNat adj ds2 targetND (groupsSOSTreeNat adj mulTable groups)
+        match splitAllTermsAux scaledTerms [] with
+        | [] => checkSymTreeNat adj ds2 targetND (gramSOSTreeNat adj mulTable [])
+        | t :: rest => checkSymTreeNat adj ds2 targetND (gramSOSTreeNat adj mulTable (t :: rest))
   else false
 
 /-- **Pure-Nat GMP Gram-Collapsed SOS Positivity Theorem**:
@@ -1908,25 +1750,35 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
       cases h : Nat.beq commonDen 0 with
       | false => rfl
       | true => have := Nat.beq_eq.mp h; omega
-    let groups := groupReduceTerms commonDen scaledTerms
+    let gTerms := splitAllTermsAux scaledTerms []
     obtain ⟨hfull, P, hP, hsum⟩ :=
-      groupsSOSTreeNat_spec hN_le T adj hadj_inv intScale mulTable hadj hmul groups
-    have hmatch' : ∀ c : Fin N,
-        ((groupsSOSTreeNat adj mulTable groups).getZ c.1 +
-          (groupsSOSTreeNat adj mulTable groups).getZ (adj c).1) * ((targetND c).2 : ℤ) =
-        (targetND c).1 * ((2 * commonDen * scaleDen : ℕ) : ℤ) := by
-      intro c
+      gramSOSTreeNat_spec hN_le T adj hadj_inv intScale mulTable hadj hmul gTerms
+    have hmatch_tree :
+        checkSymTreeNat adj (Nat.mul 2 (Nat.mul commonDen scaleDen)) targetND
+          (gramSOSTreeNat adj mulTable gTerms) = true := by
       unfold checkScaledIntSOS at hmatch
       rw [if_pos hN, hD0] at hmatch
       simp only [Bool.false_eq_true, ↓reduceIte, forceNat_eq] at hmatch
-      cases ht : groupsSOSTreeNat adj mulTable groups with
+      cases hg : splitAllTermsAux scaledTerms [] with
+      | nil =>
+        rw [hg] at hmatch
+        simpa only [gTerms, hg] using hmatch
+      | cons t rest =>
+        rw [hg] at hmatch
+        simpa only [gTerms, hg] using hmatch
+    have hmatch' : ∀ c : Fin N,
+        ((gramSOSTreeNat adj mulTable gTerms).getZ c.1 +
+          (gramSOSTreeNat adj mulTable gTerms).getZ (adj c).1) * ((targetND c).2 : ℤ) =
+        (targetND c).1 * ((2 * commonDen * scaleDen : ℕ) : ℤ) := by
+      intro c
+      cases ht : gramSOSTreeNat adj mulTable gTerms with
       | leaf p n =>
         rw [ht] at hfull
         exact absurd hfull id
       | node l r =>
-        rw [ht] at hmatch hfull
-        simp only [checkSymTreeNat] at hmatch
-        have hleaf := NatPairTree.allLeaves_eq_true 7 (NatPairTree.node l r) hfull _ 0 1 hmatch c.1 (by omega)
+        rw [ht] at hmatch_tree hfull
+        simp only [checkSymTreeNat] at hmatch_tree
+        have hleaf := NatPairTree.allLeaves_eq_true 7 (NatPairTree.node l r) hfull _ 0 1 hmatch_tree c.1 (by omega)
         simp only [zero_add, mul_one, dif_pos c.2, Fin.eta, NatPairTree.getPN_eq] at hleaf
         have heq := checkLeafNat_eq _ _ _ _ _ _ hleaf
         have hds : Nat.mul 2 (Nat.mul commonDen scaleDen) = 2 * commonDen * scaleDen := by
@@ -1947,13 +1799,13 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
       rw [smul_smul]
       congr 1
       have hq : target c = (1 / ((2 * commonDen * scaleDen : ℕ) : ℚ)) *
-          (((groupsSOSTreeNat adj mulTable groups).getZ c.1 +
-            (groupsSOSTreeNat adj mulTable groups).getZ (adj c).1 : ℤ) : ℚ) := by
+          (((gramSOSTreeNat adj mulTable gTerms).getZ c.1 +
+            (gramSOSTreeNat adj mulTable gTerms).getZ (adj c).1 : ℤ) : ℚ) := by
         have hden : ((targetND c).2 : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (hden_pos c).ne'
         have hDS : ((2 * commonDen * scaleDen : ℕ) : ℚ) ≠ 0 :=
           Nat.cast_ne_zero.mpr (Nat.mul_ne_zero (Nat.mul_ne_zero (by omega) hD.ne') hS.ne')
-        have hm : (((groupsSOSTreeNat adj mulTable groups).getZ c.1 +
-              (groupsSOSTreeNat adj mulTable groups).getZ (adj c).1 : ℤ) : ℚ) * ((targetND c).2 : ℚ) =
+        have hm : (((gramSOSTreeNat adj mulTable gTerms).getZ c.1 +
+              (gramSOSTreeNat adj mulTable gTerms).getZ (adj c).1 : ℤ) : ℚ) * ((targetND c).2 : ℚ) =
             ((targetND c).1 : ℚ) * ((2 * commonDen * scaleDen : ℕ) : ℚ) := by
           exact_mod_cast hmatch' c
         rw [htarget c]
@@ -1961,8 +1813,8 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
         linarith [hm]
       have hc : ((target c : ℚ) : ℂ) =
           (inv2D * ((intScale : ℚ) : ℂ)) *
-          (((groupsSOSTreeNat adj mulTable groups).getZ c.1 +
-            (groupsSOSTreeNat adj mulTable groups).getZ (adj c).1 : ℤ) : ℂ) := by
+          (((gramSOSTreeNat adj mulTable gTerms).getZ c.1 +
+            (gramSOSTreeNat adj mulTable gTerms).getZ (adj c).1 : ℤ) : ℂ) := by
         simp only [inv2D, hScale]
         rw [hq]
         push_cast; ring
