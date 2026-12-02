@@ -405,7 +405,8 @@ private lemma NatPairTree.getP_addPos (d : ℕ) (t : NatPairTree) (idx k x : ℕ
         by_cases h2 : Nat.beq (Nat.mod k 2) 0 = true
         · have h2' : k % 2 = 0 := Nat.beq_eq.mp h2
           rw [if_pos h2, if_pos h2, ih l (Nat.div idx 2) (Nat.div k 2) ht.1 hi' hk']
-          have hiff : (k / 2 = idx / 2) ↔ (k = idx) := by omega
+          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by
+            change (k / 2 = idx / 2) ↔ (k = idx); omega
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
@@ -423,7 +424,8 @@ private lemma NatPairTree.getP_addPos (d : ℕ) (t : NatPairTree) (idx k x : ℕ
           simp [hne]
         · have h2' : k % 2 ≠ 0 := fun h => h2 (Nat.beq_eq.mpr h)
           rw [if_neg h2, if_neg h2, ih r (Nat.div idx 2) (Nat.div k 2) ht.2 hi' hk']
-          have hiff : (k / 2 = idx / 2) ↔ (k = idx) := by omega
+          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by
+            change (k / 2 = idx / 2) ↔ (k = idx); omega
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
@@ -474,7 +476,8 @@ private lemma NatPairTree.getN_addNeg (d : ℕ) (t : NatPairTree) (idx k x : ℕ
         by_cases h2 : Nat.beq (Nat.mod k 2) 0 = true
         · have h2' : k % 2 = 0 := Nat.beq_eq.mp h2
           rw [if_pos h2, if_pos h2, ih l (Nat.div idx 2) (Nat.div k 2) ht.1 hi' hk']
-          have hiff : (k / 2 = idx / 2) ↔ (k = idx) := by omega
+          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by
+            change (k / 2 = idx / 2) ↔ (k = idx); omega
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
@@ -492,7 +495,8 @@ private lemma NatPairTree.getN_addNeg (d : ℕ) (t : NatPairTree) (idx k x : ℕ
           simp [hne]
         · have h2' : k % 2 ≠ 0 := fun h => h2 (Nat.beq_eq.mpr h)
           rw [if_neg h2, if_neg h2, ih r (Nat.div idx 2) (Nat.div k 2) ht.2 hi' hk']
-          have hiff : (k / 2 = idx / 2) ↔ (k = idx) := by omega
+          have hiff : (Nat.div k 2 = Nat.div idx 2) ↔ (k = idx) := by
+            change (k / 2 = idx / 2) ↔ (k = idx); omega
           by_cases hki : k = idx
           · simp [hki, hiff.mpr hki]
           · simp [hki, mt hiff.mp hki]
@@ -764,11 +768,12 @@ private lemma NatPairTree.foldLeaves_spec {N : ℕ} {ι : Type*} [Fintype ι] [D
       congr 1
       · refine (Finset.sum_bij
           (fun (j : Fin (2 ^ d)) _ => (⟨2 * j.1, by rw [pow_succ]; omega⟩ : Fin (2 ^ (d + 1))))
-          (fun j _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by omega⟩)
+          (fun j _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by dsimp; omega⟩)
           (fun j1 _ j2 _ h => Fin.ext (by have := congr_arg Fin.val h; dsimp at this; omega))
           (fun k hk => by
             have he : k.1 % 2 = 0 := (Finset.mem_filter.mp hk).2
-            have hk2 := k.2; rw [pow_succ] at hk2; refine ⟨⟨k.1 / 2, by omega⟩, Finset.mem_univ _, Fin.ext (by dsimp; omega)⟩)
+            have hk2 : k.1 < 2 ^ d * 2 := by simpa [pow_succ] using k.2
+            refine ⟨⟨k.1 / 2, by omega⟩, Finset.mem_univ _, Fin.ext (by dsimp; omega)⟩)
           (fun j _ => by
             have hbeq : Nat.beq (Nat.mod (2 * j.1) 2) 0 = true := Nat.beq_eq.mpr (by change (2 * j.1) % 2 = 0; omega)
             have hdiv : Nat.div (2 * j.1) 2 = j.1 := by change (2 * j.1) / 2 = j.1; omega
@@ -777,11 +782,12 @@ private lemma NatPairTree.foldLeaves_spec {N : ℕ} {ι : Type*} [Fintype ι] [D
             simp only [NatPairTree.getP, NatPairTree.getN, hbeq, ↓reduceIte, hdiv, hidx])).symm
       · refine (Finset.sum_bij
           (fun (j : Fin (2 ^ d)) _ => (⟨2 * j.1 + 1, by rw [pow_succ]; omega⟩ : Fin (2 ^ (d + 1))))
-          (fun j _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by omega⟩)
+          (fun j _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by dsimp; omega⟩)
           (fun j1 _ j2 _ h => Fin.ext (by have := congr_arg Fin.val h; dsimp at this; omega))
           (fun k hk => by
             have ho : k.1 % 2 ≠ 0 := (Finset.mem_filter.mp hk).2
-            have hk2 := k.2; rw [pow_succ] at hk2; refine ⟨⟨k.1 / 2, by omega⟩, Finset.mem_univ _, Fin.ext (by dsimp; omega)⟩)
+            have hk2 : k.1 < 2 ^ d * 2 := by simpa [pow_succ] using k.2
+            refine ⟨⟨k.1 / 2, by omega⟩, Finset.mem_univ _, Fin.ext (by dsimp; omega)⟩)
           (fun j _ => by
             have hbeq : Nat.beq (Nat.mod (2 * j.1 + 1) 2) 0 = false := by
               cases h : Nat.beq (Nat.mod (2 * j.1 + 1) 2) 0 with
@@ -841,11 +847,12 @@ private lemma sumRangeTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidabl
         (fun j _ => rfl)).symm
     · refine (Finset.sum_bij
         (fun (j : Fin (2 ^ d)) _ => (⟨2 ^ d + j.1, by rw [pow_succ]; omega⟩ : Fin (2 ^ (d + 1))))
-        (fun j _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by omega⟩)
+        (fun j _ => Finset.mem_filter.mpr ⟨Finset.mem_univ _, by dsimp; omega⟩)
         (fun j1 _ j2 _ h => Fin.ext (by have := congr_arg Fin.val h; dsimp at this; omega))
         (fun k hk => by
           have hge : ¬ k.1 < 2 ^ d := (Finset.mem_filter.mp hk).2
-          have hk2 := k.2; rw [pow_succ] at hk2; refine ⟨⟨k.1 - 2 ^ d, by omega⟩, Finset.mem_univ _, Fin.ext (by dsimp; omega)⟩)
+          have hk2 : k.1 < 2 ^ d * 2 := by simpa [pow_succ] using k.2
+          refine ⟨⟨k.1 - 2 ^ d, by omega⟩, Finset.mem_univ _, Fin.ext (by dsimp; omega)⟩)
         (fun j _ => by
           have : Nat.add lo (Nat.pow 2 d) + j.1 = lo + (2 ^ d + j.1) := by
             change lo + 2 ^ d + j.1 = lo + (2 ^ d + j.1); omega
@@ -866,7 +873,7 @@ private lemma natVecCoeff_foldl_add {N : ℕ} (v : List (Fin N × ℕ)) (a : Fin
     simp only [natVecCoeff, List.foldl_cons]
     rw [ih, ih (if Nat.beq x.1 a.1 then Nat.add 0 nx else 0)]
     have hadd : ∀ u v : ℕ, Nat.add u v = u + v := fun _ _ => rfl
-    split_ifs <;> simp only [hadd] <;> omega
+    split_ifs <;> (try simp only [hadd]) <;> omega
 
 private lemma natVecCoeff_cons {N : ℕ} (x : Fin N) (nx : ℕ) (rest : List (Fin N × ℕ)) (a : Fin N) :
     natVecCoeff ((x, nx) :: rest) a = (if x = a then nx else 0) + natVecCoeff rest a := by
@@ -883,7 +890,7 @@ private lemma natVecCoeff_cons {N : ℕ} (x : Fin N) (nx : ℕ) (rest : List (Fi
       cases h : Nat.beq x.1 a.1 with
       | false => rfl
       | true => exact absurd (Nat.beq_eq.mp h) hne
-    simp only [hxa, hbeq, Bool.false_eq_true, ↓reduceIte, zero_add]
+    simp only [hxa, hbeq, Bool.false_eq_true, ↓reduceIte, zero_add]; rfl
 
 private def natPairCoeff {N : ℕ} (vP vN : List (Fin N × ℕ)) (a : Fin N) : ℤ :=
   (natVecCoeff vP a : ℤ) - (natVecCoeff vN a : ℤ)
@@ -908,7 +915,8 @@ private lemma gramEntryNat_cons {N : ℕ} (w : ℕ) (vP vN : List (Fin N × ℕ)
     (rest : List (ℕ × List (Fin N × ℕ) × List (Fin N × ℕ))) (a b : Fin N) :
     gramEntryNat ((w, vP, vN) :: rest) a b =
     (w : ℤ) * natPairCoeff vP vN a * natPairCoeff vP vN b + gramEntryNat rest a b := by
-  simp only [gramEntryNat, List.foldl_cons]
+  conv_lhs => unfold gramEntryNat
+  simp only [List.foldl_cons]
   rw [gramEntryNat_foldl_add]; ring
 
 private lemma gramEntryNat_comm {N : ℕ}
