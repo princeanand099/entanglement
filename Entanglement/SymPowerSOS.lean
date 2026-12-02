@@ -1495,20 +1495,20 @@ private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidable
       (pairs.foldl (fun t (c, mc) =>
         match mc with
         | .ofNat 0 => t
-        | .ofNat (m + 1) => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))
-        | .negSucc m => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))) t).Full depth ∧
+        | .ofNat (m + 1) => t.addPos c.1 (Nat.mul s (Nat.add m 1))
+        | .negSucc m => t.addNeg c.1 (Nat.mul s (Nat.add m 1))) t).Full depth ∧
       ∑ c : Fin N, (((pairs.foldl (fun t (c, mc) =>
         match mc with
         | .ofNat 0 => t
-        | .ofNat (m + 1) => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))
-        | .negSucc m => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))) t).getZ c.1 : ℤ) : ℂ) • T c =
+        | .ofNat (m + 1) => t.addPos c.1 (Nat.mul s (Nat.add m 1))
+        | .negSucc m => t.addNeg c.1 (Nat.mul s (Nat.add m 1))) t).getZ c.1 : ℤ) : ℂ) • T c =
         (∑ c : Fin N, ((t.getZ c.1 : ℤ) : ℂ) • T c) + ((s : ℕ) : ℂ) • intLinComb T pairs := by
     intro t pairs s ht
     induction pairs generalizing t with
     | nil => simp [intLinComb, ht]
     | cons p rest ih =>
       rcases p with ⟨c0, mc⟩
-      simp only [List.foldl_cons, intLinComb, List.foldr_cons, forceNat_eq]
+      simp only [List.foldl_cons, intLinComb, List.foldr_cons]
       cases mc with
       | ofNat m =>
         cases m with
@@ -1541,20 +1541,20 @@ private lemma gramSOSTreeNat_spec {N : ℕ} {ι : Type*} [Fintype ι] [Decidable
       (pairs.foldl (fun t (c, mc) =>
         match mc with
         | .ofNat 0 => t
-        | .ofNat (m + 1) => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))
-        | .negSucc m => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))) t).Full depth ∧
+        | .ofNat (m + 1) => t.addNeg c.1 (Nat.mul s (Nat.add m 1))
+        | .negSucc m => t.addPos c.1 (Nat.mul s (Nat.add m 1))) t).Full depth ∧
       ∑ c : Fin N, (((pairs.foldl (fun t (c, mc) =>
         match mc with
         | .ofNat 0 => t
-        | .ofNat (m + 1) => forceNat c.1 fun ci => t.addNeg ci (Nat.mul s (Nat.add m 1))
-        | .negSucc m => forceNat c.1 fun ci => t.addPos ci (Nat.mul s (Nat.add m 1))) t).getZ c.1 : ℤ) : ℂ) • T c =
+        | .ofNat (m + 1) => t.addNeg c.1 (Nat.mul s (Nat.add m 1))
+        | .negSucc m => t.addPos c.1 (Nat.mul s (Nat.add m 1))) t).getZ c.1 : ℤ) : ℂ) • T c =
         (∑ c : Fin N, ((t.getZ c.1 : ℤ) : ℂ) • T c) + (-((s : ℕ) : ℂ)) • intLinComb T pairs := by
     intro t pairs s ht
     induction pairs generalizing t with
     | nil => simp [intLinComb, ht]
     | cons p rest ih =>
       rcases p with ⟨c0, mc⟩
-      simp only [List.foldl_cons, intLinComb, List.foldr_cons, forceNat_eq]
+      simp only [List.foldl_cons, intLinComb, List.foldr_cons]
       cases mc with
       | ofNat m =>
         cases m with
