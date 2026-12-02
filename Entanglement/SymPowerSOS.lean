@@ -480,7 +480,7 @@ private lemma NatPairQTree.getP_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
           have h1' : idx % 4 = 1 := h1
           cases h2 : Nat.mod k 4 with
           | zero =>
-            have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
+            have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := (by omega); simp [hne]
           | succ m =>
             have h2' : k % 4 = m + 1 := h2
             cases m with
@@ -502,11 +502,11 @@ private lemma NatPairQTree.getP_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
             have h1' : idx % 4 = 2 := h1
             cases h2 : Nat.mod k 4 with
             | zero =>
-              have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
+              have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := (by omega); simp [hne]
             | succ m =>
               have h2' : k % 4 = m + 1 := h2
               cases m with
-              | zero => have hne : k ≠ idx := by omega; simp [hne]
+              | zero => have hne : k ≠ idx := (by omega); simp [hne]
               | succ m =>
                 cases m with
                 | zero =>
@@ -515,21 +515,21 @@ private lemma NatPairQTree.getP_addPos (d : ℕ) (t : NatPairQTree) (idx k x : �
                   by_cases hki : k = idx
                   · simp [hki, hiff.mpr hki]
                   · simp [hki, mt hiff.mp hki]
-                | succ m => have hne : k ≠ idx := by omega; simp [hne]
+                | succ m => have hne : k ≠ idx := (by omega); simp [hne]
           | succ n =>
             simp only [NatPairQTree.getP]
             have h1' : idx % 4 = n + 3 := h1
             have hn0 : n = 0 := by omega
             cases h2 : Nat.mod k 4 with
             | zero =>
-              have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
+              have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := (by omega); simp [hne]
             | succ m =>
               have h2' : k % 4 = m + 1 := h2
               cases m with
-              | zero => have hne : k ≠ idx := by omega; simp [hne]
+              | zero => have hne : k ≠ idx := (by omega); simp [hne]
               | succ m =>
                 cases m with
-                | zero => have hne : k ≠ idx := by omega; simp [hne]
+                | zero => have hne : k ≠ idx := (by omega); simp [hne]
                 | succ m =>
                   have hm0 : m = 0 := by omega
                   rw [ih c3 (Nat.div idx 4) (Nat.div k 4) ht.2.2.2 hi' hk']
@@ -623,7 +623,7 @@ private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
           have h1' : idx % 4 = 1 := h1
           cases h2 : Nat.mod k 4 with
           | zero =>
-            have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
+            have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := (by omega); simp [hne]
           | succ m =>
             have h2' : k % 4 = m + 1 := h2
             cases m with
@@ -645,11 +645,11 @@ private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
             have h1' : idx % 4 = 2 := h1
             cases h2 : Nat.mod k 4 with
             | zero =>
-              have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
+              have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := (by omega); simp [hne]
             | succ m =>
               have h2' : k % 4 = m + 1 := h2
               cases m with
-              | zero => have hne : k ≠ idx := by omega; simp [hne]
+              | zero => have hne : k ≠ idx := (by omega); simp [hne]
               | succ m =>
                 cases m with
                 | zero =>
@@ -658,21 +658,21 @@ private lemma NatPairQTree.getN_addNeg (d : ℕ) (t : NatPairQTree) (idx k x : �
                   by_cases hki : k = idx
                   · simp [hki, hiff.mpr hki]
                   · simp [hki, mt hiff.mp hki]
-                | succ m => have hne : k ≠ idx := by omega; simp [hne]
+                | succ m => have hne : k ≠ idx := (by omega); simp [hne]
           | succ n =>
             simp only [NatPairQTree.getN]
             have h1' : idx % 4 = n + 3 := h1
             have hn0 : n = 0 := by omega
             cases h2 : Nat.mod k 4 with
             | zero =>
-              have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := by omega; simp [hne]
+              have h2' : k % 4 = 0 := h2; have hne : k ≠ idx := (by omega); simp [hne]
             | succ m =>
               have h2' : k % 4 = m + 1 := h2
               cases m with
-              | zero => have hne : k ≠ idx := by omega; simp [hne]
+              | zero => have hne : k ≠ idx := (by omega); simp [hne]
               | succ m =>
                 cases m with
-                | zero => have hne : k ≠ idx := by omega; simp [hne]
+                | zero => have hne : k ≠ idx := (by omega); simp [hne]
                 | succ m =>
                   have hm0 : m = 0 := by omega
                   rw [ih c3 (Nat.div idx 4) (Nat.div k 4) ht.2.2.2 hi' hk']
