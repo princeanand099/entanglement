@@ -322,19 +322,19 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
           (fun j => rP ⟨j.1, by omega⟩) (fun j => rN ⟨j.1, by omega⟩)
           (fun j => hrP_lt _) (fun j => hrN_lt _)
           Pack4.zero (fun _ => 0) (fun _ => 0) (Pack4.zero_represents B)
-        rw [← rp0, ← rn0] at h0rep h0sum
+        rw [← rp0, ← rn0] at h0rep
         obtain ⟨p1P, p1N, h1rep, h1sum⟩ := hfb 24 24
           (fun j => rP ⟨j.1 + 24, by omega⟩) (fun j => rN ⟨j.1 + 24, by omega⟩)
           (fun j => hrP_lt _) (fun j => hrN_lt _) _ p0P p0N h0rep
-        rw [← rp1, ← rn1] at h1rep h1sum
+        rw [← rp1, ← rn1] at h1rep
         obtain ⟨p2P, p2N, h2rep, h2sum⟩ := hfb 24 48
           (fun j => rP ⟨j.1 + 48, by omega⟩) (fun j => rN ⟨j.1 + 48, by omega⟩)
           (fun j => hrP_lt _) (fun j => hrN_lt _) _ p1P p1N h1rep
-        rw [← rp2, ← rn2] at h2rep h2sum
+        rw [← rp2, ← rn2] at h2rep
         obtain ⟨p3P, p3N, h3rep, h3sum⟩ := hfb 24 72
           (fun j => rP ⟨j.1 + 72, by omega⟩) (fun j => rN ⟨j.1 + 72, by omega⟩)
           (fun j => hrP_lt _) (fun j => hrN_lt _) _ p2P p2N h2rep
-        rw [← rp3, ← rn3] at h3rep h3sum
+        rw [← rp3, ← rn3] at h3rep
         refine ⟨p3P, p3N, h3rep, ?_⟩
         rw [h3sum, h2sum, h1sum, h0sum]
         have hz0 : ∑ c : Fin N, (((0 : ℤ) - (0 : ℤ) : ℤ) : ℂ) • T c = 0 := by simp
@@ -453,7 +453,10 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
       rw [hstarZ]
     simp_rw [hterm]
     let e : Fin N ≃ Fin N := Function.Involutive.toPerm adj hadj_inv
-    rw [← Fintype.sum_equiv e _ _ (fun c => by simp [e, hadj_inv c])]
+    exact Fintype.sum_equiv e
+      (fun c => (((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) : ℂ) • T (adj c))
+      (fun c => (((fP ⟨(adj c).1, by omega⟩ : ℤ) - (fN ⟨(adj c).1, by omega⟩ : ℤ)) : ℂ) • T c)
+      (fun c => by simp [e, hadj_inv c])
   have hH_add : H + Hᴴ = ((intScale : ℚ) : ℂ) •
       ∑ c : Fin N, ((((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) +
         ((fP ⟨(adj c).1, by omega⟩ : ℤ) - (fN ⟨(adj c).1, by omega⟩ : ℤ))) : ℂ) • T c := by
@@ -561,7 +564,7 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
     have hR : ∑ a : Fin N, ∑ b : Fin N, F a b =
         ((∑ a : Fin N, ∑ b : Fin N, if a.1 = b.1 then F a b else 0) +
          ∑ a : Fin N, ∑ b : Fin N, if a.1 < b.1 then F a b else 0) +
-        ∑ a : Fin N, ∑ b : Fin N, if b.1 < a.1 then F a b else 0 := by
+        (∑ a : Fin N, ∑ b : Fin N, if b.1 < a.1 then F a b else 0) := by
       calc ∑ a : Fin N, ∑ b : Fin N, F a b
           = ∑ a : Fin N, ∑ b : Fin N,
               ((if a.1 = b.1 then F a b else 0) + (if a.1 < b.1 then F a b else 0) +
@@ -570,7 +573,7 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
         _ = _ := by simp_rw [Finset.sum_add_distrib]
     change ((∑ a : Fin N, ∑ b : Fin N, if a.1 = b.1 then F a b else 0) +
          ∑ a : Fin N, ∑ b : Fin N, if a.1 < b.1 then F a b else 0) +
-        ∑ a : Fin N, ∑ b : Fin N, if a.1 < b.1 then F b a else 0 = ∑ a : Fin N, ∑ b : Fin N, F a b
+        (∑ a : Fin N, ∑ b : Fin N, if a.1 < b.1 then F b a else 0) = ∑ a : Fin N, ∑ b : Fin N, F a b
     rw [hR]
     congr 1
     rw [Finset.sum_comm]
@@ -894,7 +897,7 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
             | true =>
               rw [htn] at hbody
               dsimp only at hbody
-              exact ⟨rfl, by have := Nat.ble_eq.mp htp; omega, by have := Nat.ble_eq.mp htn; omega, hbody⟩
+              exact ⟨rfl, by dsimp only; have := Nat.ble_eq.mp htp; omega, by dsimp only; have := Nat.ble_eq.mp htn; omega, hbody⟩
     rcases hres with ⟨hok, htp_lt, htn_lt, hsym⟩
     obtain ⟨fP, fN, P, hrep, hP, hsum⟩ :=
       gramSOSPack4_spec rDepth hN_le hN_r packBase hB T adj hadj_inv intScale mulTable hadj hmul gTerms hg_bnd hok
