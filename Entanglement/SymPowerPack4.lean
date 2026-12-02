@@ -1408,7 +1408,7 @@ lemma sumRangePack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
                 obtain ⟨rP, rN, hrrep, hrsum⟩ := ih (lo + 2 ^ d) (by
                   change (sumRangePack4 N f d (Nat.add lo (Nat.pow 2 d))).1 = true
                   rw [hr])
-                rw [hl] at hlrep hlsum
+                rw [hl] at hlrep
                 have hrrep' : r.Represents B rP rN := by
                   change (sumRangePack4 N f d (Nat.add lo (Nat.pow 2 d))).2.Represents B rP rN at hrrep
                   rw [hr] at hrrep; exact hrrep
