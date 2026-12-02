@@ -286,7 +286,7 @@ lemma sum_add_ite_pow (B m offset ci x : ℕ) (hoff : offset + m ≤ 96)
       simp [heq]
     · intro j _ hj
       have hne : j.1 + offset ≠ ci := by
-        intro h; apply hj; ext; omega
+        intro h; apply hj; ext; dsimp only; omega
       simp [hne]
     · intro hm; exact absurd (Finset.mem_univ _) hm
   · rw [if_neg hr]
@@ -342,7 +342,7 @@ lemma Pack4.addPos_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
       refine ⟨?_, ?_, ?_, ?_, hn0, hn1, hn2, hn3, htot, htn⟩
       · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
       · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 24) (by omega), hs1, show 24 ≤ ci ∧ ci < 48 by omega, ↓reduceIte]
+          Pow24.get_mkPow24 B (ci - 24) (by omega), hs1, show 24 ≤ ci ∧ ci < 48 by omega, and_self, ↓reduceIte]
       · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
       · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
   | true =>
@@ -357,7 +357,7 @@ lemma Pack4.addPos_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
       · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
       · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
       · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 48) (by omega), hs2, show 48 ≤ ci ∧ ci < 72 by omega, ↓reduceIte]
+          Pow24.get_mkPow24 B (ci - 48) (by omega), hs2, show 48 ≤ ci ∧ ci < 72 by omega, and_self, ↓reduceIte]
       · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
     | true =>
       have hge72 : 72 ≤ ci := Nat.ble_eq.mp h72
@@ -367,7 +367,7 @@ lemma Pack4.addPos_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
       · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
       · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
       · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 72) (by omega), hs3, show 72 ≤ ci ∧ ci < 96 by omega, ↓reduceIte]
+          Pow24.get_mkPow24 B (ci - 72) (by omega), hs3, show 72 ≤ ci ∧ ci < 96 by omega, and_self, ↓reduceIte]
 
 lemma Pack4.addNeg_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
     (hrep : pk.Represents B fP fN) (ci x : ℕ) (hci : ci < 96) :
@@ -416,7 +416,7 @@ lemma Pack4.addNeg_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
       refine ⟨hp0, hp1, hp2, hp3, ?_, ?_, ?_, ?_, htp, htot⟩
       · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
       · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 24) (by omega), hs1, show 24 ≤ ci ∧ ci < 48 by omega, ↓reduceIte]
+          Pow24.get_mkPow24 B (ci - 24) (by omega), hs1, show 24 ≤ ci ∧ ci < 48 by omega, and_self, ↓reduceIte]
       · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
       · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
   | true =>
@@ -431,7 +431,7 @@ lemma Pack4.addNeg_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
       · simp only [hs0, show ¬ ci < 24 by omega, ↓reduceIte, add_zero]
       · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
       · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 48) (by omega), hs2, show 48 ≤ ci ∧ ci < 72 by omega, ↓reduceIte]
+          Pow24.get_mkPow24 B (ci - 48) (by omega), hs2, show 48 ≤ ci ∧ ci < 72 by omega, and_self, ↓reduceIte]
       · simp only [hs3, show ¬ (72 ≤ ci ∧ ci < 96) by omega, ↓reduceIte, add_zero]
     | true =>
       have hge72 : 72 ≤ ci := Nat.ble_eq.mp h72
@@ -441,7 +441,7 @@ lemma Pack4.addNeg_represents (B : ℕ) (pk : Pack4) (fP fN : Fin 96 → ℕ)
       · simp only [hs1, show ¬ (24 ≤ ci ∧ ci < 48) by omega, ↓reduceIte, add_zero]
       · simp only [hs2, show ¬ (48 ≤ ci ∧ ci < 72) by omega, ↓reduceIte, add_zero]
       · simp only [nat_add_eq, nat_mul_eq, nat_sub_eq,
-          Pow24.get_mkPow24 B (ci - 72) (by omega), hs3, show 72 ≤ ci ∧ ci < 96 by omega, ↓reduceIte]
+          Pow24.get_mkPow24 B (ci - 72) (by omega), hs3, show 72 ≤ ci ∧ ci < 96 by omega, and_self, ↓reduceIte]
 
 /-- Adds `s * row` into `acc`, skipping zero buckets so nonnegative `mulTable` rows
 touch only the active positive buckets. -/
@@ -694,7 +694,9 @@ lemma natVecCoeff_cons (p : ℕ × ℕ) (rest : List (ℕ × ℕ)) (aIdx : ℕ) 
   cases h : Nat.beq i aIdx with
   | true =>
     have heq : i = aIdx := Nat.beq_eq.mp h
+    dsimp only
     rw [natVecCoeff_foldl_add, if_pos heq, nat_add_eq, zero_add]
+    rfl
   | false =>
     have hne : i ≠ aIdx := fun heq => by rw [Nat.beq_eq.mpr heq] at h; exact Bool.noConfusion h
     rw [if_neg hne, zero_add]
@@ -956,6 +958,7 @@ lemma mulRowPoly_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
           refine ⟨gP, gN, hrep, ?_⟩
           rw [hsum]; simp
         | succ m =>
+          dsimp only
           rw [forceNat_eq]
           have hpk' := Pack4.addPos_represents B pk fP fN hpk c0.1 (Nat.add m 1) (by omega)
           obtain ⟨gP, gN, hrep, hsum⟩ := ih _ _ _ hpk'
@@ -985,6 +988,7 @@ lemma mulRowPoly_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
             · intro hm; exact absurd (Finset.mem_univ _) hm
           rw [hstep]; abel
       | negSucc m =>
+        dsimp only
         rw [forceNat_eq]
         have hpk' := Pack4.addNeg_represents B pk fP fN hpk c0.1 (Nat.add m 1) (by omega)
         obtain ⟨gP, gN, hrep, hsum⟩ := ih _ _ _ hpk'
@@ -1391,14 +1395,12 @@ lemma sumRangePack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq ι]
         cases hl : sumRangePack4 N f d lo with
         | mk okl l =>
           rw [hl] at hok
-          dsimp only at hok ⊢
           cases okl with
           | false => exact absurd hok Bool.false_ne_true
           | true =>
             cases hr : sumRangePack4 N f d (Nat.add lo (Nat.pow 2 d)) with
             | mk okr r =>
               rw [hr] at hok
-              dsimp only at hok ⊢
               cases okr with
               | false => exact absurd hok Bool.false_ne_true
               | true =>
