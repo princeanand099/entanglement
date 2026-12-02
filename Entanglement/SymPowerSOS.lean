@@ -344,38 +344,32 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
           if k.1 < N ∧ aIdx ≤ k.1 then G k.1 (rP k) (rN k) else 0
         have hcomb :
             ((∑ j : Fin 24, if 0 + j.1 < N ∧ aIdx ≤ 0 + j.1 then G (0 + j.1) (rP ⟨j.1, by omega⟩) (rN ⟨j.1, by omega⟩) else 0) +
-             ∑ j : Fin 24, if 24 + j.1 < N ∧ aIdx ≤ 24 + j.1 then G (24 + j.1) (rP ⟨j.1 + 24, by omega⟩) (rN ⟨j.1 + 24, by omega⟩) else 0) +
+             (∑ j : Fin 24, if 24 + j.1 < N ∧ aIdx ≤ 24 + j.1 then G (24 + j.1) (rP ⟨j.1 + 24, by omega⟩) (rN ⟨j.1 + 24, by omega⟩) else 0)) +
             (∑ j : Fin 24, if 48 + j.1 < N ∧ aIdx ≤ 48 + j.1 then G (48 + j.1) (rP ⟨j.1 + 48, by omega⟩) (rN ⟨j.1 + 48, by omega⟩) else 0) +
-            ∑ j : Fin 24, if 72 + j.1 < N ∧ aIdx ≤ 72 + j.1 then G (72 + j.1) (rP ⟨j.1 + 72, by omega⟩) (rN ⟨j.1 + 72, by omega⟩) else 0 =
+            (∑ j : Fin 24, if 72 + j.1 < N ∧ aIdx ≤ 72 + j.1 then G (72 + j.1) (rP ⟨j.1 + 72, by omega⟩) (rN ⟨j.1 + 72, by omega⟩) else 0) =
             ∑ k : Fin 96, F96 k := by
           have h96 : ∑ k : Fin 96, F96 k =
-              ((∑ j : Fin 24, F96 ⟨j.1, by omega⟩) + ∑ j : Fin 24, F96 ⟨j.1 + 24, by omega⟩) +
-              (∑ j : Fin 24, F96 ⟨j.1 + 48, by omega⟩) + ∑ j : Fin 24, F96 ⟨j.1 + 72, by omega⟩ := by
+              ((∑ j : Fin 24, F96 ⟨j.1, by omega⟩) + (∑ j : Fin 24, F96 ⟨j.1 + 24, by omega⟩)) +
+              (∑ j : Fin 24, F96 ⟨j.1 + 48, by omega⟩) + (∑ j : Fin 24, F96 ⟨j.1 + 72, by omega⟩) := by
             have h1 := Fin.sum_univ_add (a := 72) (b := 24) (f := F96)
             have h2 := Fin.sum_univ_add (a := 48) (b := 24) (f := fun k : Fin 72 => F96 ⟨k.1, by omega⟩)
             have h3 := Fin.sum_univ_add (a := 24) (b := 24) (f := fun k : Fin 48 => F96 ⟨k.1, by omega⟩)
             rw [h1]
-            have h1' : ∑ i : Fin 72, F96 (Fin.castAdd 24 i) =
-                ((∑ j : Fin 24, F96 ⟨j.1, by omega⟩) + ∑ j : Fin 24, F96 ⟨j.1 + 24, by omega⟩) +
-                ∑ j : Fin 24, F96 ⟨j.1 + 48, by omega⟩ := by
-              change ∑ i : Fin 72, F96 ⟨i.1, by omega⟩ = _
+            refine congrArg₂ (· + ·) ?_ ?_
+            · change ∑ i : Fin 72, F96 ⟨i.1, by omega⟩ = _
               rw [h2]
-              congr 1
+              refine congrArg₂ (· + ·) ?_ ?_
               · change ∑ i : Fin 48, F96 ⟨i.1, by omega⟩ = _
                 rw [h3]
-                congr 1
+                refine congrArg₂ (· + ·) rfl ?_
                 refine Finset.sum_congr rfl fun j _ => by congr 1; ext; simp [Fin.natAdd]; omega
               · refine Finset.sum_congr rfl fun j _ => by congr 1; ext; simp [Fin.natAdd]; omega
-            rw [h1']
-            congr 1
-            refine Finset.sum_congr rfl fun j _ => by congr 1; ext; simp [Fin.natAdd]; omega
+            · refine Finset.sum_congr rfl fun j _ => by congr 1; ext; simp [Fin.natAdd]; omega
           rw [h96]
-          congr 1
-          · congr 1
-            · congr 1
-              · refine Finset.sum_congr rfl fun j _ => by simp [F96]
-              · refine Finset.sum_congr rfl fun j _ => by simp [F96, Nat.add_comm]
-            · refine Finset.sum_congr rfl fun j _ => by simp [F96, Nat.add_comm]
+          refine congrArg₂ (· + ·) (congrArg₂ (· + ·) (congrArg₂ (· + ·) ?_ ?_) ?_) ?_
+          · refine Finset.sum_congr rfl fun j _ => by simp [F96]
+          · refine Finset.sum_congr rfl fun j _ => by simp [F96, Nat.add_comm]
+          · refine Finset.sum_congr rfl fun j _ => by simp [F96, Nat.add_comm]
           · refine Finset.sum_congr rfl fun j _ => by simp [F96, Nat.add_comm]
         rw [hcomb]
         simp only [rowMat, dif_pos ha]
@@ -452,11 +446,11 @@ private lemma gramSOSPack4_spec {N : ℕ} {ι : Type*} [Fintype ι] [DecidableEq
           (((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) : ℂ) := by simp [Complex.star_def]
       rw [hstarZ]
     simp_rw [hterm]
-    let e : Fin N ≃ Fin N := Function.Involutive.toPerm adj hadj_inv
+    let e : Fin N ≃ Fin N := ⟨adj, adj, hadj_inv, hadj_inv⟩
     exact Fintype.sum_equiv e
       (fun c => (((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) : ℂ) • T (adj c))
       (fun c => (((fP ⟨(adj c).1, by omega⟩ : ℤ) - (fN ⟨(adj c).1, by omega⟩ : ℤ)) : ℂ) • T c)
-      (fun c => by dsimp only [e]; rw [Function.Involutive.coe_toPerm, hadj_inv c])
+      (fun c => by simp [e, hadj_inv c])
   have hH_add : H + Hᴴ = ((intScale : ℚ) : ℂ) •
       ∑ c : Fin N, ((((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) +
         ((fP ⟨(adj c).1, by omega⟩ : ℤ) - (fN ⟨(adj c).1, by omega⟩ : ℤ))) : ℂ) • T c := by
