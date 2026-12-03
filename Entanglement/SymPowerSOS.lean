@@ -13,9 +13,9 @@ Provides:
    `∑ b, M (a, i) (b, j) * maxEntVec (d^k) b = 0` directly to the algebraic identity
    `M * symOp k d 1 (swap01Perm k) = 0`.
 2. `linComb_posSemidef_of_scaledIntSOS`: pure-`Nat` GMP-accelerated Gram-collapsed SOS
-   positivity theorem using base-`2^1152` 4-bucket packed GMP `Nat` (`Pack4`) accumulation
-   with factored-scalar `mulTable` row packing (zero `Int` arithmetic in kernel reduction,
-   zero `Rat.add`, zero tree-node allocations).
+   positivity theorem using adaptive-base (`2^192` / `2^576` / `2^1152`) 4-bucket packed
+   GMP `Nat` (`Pack4`) accumulation with factored-scalar `mulTable` row packing (zero `Int`
+   arithmetic in kernel reduction, zero `Rat.add`, zero tree-node allocations).
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -772,9 +772,30 @@ private lemma checkSymPack4Aux_eq_true {N : ℕ} (pow : Pow24) (B : ℕ) (adj : 
       · rw [dif_neg hkN] at h
         exact ih h c hlt
 
-/-- Single-pass pure-`Nat` base-`2^1152` 4-bucket GMP-packed SOS certificate checker using
-Gram-matrix collapse, Hermitian half-sum, factored-scalar `mulTable` row packing, and
-strict `Nat` forcing (covers all `N ≤ 96`). -/
+private def packBaseSmall : ℕ := Nat.pow 2 192
+
+private def packBaseMed : ℕ := Nat.pow (Nat.pow 2 192) 3
+
+private def choosePackBase (commonDen : ℕ) : ℕ :=
+  match Nat.ble commonDen (Nat.pow 2 128) with
+  | true => packBaseSmall
+  | false =>
+    match Nat.ble commonDen (Nat.pow 2 448) with
+    | true => packBaseMed
+    | false => packBase
+
+private lemma choosePackBase_pos (d : ℕ) : 0 < choosePackBase d := by
+  unfold choosePackBase
+  cases Nat.ble d (Nat.pow 2 128) with
+  | true => unfold packBaseSmall; exact Nat.pow_pos (by omega)
+  | false =>
+    cases Nat.ble d (Nat.pow 2 448) with
+    | true => unfold packBaseMed; exact Nat.pow_pos (Nat.pow_pos (by omega))
+    | false => exact packBase_pos
+
+/-- Single-pass pure-`Nat` adaptive-base (`2^192` / `2^576` / `2^1152`) 4-bucket GMP-packed
+SOS certificate checker using Gram-matrix collapse, Hermitian half-sum, factored-scalar
+`mulTable` row packing, and strict `Nat` forcing (covers all `N ≤ 96`). -/
 def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
     (mulTable : Fin N → Fin N → List (Fin N × ℤ))
     (commonDen scaleDen : ℕ)
@@ -787,7 +808,7 @@ def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
     | true => false
     | false =>
       let rDepth := match Nat.ble N 64 with | true => 6 | false => 7
-      forceNat packBase fun B =>
+      forceNat (choosePackBase commonDen) fun B =>
       forceNat (Nat.sub B 1) fun Bsub1 =>
       forceNat (Nat.mul 2 (Nat.mul commonDen scaleDen)) fun ds2 =>
       forcePow24 (mkPow24 B) fun pow =>
@@ -853,42 +874,43 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
     let gTerms := splitAllTermsAux scaledTerms []
     have hg_bnd : ∀ t ∈ gTerms, (∀ p ∈ t.2.1, p.1 < N) ∧ (∀ p ∈ t.2.2, p.1 < N) :=
       splitAllTermsAux_bnd scaledTerms [] (by simp)
-    have hB : 0 < packBase := packBase_pos
+    let B := choosePackBase commonDen
+    have hB : 0 < B := choosePackBase_pos commonDen
     have hres :
-        (gramSOSPack4 rDepth (mkPow24 packBase) packBase (packBase - 1) adj mulTable gTerms).1 = true ∧
-        (gramSOSPack4 rDepth (mkPow24 packBase) packBase (packBase - 1) adj mulTable gTerms).2.totP < packBase ∧
-        (gramSOSPack4 rDepth (mkPow24 packBase) packBase (packBase - 1) adj mulTable gTerms).2.totN < packBase ∧
-        checkSymPack4Aux (mkPow24 packBase) packBase adj (Nat.mul 2 (Nat.mul commonDen scaleDen)) targetND
-          (gramSOSPack4 rDepth (mkPow24 packBase) packBase (packBase - 1) adj mulTable gTerms).2 N = true := by
+        (gramSOSPack4 rDepth (mkPow24 B) B (B - 1) adj mulTable gTerms).1 = true ∧
+        (gramSOSPack4 rDepth (mkPow24 B) B (B - 1) adj mulTable gTerms).2.totP < B ∧
+        (gramSOSPack4 rDepth (mkPow24 B) B (B - 1) adj mulTable gTerms).2.totN < B ∧
+        checkSymPack4Aux (mkPow24 B) B adj (Nat.mul 2 (Nat.mul commonDen scaleDen)) targetND
+          (gramSOSPack4 rDepth (mkPow24 B) B (B - 1) adj mulTable gTerms).2 N = true := by
       unfold checkScaledIntSOS at hmatch
       rw [hN, hD0] at hmatch
       simp only [forceNat_eq, forcePow24_eq, forcePack4_eq, nat_sub_eq] at hmatch
       have hbody :
-          (match gramSOSPack4 rDepth (mkPow24 packBase) packBase (packBase - 1) adj mulTable gTerms with
+          (match gramSOSPack4 rDepth (mkPow24 B) B (B - 1) adj mulTable gTerms with
           | (false, _) => false
           | (true, pk) =>
-            match Nat.ble pk.totP (packBase - 1) with
+            match Nat.ble pk.totP (B - 1) with
             | false => false
             | true =>
-              match Nat.ble pk.totN (packBase - 1) with
+              match Nat.ble pk.totN (B - 1) with
               | false => false
-              | true => checkSymPack4Aux (mkPow24 packBase) packBase adj (Nat.mul 2 (Nat.mul commonDen scaleDen)) targetND pk N) = true := by
+              | true => checkSymPack4Aux (mkPow24 B) B adj (Nat.mul 2 (Nat.mul commonDen scaleDen)) targetND pk N) = true := by
         cases hg : splitAllTermsAux scaledTerms [] with
-        | nil => rw [hg] at hmatch; simpa only [gTerms, rDepth, hg] using hmatch
-        | cons t rest => rw [hg] at hmatch; simpa only [gTerms, rDepth, hg] using hmatch
-      cases hgram : gramSOSPack4 rDepth (mkPow24 packBase) packBase (packBase - 1) adj mulTable gTerms with
+        | nil => rw [hg] at hmatch; simpa only [gTerms, rDepth, B, hg] using hmatch
+        | cons t rest => rw [hg] at hmatch; simpa only [gTerms, rDepth, B, hg] using hmatch
+      cases hgram : gramSOSPack4 rDepth (mkPow24 B) B (B - 1) adj mulTable gTerms with
       | mk ok pk =>
         rw [hgram] at hbody
         cases ok with
         | false => exact absurd hbody Bool.false_ne_true
         | true =>
           dsimp only at hbody
-          cases htp : Nat.ble pk.totP (packBase - 1) with
+          cases htp : Nat.ble pk.totP (B - 1) with
           | false => rw [htp] at hbody; exact absurd hbody Bool.false_ne_true
           | true =>
             rw [htp] at hbody
             dsimp only at hbody
-            cases htn : Nat.ble pk.totN (packBase - 1) with
+            cases htn : Nat.ble pk.totN (B - 1) with
             | false => rw [htn] at hbody; exact absurd hbody Bool.false_ne_true
             | true =>
               rw [htn] at hbody
@@ -896,16 +918,16 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
               exact ⟨rfl, by dsimp only; have := Nat.ble_eq.mp htp; omega, by dsimp only; have := Nat.ble_eq.mp htn; omega, hbody⟩
     rcases hres with ⟨hok, htp_lt, htn_lt, hsym⟩
     obtain ⟨fP, fN, P, hrep, hP, hsum⟩ :=
-      gramSOSPack4_spec rDepth hN_le hN_r packBase hB T adj hadj_inv intScale mulTable hadj hmul gTerms hg_bnd hok
+      gramSOSPack4_spec rDepth hN_le hN_r B hB T adj hadj_inv intScale mulTable hadj hmul gTerms hg_bnd hok
     have hmatch' : ∀ c : Fin N,
         (((fP ⟨c.1, by omega⟩ : ℤ) - (fN ⟨c.1, by omega⟩ : ℤ)) +
           ((fP ⟨(adj c).1, by omega⟩ : ℤ) - (fN ⟨(adj c).1, by omega⟩ : ℤ))) * ((targetND c).2 : ℤ) =
         (targetND c).1 * ((2 * commonDen * scaleDen : ℕ) : ℤ) := by
       intro c
-      have hleaf := checkSymPack4Aux_eq_true (mkPow24 packBase) packBase adj
+      have hleaf := checkSymPack4Aux_eq_true (mkPow24 B) B adj
         (Nat.mul 2 (Nat.mul commonDen scaleDen)) targetND _ N hsym c c.2
-      rw [Pack4.getPN_eq packBase hB _ fP fN hrep htp_lt htn_lt c.1 (by omega),
-          Pack4.getPN_eq packBase hB _ fP fN hrep htp_lt htn_lt (adj c).1 (by omega)] at hleaf
+      rw [Pack4.getPN_eq B hB _ fP fN hrep htp_lt htn_lt c.1 (by omega),
+          Pack4.getPN_eq B hB _ fP fN hrep htp_lt htn_lt (adj c).1 (by omega)] at hleaf
       have heq := checkLeafNat_eq _ _ _ _ _ _ hleaf
       have hds : Nat.mul 2 (Nat.mul commonDen scaleDen) = 2 * commonDen * scaleDen := by
         change 2 * (commonDen * scaleDen) = 2 * commonDen * scaleDen; ring
