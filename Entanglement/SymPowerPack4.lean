@@ -525,6 +525,7 @@ lemma Pack4.addScaledPos_represents (B : ℕ) (acc row : Pack4)
   rcases row with ⟨rp0', rp1', rp2', rp3', rn0', rn1', rn2', rn3', rtp', rtn'⟩
   rcases hacc with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hrow with ⟨rp0, rp1, rp2, rp3, rn0, rn1, rn2, rn3, rtp, rtn⟩
+  dsimp only at ap0 ap1 ap2 ap3 an0 an1 an2 an3 atp atn rp0 rp1 rp2 rp3 rn0 rn1 rn2 rn3 rtp rtn
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, ap0, rp0]; exact sum_add_scaled_pow B s _ _
   · simp only [Pack4.addScaledPos, forceNat_eq, addMulNat_eq, ap1, rp1]; exact sum_add_scaled_pow B s _ _
@@ -548,6 +549,7 @@ lemma Pack4.addScaledNeg_represents (B : ℕ) (acc row : Pack4)
   rcases row with ⟨rp0', rp1', rp2', rp3', rn0', rn1', rn2', rn3', rtp', rtn'⟩
   rcases hacc with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hrow with ⟨rp0, rp1, rp2, rp3, rn0, rn1, rn2, rn3, rtp, rtn⟩
+  dsimp only at ap0 ap1 ap2 ap3 an0 an1 an2 an3 atp atn rp0 rp1 rp2 rp3 rn0 rn1 rn2 rn3 rtp rtn
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, ap0, rn0]; exact sum_add_scaled_pow B s _ _
   · simp only [Pack4.addScaledNeg, forceNat_eq, addMulNat_eq, ap1, rn1]; exact sum_add_scaled_pow B s _ _
@@ -570,6 +572,7 @@ lemma Pack4.add_represents (B : ℕ) (a b : Pack4)
   rcases b with ⟨bp0', bp1', bp2', bp3', bn0', bn1', bn2', bn3', btp', btn'⟩
   rcases ha with ⟨ap0, ap1, ap2, ap3, an0, an1, an2, an3, atp, atn⟩
   rcases hb with ⟨bp0, bp1, bp2, bp3, bn0, bn1, bn2, bn3, btp, btn⟩
+  dsimp only at ap0 ap1 ap2 ap3 an0 an1 an2 an3 atp atn bp0 bp1 bp2 bp3 bn0 bn1 bn2 bn3 btp btn
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · simp only [Pack4.add, forceNat_eq, nat_add_eq, ap0, bp0, ← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl fun i _ => by ring
