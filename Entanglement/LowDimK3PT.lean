@@ -4,7 +4,10 @@ Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
 import Entanglement.LowDimK3Core
+import Entanglement.LowDimK3Minus
 import Entanglement.SymPowerSOS
+
+set_option Elab.async false
 
 open scoped BigOperators
 
