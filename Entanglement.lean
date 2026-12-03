@@ -15,7 +15,5 @@ import Entanglement.SymPowerSOS
 import Entanglement.WalledBrauer31
 import Entanglement.WalledBrauer31Bridge
 import Entanglement.WalledBrauerCert
-import Entanglement.LowDimK2
+import Entanglement.LowDimK2Base
 import Entanglement.LowDimK3
-import Entanglement.MainTheorems
-import Entanglement.SanityChecks
