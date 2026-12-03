@@ -796,6 +796,7 @@ def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
           match gramSOSPack4 rDepth pow B Bsub1 adj mulTable [] with
           | (false, _) => false
           | (true, pk) =>
+            forcePack4 pk fun pk =>
             match Nat.ble pk.totP Bsub1 with
             | false => false
             | true =>
@@ -806,6 +807,7 @@ def checkScaledIntSOS {N : ℕ} (adj : Fin N → Fin N)
           match gramSOSPack4 rDepth pow B Bsub1 adj mulTable (t :: rest) with
           | (false, _) => false
           | (true, pk) =>
+            forcePack4 pk fun pk =>
             match Nat.ble pk.totP Bsub1 with
             | false => false
             | true =>
@@ -860,7 +862,7 @@ theorem linComb_posSemidef_of_scaledIntSOS {N : ℕ} {ι : Type*} [Fintype ι] [
           (gramSOSPack4 rDepth (mkPow24 packBase) packBase (packBase - 1) adj mulTable gTerms).2 N = true := by
       unfold checkScaledIntSOS at hmatch
       rw [hN, hD0] at hmatch
-      simp only [forceNat_eq, forcePow24_eq, nat_sub_eq] at hmatch
+      simp only [forceNat_eq, forcePow24_eq, forcePack4_eq, nat_sub_eq] at hmatch
       have hbody :
           (match gramSOSPack4 rDepth (mkPow24 packBase) packBase (packBase - 1) adj mulTable gTerms with
           | (false, _) => false
