@@ -1,0 +1,26 @@
+COMMIT=201307279d62d4244dbe8cdbcdc5925d28f8a40b
+TIMESTAMP=2026-12-03T14:33:19Z
+=== 1. LAKE BUILD ===
+⚠ [2258/2322] Replayed ChallengeDefs
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Analysis.Complex.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Analysis.Complex.Order` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Analysis.Real.Sqrt` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Data.Fintype.BigOperators` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Data.Fintype.Card` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Data.Matrix.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.LinearAlgebra.Matrix.PosDef` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.LinearAlgebra.Matrix.Trace` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.LinearAlgebra.UnitaryGroup` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [2259/2322] Replayed Entanglement.WalledBrauer
+warning: Entanglement/WalledBrauer.lean: imports `Mathlib.GroupTheory.Perm.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/WalledBrauer.lean: imports `Mathlib.Logic.Relation` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [2268/2322] Replayed Entanglement.SchurWeyl
+warning: Entanglement/SchurWeyl.lean: imports `Mathlib.Data.Finset.Interval` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [2749/2769] Replayed Entanglement.Splitting
+warning: Entanglement/Splitting.lean: imports `Mathlib.Analysis.Matrix.Spectrum` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+✔ [2765/2769] Built Entanglement.SymPowerAff (14s)
+✔ [2766/2769] Built Entanglement.LowDimK3Minus (196s)
+✔ [2767/2769] Built Entanglement.LowDimK3PT (132s)
+✔ [2768/2769] Built Entanglement (21s)
+Build completed successfully (2769 jobs).
+LAKE_BUILD_EXIT=0
