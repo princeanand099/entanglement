@@ -10,6 +10,9 @@ set_option Elab.async false
 
 namespace Entanglement.LowDimK8
 
+def B64 : Nat := Nat.pow 2 64
+def B44 : Nat := Nat.pow 2 44
+
 def packedValidB : Nat → Nat → Bool
   | 0, _ => true
   | fuel + 1, x =>
@@ -36,7 +39,7 @@ def addChunksPack (pow : Pow33) : List (List (List Nat)) → Acc8 → Acc8
   | [], acc => acc
   | ch :: chs, acc => addChunksPack pow chs (addChunkPack pow ch acc)
 
-def getPosP48 (pow : Pow33) (a : Acc8) (ci : Nat) : Nat :=
+def getPosB64 (pow : Pow33) (a : Acc8) (ci : Nat) : Nat :=
   let l := ci / 33
   let s := pow.get (ci % 33)
   let limb :=
@@ -46,12 +49,10 @@ def getPosP48 (pow : Pow33) (a : Acc8) (ci : Nat) : Nat :=
     else
       if l ≤ 5 then if l ≤ 4 then a.p4 else a.p5
       else if l ≤ 6 then a.p6 else a.p7
-  (limb / s) % P48
+  (limb / s) % B64
 
 def checkPackBound (pow : Pow33) (a : Acc8) (bound : Nat) : Nat → Bool
   | 0 => true
-  | n + 1 => (getPosP48 pow a n < bound) && checkPackBound pow a bound n
-
-def B44 : Nat := Nat.pow 2 44
+  | n + 1 => (getPosB64 pow a n < bound) && checkPackBound pow a bound n
 
 end Entanglement.LowDimK8
