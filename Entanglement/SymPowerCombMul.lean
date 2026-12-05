@@ -5,6 +5,10 @@ Authors: Prince Anand
 -/
 import Mathlib.GroupTheory.Perm.Basic
 import Mathlib.Data.Fintype.Perm
+import Mathlib.Data.Fintype.Prod
+import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Fintype.Sigma
+import Mathlib.Data.Fintype.BigOperators
 import Mathlib.Data.Nat.Factorial.Basic
 import Mathlib.Data.Nat.Choose.Basic
 import Mathlib.GroupTheory.GroupAction.Basic
@@ -14,7 +18,7 @@ import Mathlib.Tactic.Ring
 /-!
 # Universal Combinatorial Walled-Brauer Contingency Multiplication
 
-Proves the universal combinatorial pillars (valid for all `k, d : ℕ`, with zero
+Proves the four universal combinatorial pillars (valid for all `k, d : ℕ`, with zero
 `S_k × S_k` enumeration) underlying the closed-form walled-Brauer multiplication table:
 
 1. `exists_blockPerms_of_cmat_eq`: Two bijections with equal 4×4 block contingency matrices
@@ -22,7 +26,10 @@ Proves the universal combinatorial pillars (valid for all `k, d : ℕ`, with zer
 2. `sum_perm_splice`: Exact one-step cycle-contraction formula on a dual block:
    `∑ p : Perm α, (if p a = a then d else 1) * G (splicePerm a p) = (d + |α| - 1) * ∑ q, G q`.
 3. `sum_perm_contractLast`: Iterated `m`-step cycle-contraction formula yielding the exact
-   falling factorial `falling (d + n + m - 1) m`!
+   falling factorial `falling (d + n + m - 1) m`.
+4. `card_equiv_cmat_mul_fact`: Exact contingency-matrix fiber count via block-preserving
+   permutation fibers:
+   `|{e : α ≃ β | cmat f g e = M}| * ∏ i j, (M i j)! = (∏ i, |g⁻¹ i|!) * (∏ j, |f⁻¹ j|!)`.
 -/
 
 open scoped BigOperators
@@ -112,6 +119,171 @@ theorem exists_blockPerms_of_cmat_eq (f : α → Fin 4) (g : β → Fin 4) (e₁
     simpa [Q] using hinvQ_g (e₂.symm y)
   · intro x
     simp [P, Q, hQ_left x]
+
+/-- Equivalence between block-preserving permutations of `α` and the product of
+permutations on each `f`-fiber `{x : α // f x = j}`. -/
+def blockPermEquiv {γ : Type*} {ι : Type*} (h : γ → ι) :
+    { q : Equiv.Perm γ // ∀ x, h (q x) = h x } ≃ (∀ j : ι, Equiv.Perm { x : γ // h x = j }) where
+  toFun q j :=
+    { toFun := fun x => ⟨q.1 x.1, (q.2 x.1).trans x.2⟩
+      invFun := fun y => ⟨q.1.symm y.1, by
+        have := q.2 (q.1.symm y.1)
+        rw [Equiv.apply_symm_apply] at this
+        exact this.symm.trans y.2⟩
+      left_inv := fun x => by ext; simp
+      right_inv := fun y => by ext; simp }
+  invFun ps :=
+    ⟨{ toFun := fun x => (ps (h x) ⟨x, rfl⟩).1
+       invFun := fun y => ((ps (h y)).symm ⟨y, rfl⟩).1
+       left_inv := fun x => by
+         have hx : h (ps (h x) ⟨x, rfl⟩).1 = h x := (ps (h x) ⟨x, rfl⟩).2
+         have hcast : ∀ (j j' : ι) (hj : j = j')
+             (z : { u : γ // h u = j }) (z' : { u : γ // h u = j' }),
+             z.1 = z'.1 → ((ps j).symm z).1 = ((ps j').symm z').1 := by
+           rintro j _ rfl ⟨u, hu⟩ ⟨u', hu'⟩ hEq; subst hEq; rfl
+         have h1 := hcast (h (ps (h x) ⟨x, rfl⟩).1) (h x) hx
+           ⟨(ps (h x) ⟨x, rfl⟩).1, rfl⟩ (ps (h x) ⟨x, rfl⟩) rfl
+         dsimp only; rw [h1, Equiv.symm_apply_apply]
+       right_inv := fun y => by
+         have hy : h ((ps (h y)).symm ⟨y, rfl⟩).1 = h y := ((ps (h y)).symm ⟨y, rfl⟩).2
+         have hcast : ∀ (j j' : ι) (hj : j = j')
+             (z : { u : γ // h u = j }) (z' : { u : γ // h u = j' }),
+             z.1 = z'.1 → (ps j z).1 = (ps j' z').1 := by
+           rintro j _ rfl ⟨u, hu⟩ ⟨u', hu'⟩ hEq; subst hEq; rfl
+         have h1 := hcast (h ((ps (h y)).symm ⟨y, rfl⟩).1) (h y) hy
+           ⟨((ps (h y)).symm ⟨y, rfl⟩).1, rfl⟩ ((ps (h y)).symm ⟨y, rfl⟩) rfl
+         dsimp only; rw [h1, Equiv.apply_symm_apply] },
+     fun x => (ps (h x) ⟨x, rfl⟩).2⟩
+  left_inv q := by
+    ext x; rfl
+  right_inv ps := by
+    funext j; ext ⟨x, hx⟩; subst hx; rfl
+
+omit [Fintype β] [DecidableEq α] [DecidableEq β] in
+lemma cmat_comp_blockPerms (f : α → Fin 4) (g : β → Fin 4) (e : α ≃ β)
+    (P : Equiv.Perm β) (Q : Equiv.Perm α) (hP : PreservesBlock g P) (hQ : PreservesBlock f Q) :
+    cmat f g (Q.trans (e.trans P)) = cmat f g e := by
+  funext i j
+  simp only [cmat]
+  rw [← Fintype.card_subtype, ← Fintype.card_subtype]
+  refine Fintype.card_congr
+    { toFun := fun x => ⟨Q x.1, (hQ x.1).trans x.2.1, by
+        have h2 := x.2.2
+        simp only [Equiv.trans_apply] at h2
+        exact (hP (e (Q x.1))).symm.trans h2⟩
+      invFun := fun y => ⟨Q.symm y.1, by
+        have hQy : f (Q.symm y.1) = f y.1 := by
+          have := hQ (Q.symm y.1); rw [Equiv.apply_symm_apply] at this; exact this.symm
+        exact hQy.trans y.2.1, by
+        simp only [Equiv.trans_apply, Equiv.apply_symm_apply]
+        exact (hP (e y.1)).trans y.2.2⟩
+      left_inv := fun x => by ext; simp
+      right_inv := fun y => by ext; simp }
+
+/-- **Theorem 4 (Exact Contingency-Matrix Fiber Count)**:
+If `e₀ : α ≃ β` realizes the 4×4 contingency matrix `M = cmat f g e₀`, then
+`|{e : α ≃ β | cmat f g e = M}| * ∏ i j, (M i j)! = (∏ i, |g⁻¹ i|!) * (∏ j, |f⁻¹ j|!)`. -/
+theorem card_equiv_cmat_mul_fact (f : α → Fin 4) (g : β → Fin 4) (e₀ : α ≃ β) :
+    Fintype.card { e : α ≃ β // cmat f g e = cmat f g e₀ } *
+      (∏ i : Fin 4, ∏ j : Fin 4, (cmat f g e₀ i j).factorial) =
+    (∏ i : Fin 4, (Fintype.card { y : β // g y = i }).factorial) *
+      (∏ j : Fin 4, (Fintype.card { x : α // f x = j }).factorial) := by
+  classical
+  let GP := { P : Equiv.Perm β // PreservesBlock g P }
+  let GQ := { Q : Equiv.Perm α // PreservesBlock f Q }
+  let S := { e : α ≃ β // cmat f g e = cmat f g e₀ }
+  let Stab := { Q' : Equiv.Perm α // ∀ x : α, (f (Q' x), g (e₀ (Q' x))) = (f x, g (e₀ x)) }
+  let act : GP × GQ → S := fun pq =>
+    ⟨pq.2.1.trans (e₀.trans pq.1.1), cmat_comp_blockPerms f g e₀ pq.1.1 pq.2.1 pq.1.2 pq.2.2⟩
+  have hfiber_card : ∀ e : S, Fintype.card { pq : GP × GQ // act pq = e } = Fintype.card Stab := by
+    intro e
+    obtain ⟨P₀, Q₀, hP₀, hQ₀, hEq₀⟩ := exists_blockPerms_of_cmat_eq f g e.1 e₀ e.2
+    refine Fintype.card_congr
+      { toFun := fun (pq : { pq : GP × GQ // act pq = e }) =>
+          ⟨Q₀.symm.trans pq.1.2.1, fun x => by
+            have hact_eq : ∀ u, pq.1.1.1 (e₀ (pq.1.2.1 u)) = e.1 u := fun u => by
+              have := congr_arg (fun z : S => z.1 u) pq.2
+              simpa [act] using this
+            have hf : f (pq.1.2.1 (Q₀.symm x)) = f x := by
+              rw [pq.1.2.2]
+              have := hQ₀ (Q₀.symm x); rw [Equiv.apply_symm_apply] at this; exact this.symm
+            have hg : g (e₀ (pq.1.2.1 (Q₀.symm x))) = g (e₀ x) := by
+              have h1 := hact_eq (Q₀.symm x)
+              have h2 := hEq₀ (Q₀.symm x)
+              rw [Equiv.apply_symm_apply] at h2
+              have h3 : pq.1.1.1 (e₀ (pq.1.2.1 (Q₀.symm x))) = P₀ (e₀ x) := h1.trans h2.symm
+              calc g (e₀ (pq.1.2.1 (Q₀.symm x)))
+                  = g (pq.1.1.1 (e₀ (pq.1.2.1 (Q₀.symm x)))) := (pq.1.1.2 _).symm
+                _ = g (P₀ (e₀ x)) := congr_arg g h3
+                _ = g (e₀ x) := hP₀ _
+            exact Prod.ext hf hg⟩
+        invFun := fun (Q' : Stab) =>
+          let Q : Equiv.Perm α := Q₀.trans Q'.1
+          let P : Equiv.Perm β := e₀.symm.trans (Q'.1.symm.trans (e₀.trans P₀))
+          have hQ : PreservesBlock f Q := fun x => by
+            have h1 : f (Q'.1 (Q₀ x)) = f (Q₀ x) := congr_arg Prod.fst (Q'.2 (Q₀ x))
+            simpa [Q] using h1.trans (hQ₀ x)
+          have hP : PreservesBlock g P := fun y => by
+            dsimp only [P, Equiv.trans_apply]
+            rw [hP₀]
+            have h2 : g (e₀ (Q'.1 (Q'.1.symm (e₀.symm y)))) = g (e₀ (Q'.1.symm (e₀.symm y))) :=
+              congr_arg Prod.snd (Q'.2 (Q'.1.symm (e₀.symm y)))
+            rw [Equiv.apply_symm_apply, Equiv.apply_symm_apply] at h2
+            exact h2.symm
+          ⟨(⟨P, hP⟩, ⟨Q, hQ⟩), by
+            apply Subtype.ext
+            ext x
+            simp [act, P, Q, hEq₀ x]⟩
+        left_inv := fun pq => by
+          rcases pq with ⟨⟨⟨P, hP⟩, ⟨Q, hQ⟩⟩, hact⟩
+          apply Subtype.ext
+          apply Prod.ext
+          · apply Subtype.ext
+            ext y
+            have hact_eq : ∀ u, P (e₀ (Q u)) = e.1 u := fun u => by
+              have := congr_arg (fun z : S => z.1 u) hact
+              simpa [act] using this
+            dsimp only [Equiv.trans_apply, Equiv.symm_trans_apply, Equiv.symm_symm]
+            have h1 := hEq₀ (Q.symm (e₀.symm y))
+            have h2 := hact_eq (Q.symm (e₀.symm y))
+            rw [Equiv.apply_symm_apply, Equiv.apply_symm_apply] at h2
+            exact h1.trans h2.symm
+          · apply Subtype.ext
+            ext x
+            simp
+        right_inv := fun Q' => by
+          apply Subtype.ext
+          ext x
+          simp }
+  -- Count `GP × GQ` via `Sigma` decomposition over `act` fibers:
+  have hsum : Fintype.card (GP × GQ) = Fintype.card S * Fintype.card Stab := by
+    let eSig : (Σ e : S, { pq : GP × GQ // act pq = e }) ≃ GP × GQ :=
+      { toFun := fun s => s.2.1
+        invFun := fun pq => ⟨act pq, ⟨pq, rfl⟩⟩
+        left_inv := fun ⟨e, ⟨pq, h⟩⟩ => by subst h; rfl
+        right_inv := fun _ => rfl }
+    rw [← Fintype.card_congr eSig, Fintype.card_sigma]
+    simp_rw [hfiber_card]
+    rw [Finset.sum_const, Finset.card_univ, smul_eq_mul]
+  have hGP : Fintype.card GP = ∏ i : Fin 4, (Fintype.card { y : β // g y = i }).factorial := by
+    have h1 : Fintype.card GP = Fintype.card (∀ i : Fin 4, Equiv.Perm { y : β // g y = i }) := by
+      convert Fintype.card_congr (blockPermEquiv g); rfl
+    rw [h1, Fintype.card_pi]
+    refine Finset.prod_congr rfl fun i _ => Fintype.card_perm
+  have hGQ : Fintype.card GQ = ∏ j : Fin 4, (Fintype.card { x : α // f x = j }).factorial := by
+    have h1 : Fintype.card GQ = Fintype.card (∀ j : Fin 4, Equiv.Perm { x : α // f x = j }) := by
+      convert Fintype.card_congr (blockPermEquiv f); rfl
+    rw [h1, Fintype.card_pi]
+    refine Finset.prod_congr rfl fun j _ => Fintype.card_perm
+  have hStab : Fintype.card Stab = ∏ i : Fin 4, ∏ j : Fin 4, (cmat f g e₀ i j).factorial := by
+    rw [Fintype.card_congr (blockPermEquiv (fun x : α => (f x, g (e₀ x)))), Fintype.card_pi]
+    rw [Fintype.prod_prod_type_right]
+    refine Finset.prod_congr rfl fun i _ => Finset.prod_congr rfl fun j _ => ?_
+    rw [Fintype.card_perm]
+    congr 1
+    simp only [cmat, Fintype.card_subtype, Prod.mk.injEq]
+  rw [Fintype.card_prod, hGP, hGQ, hStab] at hsum
+  exact hsum.symm
 
 end Contingency
 
