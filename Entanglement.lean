@@ -18,3 +18,4 @@ import Entanglement.WalledBrauerCert
 import Entanglement.LowDimK3
 import Entanglement.LowDimK2Base
 import Entanglement.LowDimK2D6
+import Entanglement.LowDimK8
