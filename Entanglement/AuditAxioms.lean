@@ -5,6 +5,7 @@ Authors: Prince Anand
 -/
 import Entanglement.MainTheorems
 import Entanglement.SanityChecks
+import Entanglement.LowDimK8
 
 /-!
 # Axiom Audit
@@ -19,6 +20,7 @@ Every declaration MUST depend exclusively on a subset of
 #print axioms Entanglement.corollary_1_3_universal_npt_bound_entanglement
 #print axioms Entanglement.proposition_3_4_choi_sandwich
 #print axioms Entanglement.proposition_5_2_walled_brauer_d_ge_8
+#print axioms Entanglement.LowDimK8.proposition_6_1_d4
 #print axioms Entanglement.LowDimK3.proposition_6_1_d5
 #print axioms Entanglement.LowDimK2.proposition_6_1_d6
 #print axioms Entanglement.LowDimK2.proposition_6_1_d7
