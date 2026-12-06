@@ -13,6 +13,11 @@ permissions:
 jobs:
   unzip:
     runs-on: ubuntu-latest
+    env:
+      GIT_AUTHOR_NAME: "github-actions[bot]"
+      GIT_AUTHOR_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
+      GIT_COMMITTER_NAME: "github-actions[bot]"
+      GIT_COMMITTER_EMAIL: "41898282+github-actions[bot]@users.noreply.github.com"
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
@@ -20,15 +25,12 @@ jobs:
           ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract remaining verified Lean files and self-clean
+      - name: Extract remaining verified Lean files
         run: |
           if [ -f Entanglement/d4_k8_verified_lean.zip ]; then
             unzip -n Entanglement/d4_k8_verified_lean.zip -d .
             git rm Entanglement/d4_k8_verified_lean.zip
-            git rm .github/workflows/unzip_d4_k8.yml
             git add Entanglement/LowDimK8*.lean
-            git config [invalid URL] "github-actions[bot]"
-            git config [invalid URL] "41898282+github-actions[bot]@users.noreply.github.com"
             git commit -m "Extract all 46 remaining locally kernel-verified d=4 k=8 Lean shards"
             git push origin main
           fi
