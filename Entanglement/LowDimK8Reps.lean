@@ -13,7 +13,8 @@ set_option maxRecDepth 32000
 # Canonical Double-Coset Basis `T8 : Fin 262 → Matrix (Fin 18 → Fin 4) (Fin 18 → Fin 4) ℂ`
 
 Constructs the canonical `S_8 × S_8`-averaged basis `T8` for `d = 4, k = 8` directly from the
-262 valid 4×4 contingency matrices `mats8`, and proves:
+262 valid 4×4 contingency matrices `mats8` using the `LowDimK8Comb` convention
+`(mat8 c)_{i, j} = |{ m : Fin 18 | block4 8 m = i ∧ block4 8 (rep8 c m) = j }|`, and proves:
 1. `symOp_eq_of_cmat_eq`: universal double-coset invariance of `symOp k d` from equal 4×4 `cmat`.
 2. `exists_perm_with_cmat`: every 4×4 matrix with row/col sums `(k, k, 1, 1)` is realized as
    `cmat (block4 k) (block4 k) π` for some `π : Equiv.Perm (Fin (2 * k + 2))`.
@@ -216,13 +217,29 @@ lemma mat8_col_sum (c : Fin 262) (j : Fin 4) :
   simp only [mat4Valid8, Bool.and_eq_true, beq_iff_eq] at hv
   fin_cases j <;> simp [Fin.sum_univ_four, mat4ToFun, blockSize] <;> omega
 
-/-- Canonical representative permutation for orbit `c : Fin 262`. -/
+/-- Canonical representative permutation for orbit `c : Fin 262`, oriented so that
+`|{ m | block4 8 m = i ∧ block4 8 (rep8 c m) = j }| = mat4ToFun (mat8 c) i j`,
+matching the `LowDimK8Comb` multiplication convention. -/
 def rep8 (c : Fin 262) : Equiv.Perm (Fin 18) :=
-  Classical.choose (exists_perm_with_cmat 8 (mat4ToFun (mat8 c)) (mat8_row_sum c) (mat8_col_sum c))
+  (Classical.choose (exists_perm_with_cmat 8 (mat4ToFun (mat8 c)) (mat8_row_sum c) (mat8_col_sum c)))⁻¹
 
-lemma cmat_rep8 (c : Fin 262) :
-    cmat (block4 8) (block4 8) (rep8 c) = mat4ToFun (mat8 c) :=
-  Classical.choose_spec (exists_perm_with_cmat 8 (mat4ToFun (mat8 c)) (mat8_row_sum c) (mat8_col_sum c))
+lemma cmat_rep8_inv (c : Fin 262) :
+    cmat (block4 8) (block4 8) (rep8 c)⁻¹ = mat4ToFun (mat8 c) := by
+  simp only [rep8, inv_inv]
+  exact Classical.choose_spec (exists_perm_with_cmat 8 (mat4ToFun (mat8 c)) (mat8_row_sum c) (mat8_col_sum c))
+
+lemma cmat_rep8 (c : Fin 262) (i j : Fin 4) :
+    cmat (block4 8) (block4 8) (rep8 c) i j = mat4ToFun (mat8 c) j i := by
+  have h := congr_fun (congr_fun (cmat_rep8_inv c) j) i
+  rw [cmat_inv] at h
+  exact h
+
+/-- Direct block-transition count of `rep8 c`:
+`|{ m | block4 8 m = i ∧ block4 8 (rep8 c m) = j }| = mat4ToFun (mat8 c) i j`. -/
+lemma card_rep8_block (c : Fin 262) (i j : Fin 4) :
+    (Finset.univ.filter fun m : Fin 18 => block4 8 m = i ∧ block4 8 (rep8 c m) = j).card =
+    mat4ToFun (mat8 c) i j :=
+  cmat_rep8 c j i
 
 /-- The 262 canonical `S_8 × S_8`-averaged walled-Brauer basis matrices for `d = 4, k = 8`. -/
 def T8 (c : Fin 262) : Matrix (Fin 18 → Fin 4) (Fin 18 → Fin 4) ℂ :=
@@ -343,20 +360,20 @@ theorem T8_canonical_4 :
     intro x; rw [Equiv.Perm.mul_apply, hf23 x, hf01]
   refine ⟨?_, ?_, ?_, ?_⟩
   · apply symOp_eq_of_cmat_eq
-    rw [cmat_rep8]; funext i j
-    rw [cmat_eq_countP 1 id (fun _ => rfl) i j]
+    funext i j
+    rw [cmat_rep8, cmat_eq_countP 1 id (fun _ => rfl) i j]
     revert i j; decide +kernel
   · apply symOp_eq_of_cmat_eq
-    rw [cmat_rep8]; funext i j
-    rw [cmat_eq_countP _ f23 hf23 i j]
+    funext i j
+    rw [cmat_rep8, cmat_eq_countP _ f23 hf23 i j]
     revert i j; decide +kernel
   · apply symOp_eq_of_cmat_eq
-    rw [cmat_rep8]; funext i j
-    rw [cmat_eq_countP _ f01 hf01 i j]
+    funext i j
+    rw [cmat_rep8, cmat_eq_countP _ f01 hf01 i j]
     revert i j; decide +kernel
   · apply symOp_eq_of_cmat_eq
-    rw [cmat_rep8]; funext i j
-    rw [cmat_eq_countP _ (fun x => f01 (f23 x)) hf0123 i j]
+    funext i j
+    rw [cmat_rep8, cmat_eq_countP _ (fun x => f01 (f23 x)) hf0123 i j]
     revert i j; decide +kernel
 
 end Entanglement.LowDimK8
