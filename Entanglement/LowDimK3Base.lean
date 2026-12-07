@@ -74,10 +74,10 @@ private lemma div_two_pow_mod_two_add_pow (m t i : ℕ) (h0 : (m / 2 ^ t) % 2 = 
             rw [← mul_assoc, ← hpow]; omega
           conv_lhs => rw [this]
           rw [Nat.add_mul_div_left _ _ (Nat.two_pow_pos t)]
-        rw [h1, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt]
-        have := Nat.mod_lt m (Nat.two_pow_pos i)
-        rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos t), ← hpow]
-        exact this
+        have hlt' : (m % 2 ^ i) / 2 ^ t < 2 ^ (i - t) := by
+          rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos t), mul_comm, ← hpow]
+          exact Nat.mod_lt m (Nat.two_pow_pos i)
+        rw [h1, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt hlt']
       have hr_even : ((m % 2 ^ i) / 2 ^ t) % 2 = 0 := by
         rw [hr_div, Nat.mod_mod_of_dvd _ h2dvd]; exact h0
       have hr_lt : (m % 2 ^ i) / 2 ^ t < 2 ^ (i - t) := by
@@ -87,8 +87,12 @@ private lemma div_two_pow_mod_two_add_pow (m t i : ℕ) (h0 : (m / 2 ^ t) % 2 = 
       have hrem_lt : m % 2 ^ i + 2 ^ t < 2 ^ i := by
         have hdm := Nat.div_add_mod (m % 2 ^ i) (2 ^ t)
         have hmt := Nat.mod_lt (m % 2 ^ i) (Nat.two_pow_pos t)
-        rw [hpow]
-        nlinarith
+        have hmul : 2 ^ t * (m % 2 ^ i / 2 ^ t + 2) ≤ 2 ^ t * 2 ^ (i - t) :=
+          Nat.mul_le_mul_left (2 ^ t) (by omega)
+        have hlt2 : m % 2 ^ i + 2 ^ t < 2 ^ t * 2 ^ (i - t) := by
+          have : 2 ^ t * (m % 2 ^ i / 2 ^ t + 2) = 2 ^ t * (m % 2 ^ i / 2 ^ t) + 2 ^ t + 2 ^ t := by ring
+          omega
+        rwa [← hpow] at hlt2
       have hdiv_eq : (m + 2 ^ t) / 2 ^ i = m / 2 ^ i := by
         have hdm := Nat.div_add_mod m (2 ^ i)
         have h1 : m + 2 ^ t = (m % 2 ^ i + 2 ^ t) + 2 ^ i * (m / 2 ^ i) := by omega
@@ -126,6 +130,7 @@ private lemma getBit36_setBit36 (m : ℕ) (t i : Fin 36) :
 private lemma setBit36_lt (m : ℕ) (t : Fin 36) (hm : m < 2 ^ 36) :
     setBit36 m t.1 < 2 ^ 36 := by
   unfold setBit36
+  dsimp only
   split_ifs with h0
   · rw [beq_iff_eq] at h0
     have hpow : 2 ^ 36 = 2 ^ t.1 * 2 ^ (36 - t.1) := by
@@ -134,7 +139,7 @@ private lemma setBit36_lt (m : ℕ) (t : Fin 36) (hm : m < 2 ^ 36) :
       have : 36 - t.1 = (36 - t.1 - 1) + 1 := by omega
       rw [this, Nat.pow_succ]; exact dvd_mul_left 2 _
     have hdiv_lt : m / 2 ^ t.1 < 2 ^ (36 - t.1) := by
-      rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos t.1), ← hpow]; exact hm
+      rw [Nat.div_lt_iff_lt_mul (Nat.two_pow_pos t.1), mul_comm, ← hpow]; exact hm
     have hle : m / 2 ^ t.1 + 1 < 2 ^ (36 - t.1) := by
       rcases h2dvd with ⟨k, hk⟩; omega
     have hdm := Nat.div_add_mod m (2 ^ t.1)
@@ -175,7 +180,6 @@ private lemma orbitMask3Fast_eq (a b : Fin 92) (hRep : Fin 36) :
     s3MulNat_eq (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩
   refine congrFun (congrFun (congrArg List.foldl ?_) acc) _
   funext acc2 lc
-  dsimp only
   rw [hhr0, hrh1]
   have h1 : s3MulNat ((lc / 216) % 6) (s3Mul ⟨hRep.1 / 6, by omega⟩ (unpackQuad rc).1).1 =
       (s3Mul (unpackQuad lc).1 (s3Mul ⟨hRep.1 / 6, by omega⟩ (unpackQuad rc).1)).1 :=
@@ -267,9 +271,11 @@ private lemma getBit36_orbitMask3 (a b : Fin 92) (hRep h : Fin 36)
     rw [hz] at h0; exact absurd h0 (by decide)
   · refine ⟨rc, hrc, lc, hlc, ?_, ?_⟩
     · apply Fin.ext
+      dsimp only
       have hlt := (s3Mul (s3Mul (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩) (unpackQuad lc).2.1).isLt
       omega
     · apply Fin.ext
+      dsimp only
       have hlt := (s3Mul (s3Mul (unpackQuad rc).2.1 ⟨hRep.1 % 6, by omega⟩) (unpackQuad lc).2.1).isLt
       omega
 
@@ -294,7 +300,7 @@ private lemma div_two_pow_mod_two_add_of_disjoint : ∀ (i a b : ℕ),
     apply ih (a / 2) (b / 2)
     intro j hj
     have hj' := h (j + 1)
-    rw [Nat.pow_succ', Nat.div_div_eq_div_mul] at hj'
+    simp only [Nat.pow_succ', ← Nat.div_div_eq_div_mul] at hj'
     exact hj' hj
 
 private lemma checkDisjAndCount36Aux_spec :
@@ -341,7 +347,7 @@ private lemma checkDisjAndCount36Aux_spec :
             | succ j =>
               rw [← hshift acc j]
               exact hdisj j (by omega) (by rw [hshift m j]; exact hmi)
-          · rw [hrange, hg0, ↓reduceIte, hcnt]; omega
+          · simp only [hrange, hg0, ↓reduceIte, hcnt]; omega
     · have hbm_f : (m % 2 == 1) = false := by simp [hbm]
       rw [if_neg (by simp [hbm_f])] at h
       rcases ih (acc / 2) (m / 2) cnt h with ⟨hdisj, hcnt⟩
@@ -352,7 +358,7 @@ private lemma checkDisjAndCount36Aux_spec :
         | succ j =>
           rw [← hshift acc j]
           exact hdisj j (by omega) (by rw [hshift m j]; exact hmi)
-      · rw [hrange, hg0, Bool.false_eq_true, ↓reduceIte, zero_add, hcnt]
+      · simp only [hrange, hg0, Bool.false_eq_true, ↓reduceIte, zero_add, hcnt]
 
 private lemma getBit36_add_of_disjoint (acc m : ℕ) (hm : m < 2 ^ 36)
     (hdisj : ∀ i : Fin 36, getBit36 m i.1 = true → getBit36 acc i.1 = false) (i : Fin 36) :
@@ -426,8 +432,8 @@ private lemma checkOrbitMasks3_mult (a b : Fin 92) (acc : ℕ) (l : List ℕ)
       (unpackRep3 code).2.2.2 hstep with ⟨_, hcnt⟩
     intro c' hc'
     rcases List.mem_cons.mp hc' with rfl | hmem
-    · have hmap : (List.finRange 36).countP (fun h => getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1) =
-          ((List.finRange 36).map Fin.val).countP (fun i => getBit36 (orbitMask3 a b (unpackRep3 code).1) i) := by
+    · have hmap : (List.finRange 36).countP (fun h => getBit36 (orbitMask3 a b (unpackRep3 c').1) h.1) =
+          ((List.finRange 36).map Fin.val).countP (fun i => getBit36 (orbitMask3 a b (unpackRep3 c').1) i) := by
         rw [List.countP_map]; rfl
       rw [hmap, hfr, hcnt]
     · exact ih _ hrest c' hmem
@@ -512,11 +518,11 @@ private lemma foldl_poly_sum {α : Type*} (l : List α) (idx : α → Fin 92) (v
   | cons x xs ih =>
     simp only [List.foldl_cons]
     rw [ih (init + val x * polyBase3 ^ (idx x).1)]
-    have hshift : ∀ (c : Fin 92) (a0 : ℕ),
-        xs.foldl (fun acc y => if idx y == c then acc + val y else acc) a0 =
-        a0 + xs.foldl (fun acc y => if idx y == c then acc + val y else acc) 0 := by
-      intro c
-      induction xs with
+    have hshift : ∀ (l' : List α) (c : Fin 92) (a0 : ℕ),
+        l'.foldl (fun acc y => if idx y == c then acc + val y else acc) a0 =
+        a0 + l'.foldl (fun acc y => if idx y == c then acc + val y else acc) 0 := by
+      intro l' c
+      induction l' with
       | nil => intro a0; simp
       | cons y ys ihy =>
         intro a0
@@ -535,17 +541,14 @@ private lemma foldl_poly_sum {α : Type*} (l : List α) (idx : α → Fin 92) (v
           (if idx x = c then val x * polyBase3 ^ c.1 else 0) +
           (xs.foldl (fun acc y => if idx y == c then acc + val y else acc) 0) * polyBase3 ^ c.1 := by
         intro c
-        rw [hshift c]
+        rw [hshift xs c]
         by_cases hEq : idx x = c
         · simp [hEq, add_mul]
         · have hbf : (idx x == c) = false := beq_false_of_ne hEq
           simp [hEq, hbf]
       simp_rw [h1, Finset.sum_add_distrib]
-      congr 1
-      rw [Finset.sum_eq_single (idx x)]
-      · simp
-      · intro c _ hne; simp [Ne.symm hne]
-      · intro hm; exact absurd (Finset.mem_univ _) hm
+      rw [Finset.sum_ite_eq (Finset.univ : Finset (Fin 92)) (idx x) (fun c => val x * polyBase3 ^ c.1)]
+      simp
     rw [hsplit, add_assoc]
 
 private lemma foldl_rhs_nat_eq_foldr_int (muls : List ℕ) (c : Fin 92) (init : ℕ) :
@@ -602,9 +605,9 @@ private lemma foldl_lhs_le_bound (sa sb : ℕ) (hsa : sa ≤ 36) (hsb : sb ≤ 3
     · have hih := ih (init + (unpackRep3 code).2.2.2 * ((36 * sa * sb * 5 ^ (unpackRep3 code).2.2.1) / scale3Arr.getD c.1 1))
       have hm : (unpackRep3 code).2.2.2 * ((36 * sa * sb * 5 ^ (unpackRep3 code).2.2.1) / scale3Arr.getD c.1 1) ≤
           (unpackRep3 code).2.2.2 * (36 * 36 * 36 * 5 ^ 8) := Nat.mul_le_mul_left _ hterm
-      omega
+      exact le_trans hih (by omega)
     · have hih := ih init
-      omega
+      exact le_trans hih (by omega)
 
 private lemma list_sum_map_ite_const {α : Type*} (l : List α) (p : α → Bool) (v : ℚ) :
     (l.map fun x => if p x = true then v else 0).sum = ((l.countP p : ℕ) : ℚ) * v := by
@@ -763,11 +766,11 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
   congr 1
   have hsc_dvd : ∀ x : Fin 92, scale3Arr.getD x.1 1 ∣ 36 := by decide
   have hfold_eq : ∀ (l : List ℕ) (init : ℕ),
-      (l.foldl (fun acc code =>
+      ((l.foldl (fun acc code =>
         let (_, c0, L0, m0) := unpackRep3 code
         if c0 == c then
           acc + m0 * ((36 * scale3Arr.getD a.1 1 * scale3Arr.getD b.1 1 * 5 ^ L0) / scale3Arr.getD c.1 1)
-        else acc) init : ℚ) =
+        else acc) init : ℕ) : ℚ) =
       (init : ℚ) + (l.map fun code =>
         let (_, c0, L0, m0) := unpackRep3 code
         (m0 : ℚ) * (if c0 = c then
@@ -801,9 +804,12 @@ private lemma T3_mul_canon (a b : Fin 92) (hc : isCanonPair3 a b = true) :
         rcases checkOrbitMasks3_find_and_sum a b 0 (canonRepsRaw3 a b).toList hpart_b h h0b (fun _ => 1) with
           ⟨_, _, _, _, hsum⟩
         exact hsum.symm
-      have h36 : (36 : ℚ) = ∑ h : Fin 36, (1 : ℚ) := by simp
-      rw [h36]
-      simp_rw [hterm1, Fin.sum_univ_def]
+      have h36 : (36 : ℚ) = ∑ h : Fin 36,
+          ((canonRepsRaw3 a b).toList.map fun code =>
+            if getBit36 (orbitMask3 a b (unpackRep3 code).1) h.1 = true then (1 : ℚ) else 0).sum := by
+        calc (36 : ℚ) = ∑ _h : Fin 36, (1 : ℚ) := by norm_num
+          _ = _ := Finset.sum_congr rfl fun h _ => hterm1 h
+      rw [h36, Fin.sum_univ_def]
       have hswap1 : ∀ (rs : List ℕ) (G : Fin 36 → ℕ → ℚ),
           ((List.finRange 36).map fun h => (rs.map fun r => G h r).sum).sum =
           (rs.map fun r => ((List.finRange 36).map fun h => G h r).sum).sum := by

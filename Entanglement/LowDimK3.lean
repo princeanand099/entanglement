@@ -39,6 +39,7 @@ theorem proposition_6_1_d5 :
       ∑ c : Fin 92, (((coeffPlus_d5 c + coeffMinus_d5 c) / 2 : ℚ) : ℂ) • T3 c := by
     rw [bipartiteChoi_symJL_symJM_eq 3 5 (by omega) l1 m1]
     rcases T3_canonical_4 with ⟨hI, hS, hE, hSE, _⟩
+    simp only [Nat.cast_ofNat]
     rw [hI, hS, hE, hSE]
     have hcoeff_J : ∀ c : Fin 92,
         (coeffPlus_d5 c + coeffMinus_d5 c) / 2 =
@@ -46,7 +47,33 @@ theorem proposition_6_1_d5 :
         (if c = ⟨68, by omega⟩ then ((l1 - 1) / 4) * m1 else 0) +
         (if c = ⟨86, by omega⟩ then ((3 + l1) / 4) * ((1 - m1) / (5 + 3 - 1 : ℕ)) else 0) +
         (if c = ⟨66, by omega⟩ then ((l1 - 1) / 4) * ((1 - m1) / (5 + 3 - 1 : ℕ)) else 0) := by
-      decide
+      intro c
+      let rhsNum : Fin 92 → ℤ := fun x =>
+        (if x = ⟨91, by omega⟩ then (259 : ℤ) else 0) +
+        (if x = ⟨68, by omega⟩ then (-77 : ℤ) else 0) +
+        (if x = ⟨86, by omega⟩ then (333 : ℤ) else 0) +
+        (if x = ⟨66, by omega⟩ then (-99 : ℤ) else 0)
+      have hrhs :
+          (if c = ⟨91, by omega⟩ then ((3 + l1) / 4) * m1 else 0) +
+          (if c = ⟨68, by omega⟩ then ((l1 - 1) / 4) * m1 else 0) +
+          (if c = ⟨86, by omega⟩ then ((3 + l1) / 4) * ((1 - m1) / (5 + 3 - 1 : ℕ)) else 0) +
+          (if c = ⟨66, by omega⟩ then ((l1 - 1) / 4) * ((1 - m1) / (5 + 3 - 1 : ℕ)) else 0) =
+          (rhsNum c : ℚ) / (3360 : ℚ) := by
+        dsimp only [rhsNum, l1, m1]
+        split_ifs <;> norm_num
+      rw [hrhs]
+      simp only [coeffPlus_d5, coeffMinus_d5]
+      have hp : ((coeffPlus_d5_nd c).2 : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt (coeffPlus_d5_nd_pos c))
+      have hm : ((coeffMinus_d5_nd c).2 : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt (coeffMinus_d5_nd_pos c))
+      field_simp [hp, hm]
+      have hint : ∀ x : Fin 92,
+          ((coeffPlus_d5_nd x).1 * ((coeffMinus_d5_nd x).2 : ℤ) +
+            (coeffMinus_d5_nd x).1 * ((coeffPlus_d5_nd x).2 : ℤ)) * (3360 : ℤ) =
+          rhsNum x * (2 * (((coeffPlus_d5_nd x).2 : ℤ) * ((coeffMinus_d5_nd x).2 : ℤ))) := by
+        decide
+      have hx := congr_arg (fun z : ℤ => (z : ℚ)) (hint c)
+      push_cast at hx ⊢
+      linarith
     simp_rw [hcoeff_J]
     simp only [Rat.cast_add, add_smul, Finset.sum_add_distrib, apply_ite (fun q : ℚ => (q : ℂ)),
       Rat.cast_zero, ite_smul, zero_smul, Finset.sum_ite_eq', Finset.mem_univ, ↓reduceIte]
@@ -55,21 +82,19 @@ theorem proposition_6_1_d5 :
       (eKFin 3 5) (eKFin 3 5) := by
     rw [← hJ_eq]; ext i j; simp
   have hplus : (J + Q).PosSemidef := by
-    rw [hJ_sub, ← Matrix.submatrix_add]
-    have hsum : (∑ c : Fin 92, (((coeffPlus_d5 c + coeffMinus_d5 c) / 2 : ℚ) : ℂ) • T3 c) + Qmat =
-        ∑ c : Fin 92, ((coeffPlus_d5 c : ℚ) : ℂ) • T3 c := by
-      simp only [Qmat, ← Finset.sum_add_distrib]
-      refine Finset.sum_congr rfl fun c _ => by rw [← add_smul]; congr 1; push_cast; ring
-    rw [hsum]
+    have hsum_sub : J + Q = (∑ c : Fin 92, ((coeffPlus_d5 c : ℚ) : ℂ) • T3 c).submatrix (eKFin 3 5) (eKFin 3 5) := by
+      rw [hJ_sub]; ext i j
+      simp only [Q, Qmat, Matrix.add_apply, Matrix.submatrix_apply, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul, ← Finset.sum_add_distrib]
+      refine Finset.sum_congr rfl fun c _ => by push_cast; ring
+    rw [hsum_sub]
     exact (linComb_posSemidef_of_scaledIntSOS T3 adj3 (by decide) (1 / 1296) 1296 (by omega) (by norm_num) mulTable3
       T3_adj T3_mul commonDenPlus_d5 (by decide) sosPlus_d5 coeffPlus_d5_nd coeffPlus_d5_nd_pos coeffPlus_d5 (fun _ => rfl) hmatchPlus_d5).submatrix _
   have hminus : (J - Q).PosSemidef := by
-    rw [hJ_sub, ← Matrix.submatrix_sub]
-    have hsub : (∑ c : Fin 92, (((coeffPlus_d5 c + coeffMinus_d5 c) / 2 : ℚ) : ℂ) • T3 c) - Qmat =
-        ∑ c : Fin 92, ((coeffMinus_d5 c : ℚ) : ℂ) • T3 c := by
-      simp only [Qmat, ← Finset.sum_sub_distrib]
-      refine Finset.sum_congr rfl fun c _ => by rw [← sub_smul]; congr 1; push_cast; ring
-    rw [hsub]
+    have hsub_sub : J - Q = (∑ c : Fin 92, ((coeffMinus_d5 c : ℚ) : ℂ) • T3 c).submatrix (eKFin 3 5) (eKFin 3 5) := by
+      rw [hJ_sub]; ext i j
+      simp only [Q, Qmat, Matrix.sub_apply, Matrix.submatrix_apply, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul, ← Finset.sum_sub_distrib]
+      refine Finset.sum_congr rfl fun c _ => by push_cast; ring
+    rw [hsub_sub]
     exact (linComb_posSemidef_of_scaledIntSOS T3 adj3 (by decide) (1 / 1296) 1296 (by omega) (by norm_num) mulTable3
       T3_adj T3_mul commonDenMinus_d5 (by decide) sosMinus_d5 coeffMinus_d5_nd coeffMinus_d5_nd_pos coeffMinus_d5 (fun _ => rfl) hmatchMinus_d5).submatrix _
   have hpt : (partialTransposeIn Q).PosSemidef := by
@@ -97,9 +122,22 @@ theorem proposition_6_1_d5 :
       rw [Fintype.sum_equiv ePT _ (fun c : Fin 92 =>
         ((coeffPT_d5 c : ℚ) : ℂ) • (T3 c).submatrix (eKFin 3 5) (eKFin 3 5)) (fun c => by
           have hcm : (coeffPlus_d5 c - coeffMinus_d5 c) / 2 = coeffPT_d5 (ptSwap3 c) := by
-            revert c; decide
+            simp only [coeffPlus_d5, coeffMinus_d5, coeffPT_d5]
+            have hp : ((coeffPlus_d5_nd c).2 : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt (coeffPlus_d5_nd_pos c))
+            have hm : ((coeffMinus_d5_nd c).2 : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt (coeffMinus_d5_nd_pos c))
+            have ht : ((coeffPT_d5_nd (ptSwap3 c)).2 : ℚ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt (coeffPT_d5_nd_pos (ptSwap3 c)))
+            field_simp [hp, hm, ht]
+            have hint : ∀ x : Fin 92,
+                ((coeffPlus_d5_nd x).1 * ((coeffMinus_d5_nd x).2 : ℤ) -
+                  (coeffMinus_d5_nd x).1 * ((coeffPlus_d5_nd x).2 : ℤ)) *
+                  ((coeffPT_d5_nd (ptSwap3 x)).2 : ℤ) =
+                (coeffPT_d5_nd (ptSwap3 x)).1 * (2 * (((coeffPlus_d5_nd x).2 : ℤ) * ((coeffMinus_d5_nd x).2 : ℤ))) := by
+              decide
+            have hx := congr_arg (fun z : ℤ => (z : ℚ)) (hint c)
+            push_cast at hx ⊢
+            linarith
           simp only [ePT, Equiv.coe_fn_mk, hcm])]
-      refine Finset.sum_congr rfl fun c _ => by rw [Matrix.submatrix_smul]
+      refine Finset.sum_congr rfl fun c _ => by ext i j; rfl
     rw [hpt_eq]
     exact (linComb_posSemidef_of_scaledIntSOS T3 adj3 (by decide) (1 / 1296) 1296 (by omega) (by norm_num) mulTable3
       T3_adj T3_mul commonDenPT_d5 (by decide) sosPT_d5 coeffPT_d5_nd coeffPT_d5_nd_pos coeffPT_d5 (fun _ => rfl) hmatchPT_d5).submatrix _
@@ -108,9 +146,9 @@ theorem proposition_6_1_d5 :
     let M : Matrix (Fin 8 → Fin 5) (Fin 8 → Fin 5) ℂ :=
       ∑ c : Fin 92, ((coeffMinus_d5 c : ℚ) : ℂ) • T3 c
     have hJM_eq : J - Q = M.submatrix (eKFin 3 5) (eKFin 3 5) := by
-      rw [hJ_sub, ← Matrix.submatrix_sub]; congr 1
-      simp only [M, Qmat, ← Finset.sum_sub_distrib]
-      refine Finset.sum_congr rfl fun c _ => by rw [← sub_smul]; congr 1; push_cast; ring
+      rw [hJ_sub]; ext i j
+      simp only [M, Q, Qmat, Matrix.sub_apply, Matrix.submatrix_apply, Matrix.sum_apply, Matrix.smul_apply, smul_eq_mul, ← Finset.sum_sub_distrib]
+      refine Finset.sum_congr rfl fun c _ => by push_cast; ring
     have hM_proj : M * symProj 3 5 = M := by
       simp only [M, Finset.sum_mul, Matrix.smul_mul]
       refine Finset.sum_congr rfl fun c _ => ?_
@@ -141,7 +179,7 @@ theorem proposition_6_1_d5 :
           by_cases h : c0 = c
           · subst h; simp only [↓reduceIte, ← add_smul]; congr 1; push_cast; ring
           · simp [h]
-      simp_rw [hlin, smul_smul, Finset.smul_sum]
+      simp_rw [hlin, smul_smul, Finset.smul_sum, smul_smul]
       rw [Finset.sum_comm]
       apply Finset.sum_eq_zero; intro c _
       rw [← Finset.sum_smul]
@@ -165,6 +203,7 @@ theorem proposition_6_1_d5 :
   have hα_gt : -(5 : ℝ) < wernerParam (5 : ℝ) (3 : ℝ) (l1 : ℝ) (m1 : ℝ) := by
     rw [hwp]; norm_num
   obtain ⟨c, hc_pos, hρ⟩ := choiApply_symJL_symJM_maxEnt 3 5 (by omega) (by omega) l1 m1 hdenom hα_gt
+  simp only [Nat.cast_ofNat] at hρ
   rw [hwp] at hρ
   exact proposition_3_4_choi_sandwich JL JM
     (symJL_posSemidef 3 5 l1 (by norm_num [l1]))
