@@ -7,6 +7,7 @@ import ChallengeDefs
 import Entanglement.MainTheorems
 
 open Entanglement
+open scoped ComplexOrder
 
 theorem theorem_1_1_npt_bound_entanglement
     (d : ℕ) (hd : 5 ≤ d) (α : ℝ)

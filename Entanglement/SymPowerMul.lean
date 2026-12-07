@@ -11,7 +11,7 @@ import Entanglement.SymPowerSOS
 Wraps `wbOp_mul_of_fast_witness` and `symProj_wbOp_double_coset` into a pure
 computable `Bool` checker `verifyDoubleCosetMul` so that `symOp` multiplication tables
 for `k = 2` (`N = 58`) and `k = 3` (`N = 92`) are verified in the Lean 4 kernel with
-zero `native_decide` and zero manual per-pair proofs.
+kernel reduction only and zero manual per-pair proofs.
 -/
 
 open scoped Matrix BigOperators ComplexOrder

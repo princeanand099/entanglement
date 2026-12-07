@@ -13,6 +13,7 @@ concrete small-case evaluations of Theorem 1.2 (`k = 2, 3, 4`).
 -/
 
 open Entanglement
+open scoped ComplexOrder
 
 example : alphaStar 5 < -(1 : ℝ) / 5 := alphaStar_lt_neg_inv 5 (by omega)
 example : alphaStar 6 < -(1 : ℝ) / 6 := alphaStar_lt_neg_inv 6 (by omega)
