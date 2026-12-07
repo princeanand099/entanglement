@@ -3,42 +3,14 @@ Copyright (c) 2026 Prince Anand. All rights reserved.
 Released under Apache 2.0 license as described in the file LICENSE.
 Authors: Prince Anand
 -/
-import Entanglement.LowDimK3Core
+import Entanglement.LowDimK3Ver2a
+import Entanglement.LowDimK3Ver2b
+import Entanglement.LowDimK3Ver2c
+import Entanglement.LowDimK3Ver2d
 
 namespace Entanglement
 
 namespace LowDimK3
-
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_0 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 28, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_1 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 29, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_2 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 30, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_3 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 31, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_4 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 32, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_5 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 33, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_6 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 34, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_7 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 35, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_8 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 36, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_9 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 37, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_10 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 38, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_11 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 39, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_12 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 40, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_13 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 41, by omega⟩ = true := by decide
-set_option maxHeartbeats 4000000 in
-private lemma verifyCanonRow3_p2_14 : ∀ a : Fin 1, verifyCanonRow3 ⟨a.1 + 42, by omega⟩ = true := by decide
 
 lemma verifyCanonRow3_part2 (a : Fin 15) : verifyCanonRow3 ⟨a.1 + 28, by omega⟩ = true := by
   if h0 : a.1 < 1 then

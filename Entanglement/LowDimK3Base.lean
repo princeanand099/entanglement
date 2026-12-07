@@ -22,19 +22,19 @@ open SymPower
 private lemma verifyCanonRow3_all (a : Fin 92) : verifyCanonRow3 a = true := by
   if h0 : a.1 < 12 then
     have h := verifyCanonRow3_part0 ⟨a.1, h0⟩
-    have heq : (⟨a.1 + 0, by omega⟩ : Fin 92) = a := Fin.ext (by omega)
+    have heq : (⟨a.1 + 0, by omega⟩ : Fin 92) = a := Fin.ext (by dsimp only; omega)
     rw [heq] at h; exact h
   else if h1 : a.1 < 28 then
     have h := verifyCanonRow3_part1 ⟨a.1 - 12, by omega⟩
-    have heq : (⟨a.1 - 12 + 12, by omega⟩ : Fin 92) = a := Fin.ext (by omega)
+    have heq : (⟨a.1 - 12 + 12, by omega⟩ : Fin 92) = a := Fin.ext (by dsimp only; omega)
     rw [heq] at h; exact h
   else if h2 : a.1 < 43 then
     have h := verifyCanonRow3_part2 ⟨a.1 - 28, by omega⟩
-    have heq : (⟨a.1 - 28 + 28, by omega⟩ : Fin 92) = a := Fin.ext (by omega)
+    have heq : (⟨a.1 - 28 + 28, by omega⟩ : Fin 92) = a := Fin.ext (by dsimp only; omega)
     rw [heq] at h; exact h
   else
     have h := verifyCanonRow3_part3 ⟨a.1 - 43, by omega⟩
-    have heq : (⟨a.1 - 43 + 43, by omega⟩ : Fin 92) = a := Fin.ext (by omega)
+    have heq : (⟨a.1 - 43 + 43, by omega⟩ : Fin 92) = a := Fin.ext (by dsimp only; omega)
     rw [heq] at h; exact h
 
 private lemma getBit36_eq_true (m : ℕ) (i : Fin 36) :

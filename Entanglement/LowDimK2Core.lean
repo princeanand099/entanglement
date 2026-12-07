@@ -11,7 +11,7 @@ import Entanglement.SymPowerNat
 
 Defines the `N = 58` double-coset basis `T2 d a` of
 `End_{U(d)}(Sym^2(ℂ^d) ⊗ Sym^2(ℂ^d)^* ⊗ ℂ^d ⊗ ℂ^d)`, verifies adjoints,
-partial-transpose conjugation, and the full parametric multiplication table `mulTable2 d`.
+PT conjugation, and the full parametric multiplication table `mulTable2 d`.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -331,7 +331,7 @@ def hOut2 (a b : Fin 58) (h : Fin 4) : Fin 58 × ℕ :=
 def s2FwdPack : Array Nat := #[8, 1]
 def s2BwdPack : Array Nat := #[8, 1]
 def repFwd2Pack : Array Nat := #[34476, 46124, 103468, 107052, 35050, 47146, 104490, 50730, 136746, 115242, 143914, 35554, 47650, 104994, 54818, 169506, 119330, 176674, 35610, 51738, 137754, 55322, 170010, 152090, 180762, 47272, 104616, 50856, 136872, 108648, 115816, 144488, 47776, 105120, 54944, 169632, 109152, 119904, 177248, 47888, 105232, 51920, 137936, 55504, 170192, 117328, 146000, 120912, 178256, 153168, 181840, 109320, 117384, 146056, 120968, 178312, 153224, 181896]
-def repBwd2Pack : Array Nat := #[34476, 35050, 35554, 35610, 46124, 47146, 47650, 50730, 54818, 51738, 55322, 103468, 104490, 104994, 136746, 169506, 137754, 170010, 107052, 115242, 119330, 143914, 176674, 152090, 180762, 47272, 47776, 50856, 54944, 47888, 51920, 55504, 104616, 105120, 136872, 169632, 105232, 137936, 170192, 108648, 109152, 115816, 119904, 144488, 177248, 117328, 120912, 146000, 178256, 153168, 181840, 109320, 117384, 146056, 120968, 178312, 153224, 181896]
+def repBwd2Pack : Array Nat := #[34476, 35050, 35554, 35610, 46124, 47146, 47650, 50730, 54818, 51738, 55322, 103468, 104490, 104994, 136746, 169506, 137754, 170010, 107052, 115242, 119330, 143914, 176674, 152090, 180762, 47272, 47776, 50856, 54944, 47888, 51920, 55504, 104616, 105120, 136872, 169632, 105232, 137936, 170192, 108648, 109152, 115816, 119904, 144488, 177248, 117328, 120912, 146000, 178256, 153168, 181840, 109320, 117384, 120968, 146056, 178312, 153224, 181896]
 
 lemma s2FwdPack_eq (i : Fin 2) (x : Fin 2) :
     pGet3 (s2FwdPack.getD i.1 0) x.1 = (h2Perm i x).1 := by revert i x; decide
@@ -360,12 +360,12 @@ lemma T2_ptSwap (d : ℕ) (a : Fin 58) :
     revert a; decide
   simp only [T2]
   rw [partialTransposeIn_conj_symOp, hsc]
-  refine congrArg (fun M => M.submatrix (eKFin 2 d) (eKFin 2 d)) ?_
+  refine congrArg (fun M : Matrix (Fin 6 → Fin d) (Fin 6 → Fin d) ℂ => M.submatrix (eKFin 2 d) (eKFin 2 d)) ?_
   exact symOp_eq_of_checkDoubleCosetWitNat (by omega) (scale2 (ptSwap2 a)) h2Perm s2FwdPack s2FwdPack_eq
     (swap01Perm 2 * repPerm2 a * swap01Perm 2) (repPerm2 (ptSwap2 a))
     (conjSwap01Pack 2 (repFwd2Pack.getD a.1 0)) (repFwd2Pack.getD (ptSwap2 a).1 0)
     (ptSwap2WitArr.getD a.1 0)
-    (conjSwap01Pack_eq (by omega) (repPerm2 a) (repFwd2Pack.getD a.1 0) (repFwd2Pack_eq a))
+    (conjSwap01Pack_eq (k := 2) (by omega) (repPerm2 a) (repFwd2Pack.getD a.1 0) (repFwd2Pack_eq a))
     (repFwd2Pack_eq (ptSwap2 a)) hdc
 
 def verifyRow2 (a : Fin 58) : Bool :=
