@@ -24,7 +24,7 @@ set_option maxHeartbeats 8000000
 /-!
 # Extension of Proposition 6.1 to `d = 4` (`k = 8`, `α_*(4) = -14504/57661 < -1/4`)
 
-Assembles the complete, zero-axiom-beyond-Lean-core formal proof of `proposition_6_1_d4`:
+Assembles the complete, Lean-core-only formal proof of `proposition_6_1_d4`:
 1. `allMulRows_packSum_lt_B44`: lifts the 4 pack-bound shards (`LowDimK8Bounds0..3`) and
    `totalPackAcc_lt_B44` to `∀ s : Fin 262, chunkPackSum allMulRows s < B44`.
 2. `sos_posSemidef_of_22chunks`: uniform 22-chunk `Acc8.Models B416` lifter combining

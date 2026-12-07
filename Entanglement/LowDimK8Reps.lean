@@ -19,7 +19,7 @@ Constructs the canonical `S_8 × S_8`-averaged basis `T8` for `d = 4, k = 8` dir
 2. `exists_perm_with_cmat`: every 4×4 matrix with row/col sums `(k, k, 1, 1)` is realized as
    `cmat (block4 k) (block4 k) π` for some `π : Equiv.Perm (Fin (2 * k + 2))`.
 3. `T8_adj`: `(T8 c)ᴴ = T8 (adj8 c)` for all `c : Fin 262`.
-4. `T8_ptSwap`: partial transpose conjugated by `swapInEquiv 8 4` maps `T8 c` to `T8 (ptSwap8 c)`.
+4. `T8_ptSwap`: input-subsystem transpose conjugated by `swapInEquiv 8 4` maps `T8 c` to `T8 (ptSwap8 c)`.
 5. `T8_canonical_4`: exact identification of `id` (`261`), `swap23` (`260`), `swap01` (`24`),
    and `swap01_23` (`23`).
 -/

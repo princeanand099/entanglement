@@ -17,7 +17,7 @@ Connects `SymPowerCombMul` (`cmat`, `PreservesBlock`, `exists_blockPerms_of_cmat
 4. `exists_embedBlock_of_cmat_eq`: equal 4×4 contingency matrices imply `S_k × S_k` double-coset equality.
 5. `cmat_inv`: `cmat f f π⁻¹ i j = cmat f f π j i` (adjoint = transpose).
 6. `cmat_conj_blockInvolution`: conjugating by a block-label involution permutes rows and columns
-   of `cmat` (partial-transpose swap).
+   of `cmat` (input-transpose swap).
 -/
 
 open scoped BigOperators
