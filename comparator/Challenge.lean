@@ -14,7 +14,7 @@ This file locks the exact statements of the two principal theorems of
 2. `theorem_1_2_contingency_counts` (Theorem 1.2 / Lemma 4.3)
 -/
 
-open scoped Matrix BigOperators
+open scoped Matrix BigOperators ComplexOrder
 open Entanglement
 
 /-- **Theorem 1.1 (NPT Bound Entangled Werner States in Every Dimension `d ≥ 5`)**.

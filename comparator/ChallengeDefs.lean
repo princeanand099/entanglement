@@ -48,7 +48,7 @@ def partialTransposeB {d : ℕ}
   Matrix.of fun (i, j) (i', j') => ρ (i, j') (i', j)
 
 /-- A bipartite operator on `ℂ^d ⊗ ℂ^d` has negative partial transpose (NPT) if its
-partial transpose on the second factor is not positive semidefinite. -/
+second-factor transpose is not positive semidefinite. -/
 def IsNPT {d : ℕ} (ρ : Matrix (Fin d × Fin d) (Fin d × Fin d) ℂ) : Prop :=
   ¬ (partialTransposeB ρ).PosSemidef
 
