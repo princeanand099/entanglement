@@ -17,8 +17,8 @@ import Mathlib.LinearAlgebra.UnitaryGroup
 # Challenge Definitions for NPT Bound Entanglement via Symmetric-Power Choi Sandwiches
 
 This file defines all mathematical objects required to state the principal theorems
-(Theorem 1.1 and Theorem 1.2) of *NPT Bound Entanglement via Symmetric-Power Choi Sandwiches*
-using only Lean core and Mathlib.
+(Theorem 1.1 for `d ≥ 4` and Theorem 1.2) of *NPT Bound Entanglement via Symmetric-Power
+Choi Sandwiches* using only Lean core and Mathlib.
 -/
 
 open scoped Matrix BigOperators ComplexOrder
@@ -90,9 +90,10 @@ def bellFidelity (ψ : Fin 2 × Fin 2 → ℂ)
     (τ : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) : ℝ :=
   (star ψ ⬝ᵥ τ.mulVec ψ).re
 
-/-- The rational NPT bound-entanglement threshold `α_*(d) < -1/d` of Theorem 1.1. -/
+/-- The rational NPT bound-entanglement threshold `α_*(d) < -1/d` of Theorem 1.1 (`d ≥ 4`). -/
 def alphaStar (d : ℕ) : ℝ :=
   match d with
+  | 4 => -(14504 : ℝ) / 57661
   | 5 => -(99 : ℝ) / 491
   | 6 => -(78 : ℝ) / 433
   | 7 => -(621 : ℝ) / 3971

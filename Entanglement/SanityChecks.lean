@@ -8,18 +8,26 @@ import Entanglement.MainTheorems
 /-!
 # Sanity Checks (Non-Vacuity & Small-Case Unit Tests)
 
-Verifies non-vacuity of the hypotheses of Theorem 1.1 (`d = 5, 6, 7, 8, 9`) and
+Verifies non-vacuity of the hypotheses of Theorem 1.1 (`d = 4, 5, 6, 7, 8, 9`) and
 concrete small-case evaluations of Theorem 1.2 (`k = 2, 3, 4`).
 -/
 
 open Entanglement
 open scoped ComplexOrder
 
+example : alphaStar 4 < -(1 : ℝ) / 4 := alphaStar_lt_neg_inv 4 (by omega)
 example : alphaStar 5 < -(1 : ℝ) / 5 := alphaStar_lt_neg_inv 5 (by omega)
 example : alphaStar 6 < -(1 : ℝ) / 6 := alphaStar_lt_neg_inv 6 (by omega)
 example : alphaStar 7 < -(1 : ℝ) / 7 := alphaStar_lt_neg_inv 7 (by omega)
 example : alphaStar 8 < -(1 : ℝ) / 8 := alphaStar_lt_neg_inv 8 (by omega)
 example : alphaStar 9 < -(1 : ℝ) / 9 := alphaStar_lt_neg_inv 9 (by omega)
+
+example : (wernerState 4 (alphaStar 4)).PosSemidef ∧
+    (wernerState 4 (alphaStar 4)).trace = 1 ∧
+    IsNPT (wernerState 4 (alphaStar 4)) := by
+  have h := theorem_1_1_npt_bound_entanglement_proof 4 (by omega) (alphaStar 4) le_rfl
+    (alphaStar_lt_neg_inv 4 (by omega))
+  exact ⟨h.1, h.2.1, h.2.2.1⟩
 
 example : (wernerState 5 (alphaStar 5)).PosSemidef ∧
     (wernerState 5 (alphaStar 5)).trace = 1 ∧

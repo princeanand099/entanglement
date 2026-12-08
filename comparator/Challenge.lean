@@ -10,15 +10,15 @@ import ChallengeDefs
 
 This file locks the exact statements of the two principal theorems of
 *NPT Bound Entanglement via Symmetric-Power Choi Sandwiches*:
-1. `theorem_1_1_npt_bound_entanglement` (Theorem 1.1)
+1. `theorem_1_1_npt_bound_entanglement` (Theorem 1.1, `d ≥ 4`)
 2. `theorem_1_2_contingency_counts` (Theorem 1.2 / Lemma 4.3)
 -/
 
 open scoped Matrix BigOperators ComplexOrder
 open Entanglement
 
-/-- **Theorem 1.1 (NPT Bound Entangled Werner States in Every Dimension `d ≥ 5`)**.
-For every integer `d ≥ 5` and every `α ∈ [α_*(d), -1/d)`:
+/-- **Theorem 1.1 (NPT Bound Entangled Werner States in Every Dimension `d ≥ 4`)**.
+For every integer `d ≥ 4` and every `α ∈ [α_*(d), -1/d)`:
 1. `ρ(d, α)` is a valid density matrix (`PosSemidef` and unit trace);
 2. `ρ(d, α)` is strictly NPT (`¬ (ρ(d, α)^Γ).PosSemidef`);
 3. For every `n ≥ 1`, every separable operation `E` with `0 < (Tr E(ρ(d, α)^{⊗ n})).re`,
@@ -26,7 +26,7 @@ For every integer `d ≥ 5` and every `α ∈ [α_*(d), -1/d)`:
    `τ = (Tr E(ρ(d, α)^{⊗ n}))⁻¹ • E(ρ(d, α)^{⊗ n})` satisfies
    `⟨ψ|τ|ψ⟩ ≤ (1 + √2) / 4`. -/
 theorem theorem_1_1_npt_bound_entanglement
-    (d : ℕ) (hd : 5 ≤ d) (α : ℝ)
+    (d : ℕ) (hd : 4 ≤ d) (α : ℝ)
     (hα_lo : alphaStar d ≤ α) (hα_hi : α < -(1 : ℝ) / (d : ℝ)) :
     (wernerState d α).PosSemidef ∧
     (wernerState d α).trace = 1 ∧

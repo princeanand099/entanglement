@@ -10,7 +10,7 @@ open Entanglement
 open scoped ComplexOrder
 
 theorem theorem_1_1_npt_bound_entanglement
-    (d : ℕ) (hd : 5 ≤ d) (α : ℝ)
+    (d : ℕ) (hd : 4 ≤ d) (α : ℝ)
     (hα_lo : alphaStar d ≤ α) (hα_hi : α < -(1 : ℝ) / (d : ℝ)) :
     (wernerState d α).PosSemidef ∧
     (wernerState d α).trace = 1 ∧
