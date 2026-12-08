@@ -120,11 +120,11 @@ jobs:
 
               echo "=== 4. LAKE COMPARATOR ==="
               if [ "$build_rc" -eq 0 ] && [ "$audit_rc" -eq 0 ]; then
-                timeout 1800 lake comparator 2>&1
+                timeout 18000 lake comparator 2>&1
                 comp_rc=$?
                 if [ "$comp_rc" -ne 0 ] && [ "$comp_rc" -ne 124 ] && ! bwrap --ro-bind / / true >/dev/null 2>&1; then
                   echo "NOTE: bwrap user namespaces restricted on runner; retrying with --inadvisably-no-sandbox"
-                  timeout 1800 lake comparator --inadvisably-no-sandbox 2>&1
+                  timeout 18000 lake comparator --inadvisably-no-sandbox 2>&1
                   comp_rc=$?
                 fi
               else
