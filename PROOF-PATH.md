@@ -14,12 +14,12 @@
 
 4. **Asymptotic and Low-Dimensional Certificates (Sections 5–6)**
    - **$d \ge 8$ (Section 5)**: `WalledBrauer`, `WalledBrauer31`, `WalledBrauer31Bridge`, and `WalledBrauerCert` verify the $(3,1)$-walled Brauer algebra SOS certificate, proving `proposition_5_2_walled_brauer_d_ge_8` at $\alpha = -6/(5d+7)$.
-   - **$d \in \{6, 7, 8\}$ at $k = 2$**: `LowDimK2Base`, `LowDimK2Core`, `LowDimK2Ver0`–`LowDimK2Ver3`, and `LowDimK2D6`–`LowDimK2D8` (re-exported by `LowDimK2`) prove `proposition_6_1_d6` ($\alpha_*(6) = -78/433$), `proposition_6_1_d7` ($\alpha_*(7) = -621/3971$), and `proposition_6_1_d8` ($\alpha_*(8) = -62/439$).
-   - **$d = 5$ at $k = 3$**: `LowDimK3Base`, `LowDimK3Core`, `LowDimK3Mul*`, `LowDimK3Reps*`, `LowDimK3Wit*`, `LowDimK3Plus`, `LowDimK3Minus`, `LowDimK3PT`, `LowDimK3Ver*`, and `LowDimK3` prove `proposition_6_1_d5` ($\alpha_*(5) = -99/491$).
-   - **$d = 4$ at $k = 8$**: `SymPowerCombMul` and the `LowDimK8*` modules (262 double-coset orbits, combinatorial contraction and multiplication soundness, rational $J_+$, $J_-$, and $Q^{\Gamma}$ data, affine/SOS certificate lifting, and $l_1 = 1/50$, $m_1 = 3/40$ bounds) prove `LowDimK8.proposition_6_1_d4` at $\alpha_*(4) = -14504/57661$.
+   - **$d = 6, 7, 8$ at $k = 2$**: `LowDimK2Base`, `LowDimK2Core`, `LowDimK2Ver0`–`LowDimK2Ver3`, and `LowDimK2D6`–`LowDimK2D8` (re-exported by `LowDimK2`) prove `proposition_6_1_d6` ($\alpha_{\ast}(6) = -78/433$), `proposition_6_1_d7` ($\alpha_{\ast}(7) = -621/3971$), and `proposition_6_1_d8` ($\alpha_{\ast}(8) = -62/439$).
+   - **$d = 5$ at $k = 3$**: `LowDimK3Base`, `LowDimK3Core`, `LowDimK3Mul*`, `LowDimK3Reps*`, `LowDimK3Wit*`, `LowDimK3Plus`, `LowDimK3Minus`, `LowDimK3PT`, `LowDimK3Ver*`, and `LowDimK3` prove `proposition_6_1_d5` ($\alpha_{\ast}(5) = -99/491$).
+   - **$d = 4$ at $k = 8$**: `SymPowerCombMul` and the `LowDimK8*` modules (262 double-coset orbits, combinatorial contraction and multiplication soundness, rational $J_{+}$, $J_{-}$, and $Q^{\Gamma}$ data, affine/SOS certificate lifting, and $l_1 = 1/50$, $m_1 = 3/40$ bounds) prove `LowDimK8.proposition_6_1_d4` at $\alpha_{\ast}(4) = -14504/57661$.
 
 5. **Main Theorems and Verification**
-   - `MainTheorems` combines the cases $d = 4$, $d = 5$, $d \in \{6, 7, 8\}$, and $d \ge 9$ with depolarizing monotonicity to prove `theorem_1_1_npt_bound_entanglement_proof` and `corollary_1_3_universal_npt_bound_entanglement` for $d \ge 4$.
+   - `MainTheorems` combines the cases $d = 4$, $d = 5$, $d = 6, 7, 8$, and $d \ge 9$ with depolarizing monotonicity to prove `theorem_1_1_npt_bound_entanglement_proof` and `corollary_1_3_universal_npt_bound_entanglement` for $d \ge 4$.
    - `SanityChecks` checks concrete evaluations of the definitions.
    - `AuditAxioms` prints axiom dependencies for 10 declarations.
    - `comparator/` provides standalone statement definitions (`ChallengeDefs.lean`), the challenge statements (`Challenge.lean`), and the re-export entry point (`Solution.lean`) checked by `lake comparator`.

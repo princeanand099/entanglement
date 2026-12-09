@@ -10,7 +10,7 @@ Library modules under `Entanglement/`, together with root `Entanglement.lean` an
 | `Entanglement.SymPowerAlgebra`, `SymPowerNat`, `SymPowerAff`, `SymPowerMul`, `SymPowerPack4`, `SymPowerSOS`, `SymPowerBridge`, `SymPowerChannel` | $\mathrm{Sym}^k(\mathbb{C}^d) \otimes \mathbb{C}^d$ commutant multiplication, SOS lifting, and Choi channel bridge |
 | `Entanglement.WalledBrauer`, `WalledBrauer31`, `WalledBrauer31Bridge`, `WalledBrauerCert` | $(3,1)$-walled Brauer algebra structure and certificate for $d \ge 8$ (`proposition_5_2_walled_brauer_d_ge_8`) |
 | `Entanglement.LowDimK2*` | $k = 2$ symmetric-power certificates for $d = 6$ (`proposition_6_1_d6`), $d = 7$ (`proposition_6_1_d7`), and $d = 8$ (`proposition_6_1_d8`) |
-| `Entanglement.LowDimK3*` | $k = 3$ symmetric-power certificate for $d = 5$ (`proposition_6_1_d5`, $\alpha_*(5) = -99/491$) |
-| `Entanglement.SymPowerCombMul`, `Entanglement.LowDimK8*` | $k = 8$ symmetric-power certificate for $d = 4$ over 262 double-coset orbits (`LowDimK8.proposition_6_1_d4`, $\alpha_*(4) = -14504/57661$) |
+| `Entanglement.LowDimK3*` | $k = 3$ symmetric-power certificate for $d = 5$ (`proposition_6_1_d5`, $\alpha_{\ast}(5) = -99/491$) |
+| `Entanglement.SymPowerCombMul`, `Entanglement.LowDimK8*` | $k = 8$ symmetric-power certificate for $d = 4$ over 262 double-coset orbits (`LowDimK8.proposition_6_1_d4`, $\alpha_{\ast}(4) = -14504/57661$) |
 | `Entanglement.MainTheorems`, `Entanglement.SanityChecks`, `Entanglement.AuditAxioms` | $d \ge 4$ assembly (`theorem_1_1_npt_bound_entanglement_proof`, `corollary_1_3_universal_npt_bound_entanglement`), sanity checks, and `#print axioms` audit across 10 declarations |
 | `comparator/ChallengeDefs.lean`, `comparator/Challenge.lean`, `comparator/Solution.lean` | Standalone statement definitions, challenge theorems (`theorem_1_1_npt_bound_entanglement`, `theorem_1_2_contingency_counts`), and `lake comparator` entry point |
