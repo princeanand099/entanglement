@@ -1,6 +1,6 @@
 # External Axioms
 
-`Entanglement` introduces no custom axioms. Every declaration depends only on Lean 4's standard axioms:
+`Entanglement` introduces no custom axioms. Audited declarations depend only on Lean 4's standard axioms:
 
 - `propext`
 - `Classical.choice`
