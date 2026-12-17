@@ -1,0 +1,117 @@
+COMMIT=76b916e05084d7895f6f9468fdca49fc73dc60c6
+TIMESTAMP=2026-12-17T07:36:52Z
+=== 1. LAKE BUILD ===
+⚠ [2747/2873] Replayed Entanglement.SymPowerCombMul
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.GroupTheory.Perm.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Data.Fintype.Perm` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Data.Fintype.Prod` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Data.Fintype.Pi` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Data.Fintype.Sigma` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Data.Fintype.BigOperators` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Data.Nat.Factorial.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Data.Nat.Choose.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.GroupTheory.GroupAction.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Algebra.BigOperators.Ring.Finset` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/SymPowerCombMul.lean: imports `Mathlib.Tactic.Ring` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [2751/2873] Replayed Entanglement.LowDimK8PackSound
+warning: Entanglement/LowDimK8PackSound.lean: imports `Mathlib.Data.Fintype.BigOperators` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/LowDimK8PackSound.lean: imports `Mathlib.Algebra.BigOperators.Ring.Finset` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/LowDimK8PackSound.lean: imports `Mathlib.Tactic.Ring` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [2752/2873] Replayed Entanglement.LowDimK8SOSBridge
+warning: Entanglement/LowDimK8SOSBridge.lean: imports `Mathlib.LinearAlgebra.Matrix.PosDef` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/LowDimK8SOSBridge.lean: imports `Mathlib.Analysis.Complex.Order` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/LowDimK8SOSBridge.lean: imports `Mathlib.Analysis.Complex.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/LowDimK8SOSBridge.lean: imports `Mathlib.Analysis.RCLike.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/LowDimK8SOSBridge.lean: imports `Mathlib.Data.Fintype.BigOperators` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/LowDimK8SOSBridge.lean: imports `Mathlib.Tactic.NormNum` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/LowDimK8SOSBridge.lean: imports `Mathlib.Tactic.Ring` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [2753/2873] Replayed Entanglement.LowDimK8CertLift
+warning: Entanglement/LowDimK8CertLift.lean:216:27: exponent 416 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold
+⚠ [2787/2873] Replayed Entanglement.LowDimK8BoundsLift
+warning: Entanglement/LowDimK8BoundsLift.lean:237:34: exponent 416 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold
+⚠ [2803/2873] Replayed Entanglement.LowDimK8HaffLift
+warning: Entanglement/LowDimK8HaffLift.lean:155:34: exponent 416 exceeds the threshold 256, exponentiation operation was not evaluated, use `set_option exponentiation.threshold <num>` to set a new threshold
+⚠ [2804/2873] Built ChallengeDefs (1.3s)
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Analysis.Complex.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Analysis.Complex.Order` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Analysis.Real.Sqrt` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Data.Fintype.BigOperators` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Data.Fintype.Card` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.Data.Matrix.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.LinearAlgebra.Matrix.PosDef` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.LinearAlgebra.Matrix.Trace` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: comparator/ChallengeDefs.lean: imports `Mathlib.LinearAlgebra.UnitaryGroup` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+⚠ [2805/2873] Built Entanglement.WalledBrauer (10s)
+warning: Entanglement/WalledBrauer.lean: imports `Mathlib.GroupTheory.Perm.Basic` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+warning: Entanglement/WalledBrauer.lean: imports `Mathlib.Logic.Relation` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+✔ [2806/2873] Built Entanglement.Basic (6.3s)
+⚠ [2807/2873] Built Entanglement.SchurWeyl (16s)
+warning: Entanglement/SchurWeyl.lean: imports `Mathlib.Data.Finset.Interval` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+✔ [2808/2873] Built Entanglement.MatrixInequalities (2.5s)
+✔ [2809/2873] Built Entanglement.ChoiOps (4.7s)
+⚠ [2810/2873] Built Entanglement.Splitting (8.4s)
+warning: Entanglement/Splitting.lean: imports `Mathlib.Analysis.Matrix.Spectrum` from package `mathlib`, which is designed for use with the module system; consider adding `module` to the start of this file
+✔ [2811/2873] Built Entanglement.SymPowerAlgebra (12s)
+✔ [2812/2873] Built Entanglement.LowDimK8Contract (11s)
+✔ [2813/2873] Built Entanglement.Amplification (16s)
+✔ [2814/2873] Built Entanglement.SymPowerBridge (11s)
+✔ [2815/2873] Built Entanglement.LowDimK8Reps (15s)
+✔ [2816/2873] Built Entanglement.ChoiSandwich (11s)
+✔ [2817/2873] Built Entanglement.SymPowerChannel (19s)
+✔ [2818/2873] Built Entanglement.LowDimK8Vec8Sound (27s)
+✔ [2819/2873] Built Entanglement.SymPowerPack4 (10s)
+✔ [2820/2873] Built Entanglement.LowDimK8CombSound (26s)
+✔ [2821/2873] Built Entanglement.WalledBrauer31 (54s)
+✔ [2822/2873] Built Entanglement.SymPowerSOS (6.7s)
+✔ [2823/2873] Built Entanglement.LowDimK8CombFull (15s)
+✔ [2824/2873] Built Entanglement.SymPowerAff (1.4s)
+✔ [2825/2873] Built Entanglement.WalledBrauer31Bridge (16s)
+✔ [2826/2873] Built Entanglement.SymPowerMul (9.8s)
+✔ [2827/2873] Built Entanglement.LowDimK8CombFinal (43s)
+✔ [2828/2873] Built Entanglement.SymPowerNat (8.2s)
+✔ [2829/2873] Built Entanglement.LowDimK8MulFiber (2.0s)
+✔ [2830/2873] Built Entanglement.LowDimK3Core (34s)
+✔ [2831/2873] Built Entanglement.WalledBrauerCert (86s)
+✔ [2832/2873] Built Entanglement.LowDimK2Core (12s)
+✔ [2833/2873] Built Entanglement.LowDimK8MulSound (11s)
+✔ [2834/2873] Built Entanglement.LowDimK3Ver3d (36s)
+✔ [2835/2873] Built Entanglement.LowDimK3Ver3c (76s)
+✔ [2836/2873] Built Entanglement.LowDimK3Plus (132s)
+✔ [2837/2873] Built Entanglement.LowDimK3Ver3b (222s)
+✔ [2838/2873] Built Entanglement.LowDimK3Ver2d (165s)
+✔ [2839/2873] Built Entanglement.LowDimK3Ver2c (153s)
+✔ [2840/2873] Built Entanglement.LowDimK3Ver3a (604s)
+✔ [2841/2873] Built Entanglement.LowDimK3Ver2b (224s)
+✔ [2842/2873] Built Entanglement.LowDimK3Ver2a (162s)
+✔ [2843/2873] Built Entanglement.LowDimK3Ver1d (162s)
+✔ [2844/2873] Built Entanglement.LowDimK3Ver1c (238s)
+✔ [2845/2873] Built Entanglement.LowDimK3Ver1b (249s)
+✔ [2846/2873] Built Entanglement.LowDimK3Ver1a (235s)
+✔ [2847/2873] Built Entanglement.LowDimK3Ver0d (194s)
+✔ [2848/2873] Built Entanglement.LowDimK3Ver0c (218s)
+✔ [2849/2873] Built Entanglement.LowDimK3Ver0b (256s)
+✔ [2850/2873] Built Entanglement.LowDimK3Ver0a (185s)
+✔ [2851/2873] Built Entanglement.LowDimK2Ver3 (158s)
+✔ [2852/2873] Built Entanglement.LowDimK2Ver2 (221s)
+✔ [2853/2873] Built Entanglement.LowDimK2Ver1 (288s)
+✔ [2854/2873] Built Entanglement.LowDimK2Ver0 (235s)
+✔ [2855/2873] Built Entanglement.LowDimK8MulBridge (66s)
+✔ [2856/2873] Built Entanglement.LowDimK3Ver3 (2.4s)
+✔ [2857/2873] Built Entanglement.LowDimK3Ver2 (2.3s)
+✔ [2858/2873] Built Entanglement.LowDimK3Ver1 (2.3s)
+✔ [2859/2873] Built Entanglement.LowDimK3Ver0 (1.9s)
+✔ [2860/2873] Built Entanglement.LowDimK2Base (2.1s)
+✔ [2861/2873] Built Entanglement.LowDimK8 (34s)
+✔ [2862/2873] Built Entanglement.LowDimK3Base (13s)
+✔ [2863/2873] Built Entanglement.LowDimK3Minus (109s)
+✔ [2864/2873] Built Entanglement.LowDimK2D8 (112s)
+✔ [2865/2873] Built Entanglement.LowDimK2D7 (107s)
+✔ [2866/2873] Built Entanglement.LowDimK2D6 (104s)
+✔ [2867/2873] Built Entanglement.LowDimK2 (1.3s)
+✔ [2868/2873] Built Entanglement.LowDimK3PT (89s)
+✔ [2869/2873] Built Entanglement.LowDimK3 (6.7s)
+✔ [2870/2873] Built Entanglement.MainTheorems (1.9s)
+✔ [2871/2873] Built Entanglement.SanityChecks (1.4s)
+✔ [2872/2873] Built Entanglement (1.3s)
+Build completed successfully (2873 jobs).
+LAKE_BUILD_EXIT=0
