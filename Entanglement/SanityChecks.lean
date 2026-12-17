@@ -27,24 +27,24 @@ example : (wernerState 4 (alphaStar 4)).PosSemidef ∧
     IsNPT (wernerState 4 (alphaStar 4)) := by
   have h := theorem_1_1_npt_bound_entanglement_proof 4 (by omega) (alphaStar 4) le_rfl
     (alphaStar_lt_neg_inv 4 (by omega))
-  exact ⟨h.1, h.2.1, h.2.2.1⟩
+  exact ⟨h.1.1, h.1.2.1, h.1.2.2.1⟩
 
 example : (wernerState 5 (alphaStar 5)).PosSemidef ∧
     (wernerState 5 (alphaStar 5)).trace = 1 ∧
     IsNPT (wernerState 5 (alphaStar 5)) := by
   have h := theorem_1_1_npt_bound_entanglement_proof 5 (by omega) (alphaStar 5) le_rfl
     (alphaStar_lt_neg_inv 5 (by omega))
-  exact ⟨h.1, h.2.1, h.2.2.1⟩
+  exact ⟨h.1.1, h.1.2.1, h.1.2.2.1⟩
 
 example : (wernerState 6 (alphaStar 6)).PosSemidef ∧ IsNPT (wernerState 6 (alphaStar 6)) := by
   have h := theorem_1_1_npt_bound_entanglement_proof 6 (by omega) (alphaStar 6) le_rfl
     (alphaStar_lt_neg_inv 6 (by omega))
-  exact ⟨h.1, h.2.2.1⟩
+  exact ⟨h.1.1, h.1.2.2.1⟩
 
 example : (wernerState 8 (alphaStar 8)).PosSemidef ∧ IsNPT (wernerState 8 (alphaStar 8)) := by
   have h := theorem_1_1_npt_bound_entanglement_proof 8 (by omega) (alphaStar 8) le_rfl
     (alphaStar_lt_neg_inv 8 (by omega))
-  exact ⟨h.1, h.2.2.1⟩
+  exact ⟨h.1.1, h.1.2.2.1⟩
 
 example : (contingencyMatrices 2).card = 58 ∧ (symContingencyMatrices 2).card = 20 := by
   have h := theorem_1_2_contingency_counts_proof 2 (by omega)

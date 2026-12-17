@@ -26,7 +26,7 @@ The Lean 4 development is pinned to `v4.35.0` in `lean-toolchain`, with Mathlib4
 | :--- | :--- | :--- |
 | Theorem 1.1 (NPT bound entanglement, $d \ge 4$) | `Entanglement.theorem_1_1_npt_bound_entanglement_proof`, `theorem_1_1_npt_bound_entanglement` | `Entanglement/MainTheorems.lean`, `comparator/Challenge.lean` |
 | Theorem 1.2 / Lemma 4.3 (Contingency and commutant counts) | `Entanglement.theorem_1_2_contingency_counts_proof`, `theorem_1_2_contingency_counts` | `Entanglement/SchurWeyl.lean`, `comparator/Challenge.lean` |
-| Corollary 1.3 (Existence of NPT bound entanglement, $d \ge 4$) | `Entanglement.corollary_1_3_universal_npt_bound_entanglement` | `Entanglement/MainTheorems.lean` |
+| Corollary 1.3 (Existence of NPT bound entanglement, $d \ge 4$) | `Entanglement.corollary_1_3_universal_npt_bound_entanglement`, `corollary_1_3_universal_npt_bound_entanglement` | `Entanglement/MainTheorems.lean`, `comparator/Challenge.lean` |
 | Section 2 (Werner states, depolarizing monotonicity, matrix inequalities) | `wernerState_posSemidef`, `wernerState_isNPT`, `lemma_2_4_depolarizing_monotonicity`, `lemma_2_5_block_traceNorm`, `lemma_2_6_tensorPower_sandwich` | `Entanglement/Basic.lean`, `Entanglement/MatrixInequalities.lean` |
 | Section 3 (Splitting, amplification, Choi-sandwich criterion: Prop. 3.4) | `lemma_3_2_splitting`, `lemma_3_3_amplification`, `proposition_3_4_choi_sandwich` | `Entanglement/Splitting.lean`, `Entanglement/Amplification.lean`, `Entanglement/ChoiOps.lean`, `Entanglement/ChoiSandwich.lean` |
 | Section 4 (Schur–Weyl commutant and symmetric-power algebra) | `proposition_4_1_extreme_corner`, `lemma_4_2_dimension_arithmetic`, `bipartiteChoi_symJL_symJM_eq`, `choiApply_symJL_symJM_maxEnt` | `Entanglement/SchurWeyl.lean`, `Entanglement/SymPower*.lean` |
@@ -52,7 +52,7 @@ lake env lean Entanglement/AuditAxioms.lean
 lake comparator
 ```
 
-`Entanglement/AuditAxioms.lean` prints axiom dependencies across 10 declarations (`propext`, `Classical.choice`, `Quot.sound`); `lake comparator` checks `theorem_1_1_npt_bound_entanglement` and `theorem_1_2_contingency_counts` in `comparator/Challenge.lean` against `comparator/Solution.lean`.
+`Entanglement/AuditAxioms.lean` prints axiom dependencies across 10 declarations (`propext`, `Classical.choice`, `Quot.sound`); `lake comparator` checks `theorem_1_1_npt_bound_entanglement`, `theorem_1_2_contingency_counts`, and `corollary_1_3_universal_npt_bound_entanglement` in `comparator/Challenge.lean` against `comparator/Solution.lean`.
 
 ## Repository Documentation
 

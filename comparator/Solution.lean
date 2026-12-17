@@ -12,9 +12,7 @@ open scoped ComplexOrder
 theorem theorem_1_1_npt_bound_entanglement
     (d : ℕ) (hd : 4 ≤ d) (α : ℝ)
     (hα_lo : alphaStar d ≤ α) (hα_hi : α < -(1 : ℝ) / (d : ℝ)) :
-    (wernerState d α).PosSemidef ∧
-    (wernerState d α).trace = 1 ∧
-    IsNPT (wernerState d α) ∧
+    IsNPTBoundEntangled (wernerState d α) ∧
     ∀ (n : ℕ), 1 ≤ n →
       ∀ (E : SeparableOp d n),
         0 < (applySeparableOp E (tensorPower n (wernerState d α))).trace.re →
@@ -30,3 +28,10 @@ theorem theorem_1_2_contingency_counts (k : ℕ) (hk : 2 ≤ k) :
     (symContingencyMatrices k).card = 10 * k ∧
     ((contingencyMatrices k).card + (symContingencyMatrices k).card) / 2 = 22 * k - 5 :=
   Entanglement.theorem_1_2_contingency_counts_proof k hk
+
+theorem corollary_1_3_universal_npt_bound_entanglement (d : ℕ) (hd : 4 ≤ d) :
+    ∃ α : ℝ,
+      alphaStar d ≤ α ∧
+      α < -(1 : ℝ) / (d : ℝ) ∧
+      IsNPTBoundEntangled (wernerState d α) :=
+  Entanglement.corollary_1_3_universal_npt_bound_entanglement d hd

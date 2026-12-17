@@ -90,6 +90,30 @@ def bellFidelity (ψ : Fin 2 × Fin 2 → ℂ)
     (τ : Matrix (Fin 2 × Fin 2) (Fin 2 × Fin 2) ℂ) : ℝ :=
   (star ψ ⬝ᵥ τ.mulVec ψ).re
 
+/-- A bipartite state `ρ` on `ℂ^d ⊗ ℂ^d` is *separably distillable* if for every `ε > 0`
+there exist a copy count `n ≥ 1`, a separable operation `E` with positive output trace on
+`ρ^{⊗ n}`, and a maximally entangled two-qubit state `|ψ⟩` whose normalized output Bell
+fidelity exceeds `1 - ε`. Since `LOCC ⊆ SEP`, any LOCC-distillable state is separably
+distillable. -/
+def IsSeparablyDistillable {d : ℕ}
+    (ρ : Matrix (Fin d × Fin d) (Fin d × Fin d) ℂ) : Prop :=
+  ∀ ε : ℝ, 0 < ε →
+    ∃ (n : ℕ), 1 ≤ n ∧
+      ∃ (E : SeparableOp d n),
+        0 < (applySeparableOp E (tensorPower n ρ)).trace.re ∧
+        ∃ (ψ : Fin 2 × Fin 2 → ℂ), IsMaxEntangledTwoQubit ψ ∧
+          1 - ε <
+            bellFidelity ψ
+              (((applySeparableOp E (tensorPower n ρ)).trace)⁻¹ •
+                applySeparableOp E (tensorPower n ρ))
+
+/-- A bipartite operator `ρ` on `ℂ^d ⊗ ℂ^d` is *NPT bound entangled* if it is a density
+matrix (`PosSemidef` with unit trace), has negative partial transpose (`IsNPT ρ`), and is
+not separably distillable (`¬ IsSeparablyDistillable ρ`). -/
+def IsNPTBoundEntangled {d : ℕ}
+    (ρ : Matrix (Fin d × Fin d) (Fin d × Fin d) ℂ) : Prop :=
+  ρ.PosSemidef ∧ ρ.trace = 1 ∧ IsNPT ρ ∧ ¬ IsSeparablyDistillable ρ
+
 /-- The rational NPT bound-entanglement threshold `α_*(d) < -1/d` of Theorem 1.1 (`d ≥ 4`). -/
 def alphaStar (d : ℕ) : ℝ :=
   match d with

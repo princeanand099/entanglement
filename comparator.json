@@ -3,7 +3,8 @@
   "solution_module": "Solution",
   "theorem_names": [
     "theorem_1_1_npt_bound_entanglement",
-    "theorem_1_2_contingency_counts"
+    "theorem_1_2_contingency_counts",
+    "corollary_1_3_universal_npt_bound_entanglement"
   ],
   "definition_names": [],
   "permitted_axioms": [

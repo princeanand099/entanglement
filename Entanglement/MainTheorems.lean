@@ -127,13 +127,34 @@ lemma bell_fidelity_bound_at_alphaStar (d : ℕ) (hd : 4 ≤ d) :
             rw [hval]
             exact proposition_5_2_walled_brauer_d_ge_8 d (by omega)
 
+/-- Any uniform Bell-fidelity upper bound strictly below `1` over all copy counts `n ≥ 1`
+and all separable operations implies non-distillability under separable operations. -/
+lemma not_isSeparablyDistillable_of_bell_bound {d : ℕ}
+    (ρ : Matrix (Fin d × Fin d) (Fin d × Fin d) ℂ)
+    (c : ℝ) (hc : c < 1)
+    (hbound : ∀ (n : ℕ), 1 ≤ n →
+      ∀ (E : SeparableOp d n),
+        0 < (applySeparableOp E (tensorPower n ρ)).trace.re →
+        ∀ (ψ : Fin 2 × Fin 2 → ℂ), IsMaxEntangledTwoQubit ψ →
+          bellFidelity ψ
+            (((applySeparableOp E (tensorPower n ρ)).trace)⁻¹ •
+              applySeparableOp E (tensorPower n ρ)) ≤ c) :
+    ¬ IsSeparablyDistillable ρ := by
+  intro hdist
+  rcases hdist (1 - c) (by linarith) with ⟨n, hn, E, htr, ψ, hψ, hfid⟩
+  have hle := hbound n hn E htr ψ hψ
+  linarith
+
+lemma one_add_sqrt_two_div_four_lt_one : (1 + Real.sqrt 2) / 4 < 1 := by
+  have hsq : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+  have hnn : 0 ≤ Real.sqrt 2 := Real.sqrt_nonneg 2
+  nlinarith
+
 /-- **Theorem 1.1 (NPT Bound Entangled Werner States in Every Dimension `d ≥ 4`)**. -/
 theorem theorem_1_1_npt_bound_entanglement_proof
     (d : ℕ) (hd : 4 ≤ d) (α : ℝ)
     (hα_lo : alphaStar d ≤ α) (hα_hi : α < -(1 : ℝ) / (d : ℝ)) :
-    (wernerState d α).PosSemidef ∧
-    (wernerState d α).trace = 1 ∧
-    IsNPT (wernerState d α) ∧
+    IsNPTBoundEntangled (wernerState d α) ∧
     ∀ (n : ℕ), 1 ≤ n →
       ∀ (E : SeparableOp d n),
         0 < (applySeparableOp E (tensorPower n (wernerState d α))).trace.re →
@@ -150,27 +171,23 @@ theorem theorem_1_1_npt_bound_entanglement_proof
   have hα_ge : -1 ≤ α := le_trans hstar_ge hα_lo
   have hα_le0 : α ≤ 0 := le_of_lt (lt_trans hα_hi hneg_inv)
   have hα_le1 : α ≤ 1 := by linarith
-  refine ⟨wernerState_posSemidef d hd2 α hα_ge hα_le1,
-          wernerState_trace d hd2 α hα_ge,
-          wernerState_isNPT d hd2 α hα_ge hα_hi,
-          lemma_2_4_depolarizing_monotonicity d hd2 (alphaStar d) α ((1 + Real.sqrt 2) / 4)
-            hstar_ge hstar_neg hα_lo hα_le0 (bell_fidelity_bound_at_alphaStar d hd)⟩
+  have hbell := lemma_2_4_depolarizing_monotonicity d hd2 (alphaStar d) α ((1 + Real.sqrt 2) / 4)
+    hstar_ge hstar_neg hα_lo hα_le0 (bell_fidelity_bound_at_alphaStar d hd)
+  refine ⟨⟨wernerState_posSemidef d hd2 α hα_ge hα_le1,
+           wernerState_trace d hd2 α hα_ge,
+           wernerState_isNPT d hd2 α hα_ge hα_hi,
+           not_isSeparablyDistillable_of_bell_bound (wernerState d α)
+             ((1 + Real.sqrt 2) / 4) one_add_sqrt_two_div_four_lt_one hbell⟩,
+          hbell⟩
 
 /-- **Corollary 1.3 (Existence of NPT Bound Entanglement in Every Dimension `d ≥ 4`)**. -/
 theorem corollary_1_3_universal_npt_bound_entanglement (d : ℕ) (hd : 4 ≤ d) :
     ∃ α : ℝ,
-      (wernerState d α).PosSemidef ∧
-      (wernerState d α).trace = 1 ∧
-      IsNPT (wernerState d α) ∧
-      ∀ (n : ℕ), 1 ≤ n →
-        ∀ (E : SeparableOp d n),
-          0 < (applySeparableOp E (tensorPower n (wernerState d α))).trace.re →
-          ∀ (ψ : Fin 2 × Fin 2 → ℂ), IsMaxEntangledTwoQubit ψ →
-            bellFidelity ψ
-              (((applySeparableOp E (tensorPower n (wernerState d α))).trace)⁻¹ •
-                applySeparableOp E (tensorPower n (wernerState d α))) ≤
-              (1 + Real.sqrt 2) / 4 :=
-  ⟨alphaStar d, theorem_1_1_npt_bound_entanglement_proof d hd (alphaStar d) le_rfl
-    (alphaStar_lt_neg_inv d hd)⟩
+      alphaStar d ≤ α ∧
+      α < -(1 : ℝ) / (d : ℝ) ∧
+      IsNPTBoundEntangled (wernerState d α) :=
+  ⟨alphaStar d, le_rfl, alphaStar_lt_neg_inv d hd,
+    (theorem_1_1_npt_bound_entanglement_proof d hd (alphaStar d) le_rfl
+      (alphaStar_lt_neg_inv d hd)).1⟩
 
 end Entanglement
